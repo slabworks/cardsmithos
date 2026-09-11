@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\SignWaiverRequest;
+use App\Models\ServiceWaiver;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Public, signed-URL waiver signing for customers. No authentication.
+ */
+class WaiverController extends Controller
+{
+    public function show(ServiceWaiver $serviceWaiver): Response
+    {
+        $serviceWaiver->load(['submission.customer', 'team.businessSettings']);
+
+        $settings = $serviceWaiver->team->businessSettings;
+
+        return Inertia::render('waiver/show', [
+            'waiver' => [
+                'isSigned' => $serviceWaiver->isSigned(),
+                'isExpired' => $serviceWaiver->isExpired(),
+                'expiresAt' => $serviceWaiver->expires_at->toISOString(),
+                'signedAt' => $serviceWaiver->signed_at?->toISOString(),
+                'signerName' => $serviceWaiver->signer_name,
+                'agreementText' => $serviceWaiver->agreement_text ?? config('cardsmithos.waiver.agreement_text'),
+            ],
+            'shop' => [
+                'name' => $settings->company_name ?? $serviceWaiver->team->name,
+                'contactEmail' => $settings?->contact_email,
+            ],
+            'customer' => [
+                'name' => $serviceWaiver->submission->customer->name,
+                'email' => $serviceWaiver->submission->customer->email,
+            ],
+            'signUrl' => $serviceWaiver->isSigned() || $serviceWaiver->isExpired()
+                ? null
+                : $serviceWaiver->signedUrlFor('waiver.sign'),
+        ]);
+    }
+
+    public function sign(SignWaiverRequest $request, ServiceWaiver $serviceWaiver): RedirectResponse
+    {
+        abort_if($serviceWaiver->isSigned(), 410, 'This waiver has already been signed.');
+        abort_if($serviceWaiver->isExpired(), 410, 'This waiver link has expired.');
+
+        $serviceWaiver->update([
+            'signed_at' => now(),
+            'signer_name' => $request->validated('signer_name'),
+            'signer_email' => $request->validated('signer_email'),
+            'signer_ip' => $request->ip(),
+            'signer_user_agent' => substr((string) $request->userAgent(), 0, 1000),
+            'agreement_text' => config('cardsmithos.waiver.agreement_text'),
+        ]);
+
+        return redirect($serviceWaiver->signedUrlFor('waiver.show'));
+    }
+}
