@@ -11,3 +11,7 @@ parameters:
         - routes/
 
     level: 7
+
+    excludePaths:
+        # Published vendor config; references the optional Media Library Pro package.
+        - config/media-library.php
