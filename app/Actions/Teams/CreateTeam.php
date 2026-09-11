@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 class CreateTeam
 {
     /**
-     * Create a new team and add the user as owner.
+     * Create a new team, start its card-free trial, and add the user as owner.
      */
     public function handle(User $user, string $name, bool $isPersonal = false): Team
     {
@@ -18,6 +18,7 @@ class CreateTeam
             $team = Team::create([
                 'name' => $name,
                 'is_personal' => $isPersonal,
+                'trial_ends_at' => now()->addDays(config('cardsmithos.billing.trial_days')),
             ]);
 
             $membership = $team->memberships()->create([

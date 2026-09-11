@@ -1,5 +1,5 @@
 import type { Auth } from '@/types/auth';
-import type { Team } from '@/types/teams';
+import type { BillingSummary, Team } from '@/types/teams';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -11,10 +11,12 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            csrfToken: string;
             auth: Auth;
             sidebarOpen: boolean;
             currentTeam: Team | null;
             teams: Team[];
+            billing: BillingSummary | null;
             [key: string]: unknown;
         };
     }

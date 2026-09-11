@@ -40,12 +40,19 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'csrfToken' => csrf_token(),
             'auth' => [
                 'user' => $user,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'currentTeam' => fn () => $user?->currentTeam ? $user->toUserTeam($user->currentTeam) : null,
             'teams' => fn () => $user?->toUserTeams(includeCurrent: true) ?? [],
+            'billing' => fn () => $user?->currentTeam ? [
+                'hasAccess' => $user->currentTeam->hasActiveAccess(),
+                'onTrial' => $user->currentTeam->onGenericTrial(),
+                'trialEndsAt' => $user->currentTeam->trial_ends_at?->toISOString(),
+                'subscribed' => $user->currentTeam->subscribed(),
+            ] : null,
         ];
     }
 }

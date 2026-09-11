@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\Team;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Cashier\Cashier;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureBilling();
+        $this->configureRouteBindings();
     }
 
     /**
@@ -46,5 +51,21 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
+    }
+
+    /**
+     * The team (shop) is the Stripe customer, not the individual user.
+     */
+    protected function configureBilling(): void
+    {
+        Cashier::useCustomerModel(Team::class);
+    }
+
+    /**
+     * Bind {current_team} to a Team so nested tenant bindings can be scoped to it.
+     */
+    protected function configureRouteBindings(): void
+    {
+        Route::model('current_team', Team::class);
     }
 }
