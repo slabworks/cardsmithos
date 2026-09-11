@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Enums\Currency;
+use App\Models\Team;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Validator;
+
+class UpdateBusinessSettingsRequest extends FormRequest
+{
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        /** @var Team $team */
+        $team = $this->route('current_team');
+
+        return [
+            'company_name' => ['nullable', 'string', 'max:255'],
+            'store_slug' => [
+                'nullable',
+                'string',
+                'min:3',
+                'max:63',
+                'regex:/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/',
+                Rule::unique('business_settings', 'store_slug')->ignore($team->businessSettings?->id),
+            ],
+            'bio' => ['nullable', 'string', 'max:2000'],
+            'hourly_rate' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'default_fixed_rate' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'currency' => ['required', new Enum(Currency::class)],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'contact_email' => ['nullable', 'email', 'max:255'],
+            'contact_phone' => ['nullable', 'string', 'max:30'],
+            'instagram_handle' => ['nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9._]+$/'],
+            'tiktok_handle' => ['nullable', 'string', 'max:24', 'regex:/^[A-Za-z0-9._]+$/'],
+            'country' => ['nullable', 'string', 'size:2', 'alpha'],
+            'location_name' => ['nullable', 'string', 'max:100'],
+            'is_listed_in_directory' => ['boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'store_slug.regex' => 'The public URL may only contain lowercase letters, numbers, and hyphens.',
+            'instagram_handle.regex' => 'Enter the handle without the @ sign.',
+            'tiktok_handle.regex' => 'Enter the handle without the @ sign.',
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'store_slug' => $this->filled('store_slug') ? strtolower(trim((string) $this->input('store_slug'))) : null,
+            'instagram_handle' => $this->filled('instagram_handle') ? ltrim((string) $this->input('instagram_handle'), '@') : null,
+            'tiktok_handle' => $this->filled('tiktok_handle') ? ltrim((string) $this->input('tiktok_handle'), '@') : null,
+            'country' => $this->filled('country') ? strtoupper((string) $this->input('country')) : null,
+            'is_listed_in_directory' => $this->boolean('is_listed_in_directory'),
+        ]);
+    }
+
+    /**
+     * Configure the validator instance.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($this->boolean('is_listed_in_directory') && ! $this->filled('store_slug')) {
+                $validator->errors()->add('store_slug', 'Choose a public URL before listing your shop in the directory.');
+            }
+
+            if ($this->boolean('is_listed_in_directory') && ! $this->filled('company_name')) {
+                $validator->errors()->add('company_name', 'Add a shop name before listing your shop in the directory.');
+            }
+        });
+    }
+}
