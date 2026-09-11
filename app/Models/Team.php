@@ -11,26 +11,37 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Laravel\Cashier\Billable;
 
 /**
  * @property int $id
  * @property string $name
  * @property string $slug
  * @property bool $is_personal
+ * @property string|null $stripe_id
+ * @property string|null $pm_type
+ * @property string|null $pm_last_four
+ * @property Carbon|null $trial_ends_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read Collection<int, TeamInvitation> $invitations
  * @property-read Collection<int, Membership> $memberships
  * @property-read Collection<int, User> $members
+ * @property-read BusinessSettings|null $businessSettings
+ * @property-read Collection<int, Customer> $customers
+ * @property-read Collection<int, Submission> $submissions
+ * @property-read Collection<int, ServiceWaiver> $serviceWaivers
+ * @property-read Collection<int, Expense> $expenses
  */
-#[Fillable(['name', 'slug', 'is_personal'])]
+#[Fillable(['name', 'slug', 'is_personal', 'trial_ends_at'])]
 class Team extends Model
 {
     /** @use HasFactory<TeamFactory> */
-    use GeneratesUniqueTeamSlugs, HasFactory, SoftDeletes;
+    use Billable, GeneratesUniqueTeamSlugs, HasFactory, SoftDeletes;
 
     /**
      * Bootstrap the model and its traits.
@@ -55,7 +66,7 @@ class Team extends Model
     /**
      * Get the team owner.
      */
-    public function owner(): ?Model
+    public function owner(): ?User
     {
         return $this->members()
             ->wherePivot('role', TeamRole::Owner->value)
@@ -96,6 +107,70 @@ class Team extends Model
     }
 
     /**
+     * @return HasOne<BusinessSettings, $this>
+     */
+    public function businessSettings(): HasOne
+    {
+        return $this->hasOne(BusinessSettings::class);
+    }
+
+    /**
+     * @return HasMany<Customer, $this>
+     */
+    public function customers(): HasMany
+    {
+        return $this->hasMany(Customer::class);
+    }
+
+    /**
+     * @return HasMany<Submission, $this>
+     */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
+    }
+
+    /**
+     * @return HasMany<ServiceWaiver, $this>
+     */
+    public function serviceWaivers(): HasMany
+    {
+        return $this->hasMany(ServiceWaiver::class);
+    }
+
+    /**
+     * @return HasMany<Expense, $this>
+     */
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class);
+    }
+
+    /**
+     * Get the shop's settings, creating an empty row when none exists yet.
+     */
+    public function settings(): BusinessSettings
+    {
+        return $this->businessSettings ?? $this->businessSettings()->create();
+    }
+
+    /**
+     * Whether the shop may use the application: on a card-free trial or subscribed.
+     */
+    public function hasActiveAccess(): bool
+    {
+        return $this->onGenericTrial() || $this->subscribed();
+    }
+
+    /**
+     * Stripe receives the owner's email, since the team itself has none.
+     */
+    public function stripeEmail(): ?string
+    {
+        return $this->owner()?->email;
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -104,6 +179,7 @@ class Team extends Model
     {
         return [
             'is_personal' => 'boolean',
+            'trial_ends_at' => 'datetime',
         ];
     }
 
