@@ -1,0 +1,50 @@
+import { Link, usePage } from '@inertiajs/react';
+import type { PropsWithChildren } from 'react';
+import AppLogoIcon from '@/components/app-logo-icon';
+import { Button } from '@/components/ui/button';
+import { dashboard, home, login, register } from '@/routes';
+import { index as directory } from '@/routes/directory';
+
+export default function PublicLayout({ children }: PropsWithChildren) {
+    const { auth, currentTeam } = usePage().props;
+
+    return (
+        <div className="bg-background text-foreground flex min-h-svh flex-col">
+            <header className="border-b">
+                <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
+                    <Link
+                        href={home()}
+                        className="flex items-center gap-2 font-medium"
+                    >
+                        <AppLogoIcon className="size-6 fill-current" />
+                        CardsmithOS
+                    </Link>
+                    <nav className="flex items-center gap-2 text-sm">
+                        <Button variant="ghost" size="sm" asChild>
+                            <Link href={directory()}>Directory</Link>
+                        </Button>
+                        {auth.user && currentTeam ? (
+                            <Button size="sm" asChild>
+                                <Link href={dashboard(currentTeam.slug)}>
+                                    Dashboard
+                                </Link>
+                            </Button>
+                        ) : (
+                            <>
+                                <Button variant="ghost" size="sm" asChild>
+                                    <Link href={login()}>Log in</Link>
+                                </Button>
+                                <Button size="sm" asChild>
+                                    <Link href={register()}>Start free</Link>
+                                </Button>
+                            </>
+                        )}
+                    </nav>
+                </div>
+            </header>
+            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+                {children}
+            </main>
+        </div>
+    );
+}

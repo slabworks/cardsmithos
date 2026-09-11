@@ -1,5 +1,13 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import {
+    Compass,
+    CreditCard,
+    LayoutGrid,
+    Package,
+    Receipt,
+    Store,
+    Users,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -15,32 +23,35 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { show as billing } from '@/routes/billing';
+import { index as customers } from '@/routes/customers';
+import { index as directory } from '@/routes/directory';
+import { index as expenses } from '@/routes/expenses';
+import { edit as shop } from '@/routes/shop';
+import { index as submissions } from '@/routes/submissions';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
     const page = usePage();
-    const dashboardUrl = page.props.currentTeam
-        ? dashboard(page.props.currentTeam.slug)
-        : '/';
+    const slug = page.props.currentTeam?.slug;
+    const dashboardUrl = slug ? dashboard(slug) : '/';
 
-    const mainNavItems: NavItem[] = [
-        {
-            title: 'Dashboard',
-            href: dashboardUrl,
-            icon: LayoutGrid,
-        },
-    ];
+    const mainNavItems: NavItem[] = slug
+        ? [
+              { title: 'Dashboard', href: dashboard(slug), icon: LayoutGrid },
+              { title: 'Submissions', href: submissions(slug), icon: Package },
+              { title: 'Customers', href: customers(slug), icon: Users },
+              { title: 'Expenses', href: expenses(slug), icon: Receipt },
+              { title: 'Shop profile', href: shop(slug), icon: Store },
+              { title: 'Billing', href: billing(slug), icon: CreditCard },
+          ]
+        : [{ title: 'Dashboard', href: dashboardUrl, icon: LayoutGrid }];
 
     const footerNavItems: NavItem[] = [
         {
-            title: 'Repository',
-            href: 'https://github.com/laravel/react-starter-kit',
-            icon: FolderGit2,
-        },
-        {
-            title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#react',
-            icon: BookOpen,
+            title: 'Public directory',
+            href: directory(),
+            icon: Compass,
         },
     ];
 

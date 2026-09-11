@@ -1,0 +1,222 @@
+export type Option = {
+    value: string;
+    label: string;
+};
+
+export type PaginationLink = {
+    url: string | null;
+    label: string;
+    active: boolean;
+};
+
+export type Paginated<T> = {
+    data: T[];
+    links: PaginationLink[];
+    current_page: number;
+    last_page: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+};
+
+export type StatusColor =
+    | 'amber'
+    | 'blue'
+    | 'emerald'
+    | 'gray'
+    | 'red'
+    | 'violet'
+    | 'sky'
+    | 'slate';
+
+export type ShopSettings = {
+    company_name: string | null;
+    store_slug: string | null;
+    bio: string | null;
+    hourly_rate: string | null;
+    default_fixed_rate: string | null;
+    currency: string;
+    tax_rate: string | null;
+    contact_email: string | null;
+    contact_phone: string | null;
+    instagram_handle: string | null;
+    tiktok_handle: string | null;
+    country: string | null;
+    location_name: string | null;
+    is_listed_in_directory: boolean;
+};
+
+export type Address = {
+    address_line: string | null;
+    address_city: string | null;
+    address_region: string | null;
+    address_postal_code: string | null;
+    address_country: string | null;
+};
+
+export type CustomerListItem = {
+    id: number;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    platform: string | null;
+    platformLabel: string | null;
+    handle: string | null;
+    submissionsCount: number;
+    createdAt: string | null;
+};
+
+export type Customer = Address & {
+    id: number;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    platform: string | null;
+    platformLabel: string | null;
+    handle: string | null;
+    referral_source: string | null;
+    referralSourceLabel: string | null;
+    notes: string | null;
+    createdAt: string | null;
+};
+
+export type CustomerSummary = Address & {
+    id: number;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    platformLabel: string | null;
+    handle: string | null;
+};
+
+export type CustomerOption = {
+    id: number;
+    name: string;
+};
+
+export type SubmissionSummary = {
+    id: number;
+    status: string;
+    statusLabel: string;
+    statusColor: StatusColor;
+    notes: string | null;
+    customer: { id: number; name: string; email: string | null } | null;
+    cardsCount: number;
+    waiverSigned: boolean;
+    createdAt: string | null;
+};
+
+export type Waiver = {
+    id: number;
+    isSigned: boolean;
+    isExpired: boolean;
+    expiresAt: string;
+    signedAt: string | null;
+    signerName: string | null;
+    signerEmail: string | null;
+    signingUrl: string | null;
+};
+
+export type CardPhoto = {
+    id: number;
+    name: string;
+    url: string;
+    size: number;
+};
+
+export type Card = {
+    id: number;
+    name: string;
+    tcg: string;
+    tcgLabel: string;
+    work_done: string | null;
+    status: string;
+    statusLabel: string;
+    statusColor: StatusColor;
+    condition_before: string | null;
+    conditionBeforeLabel: string | null;
+    condition_after: string | null;
+    conditionAfterLabel: string | null;
+    restoration_time: number | null;
+    rate_type: string;
+    rateTypeLabel: string;
+    estimated_fee: string | null;
+    fee_is_manual: boolean;
+    photos: CardPhoto[];
+};
+
+export type Payment = {
+    id: number;
+    amount: string;
+    paid_at: string;
+    method: string;
+    methodLabel: string;
+    reference: string | null;
+};
+
+export type Shipment = Address & {
+    id: number;
+    direction: string;
+    directionLabel: string;
+    amount: string;
+    shipped_at: string | null;
+    carrier: string | null;
+    reference: string | null;
+    tracking_number: string | null;
+};
+
+export type SubmissionTotals = {
+    fees: string;
+    shipping: string;
+    paid: string;
+    balance: string;
+};
+
+export type WorkflowOptions = {
+    submissionStatuses: Option[];
+    cardStatuses: Option[];
+    cardConditions: Option[];
+    tcgs: Option[];
+    rateTypes: Option[];
+    paymentMethods: Option[];
+    shipmentDirections: Option[];
+};
+
+export type Expense = {
+    id: number;
+    description: string;
+    amount: string;
+    category: string;
+    categoryLabel: string;
+    categoryColor: StatusColor;
+    occurred_at: string;
+    notes: string | null;
+};
+
+export type DirectoryShop = {
+    slug: string;
+    name: string;
+    bio: string | null;
+    country: string | null;
+    locationName: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
+    instagramHandle: string | null;
+    tiktokHandle: string | null;
+};
+
+export type InvoiceItem = {
+    card_id?: number;
+    description: string;
+    quantity: number;
+    unit_price: number;
+};
+
+export type DashboardStats = {
+    customers: number;
+    openSubmissions: number;
+    cardsInProgress: number;
+    unsignedWaivers: number;
+    revenueThisMonth: string;
+    expensesThisMonth: string;
+};

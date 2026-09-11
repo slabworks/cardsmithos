@@ -1,18 +1,113 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import {
+    ArrowRight,
+    FileSignature,
+    Layers,
+    Package,
+    Plus,
+    Receipt,
+    TrendingUp,
+    Users,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { useState } from 'react';
+import EmptyState from '@/components/empty-state';
+import Heading from '@/components/heading';
 import PendingInvitationsModal from '@/components/pending-invitations-modal';
-import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
+import { StatusBadge } from '@/components/status-badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Card as CardPanel,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { useCurrentTeamSlug } from '@/hooks/use-current-team';
+import { formatDate, formatMoney } from '@/lib/format';
 import { dashboard } from '@/routes';
-import type { DashboardInvitation } from '@/types';
+import { show as billing } from '@/routes/billing';
+import { index as customers } from '@/routes/customers';
+import { index as expenses } from '@/routes/expenses';
+import { create, index, show } from '@/routes/submissions';
+import type {
+    DashboardInvitation,
+    DashboardStats,
+    SubmissionSummary,
+} from '@/types';
 
 type Props = {
     pendingInvitations?: DashboardInvitation[];
+    stats: DashboardStats;
+    recentSubmissions: SubmissionSummary[];
+    currency: string;
 };
 
-export default function Dashboard({ pendingInvitations = [] }: Props) {
+function StatCard({
+    label,
+    value,
+    icon: Icon,
+    href,
+}: {
+    label: string;
+    value: string | number;
+    icon: LucideIcon;
+    href?: ComponentProps<typeof Link>['href'];
+}) {
+    const body = (
+        <CardHeader className="flex-row items-start justify-between">
+            <div>
+                <CardDescription>{label}</CardDescription>
+                <CardTitle className="mt-1 text-2xl">{value}</CardTitle>
+            </div>
+            <Icon className="text-muted-foreground size-5" />
+        </CardHeader>
+    );
+
+    return href ? (
+        <Link href={href}>
+            <CardPanel className="hover:bg-muted/40 transition-colors">
+                {body}
+            </CardPanel>
+        </Link>
+    ) : (
+        <CardPanel>{body}</CardPanel>
+    );
+}
+
+export default function Dashboard({
+    pendingInvitations = [],
+    stats,
+    recentSubmissions,
+    currency,
+}: Props) {
+    const slug = useCurrentTeamSlug();
+    const { billing: billingState } = usePage().props;
     const [showInvitations, setShowInvitations] = useState(
         pendingInvitations.length > 0,
     );
+
+    const trialDaysLeft =
+        billingState?.onTrial && billingState.trialEndsAt
+            ? Math.max(
+                  0,
+                  Math.ceil(
+                      (new Date(billingState.trialEndsAt).getTime() -
+                          Date.now()) /
+                          86_400_000,
+                  ),
+              )
+            : null;
 
     return (
         <>
@@ -22,21 +117,169 @@ export default function Dashboard({ pendingInvitations = [] }: Props) {
                 open={pendingInvitations.length > 0 && showInvitations}
                 onOpenChange={setShowInvitations}
             />
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                    <div className="border-sidebar-border/70 dark:border-sidebar-border relative aspect-video overflow-hidden rounded-xl border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="border-sidebar-border/70 dark:border-sidebar-border relative aspect-video overflow-hidden rounded-xl border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="border-sidebar-border/70 dark:border-sidebar-border relative aspect-video overflow-hidden rounded-xl border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
+
+            <div className="flex flex-col gap-6 p-4 md:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <Heading
+                        title="Dashboard"
+                        description="What's on the bench right now."
+                    />
+                    <Button asChild>
+                        <Link href={create(slug)}>
+                            <Plus /> New submission
+                        </Link>
+                    </Button>
                 </div>
-                <div className="border-sidebar-border/70 dark:border-sidebar-border relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border md:min-h-min">
-                    <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
+
+                {trialDaysLeft !== null ? (
+                    <Alert>
+                        <AlertTitle>
+                            {trialDaysLeft === 0
+                                ? 'Your trial ends today'
+                                : `${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left in your free trial`}
+                        </AlertTitle>
+                        <AlertDescription>
+                            <span>
+                                Subscribe any time to keep access after the
+                                trial.{' '}
+                                <Link
+                                    href={billing(slug)}
+                                    className="underline underline-offset-4"
+                                >
+                                    Manage billing
+                                </Link>
+                            </span>
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <StatCard
+                        label="Open submissions"
+                        value={stats.openSubmissions}
+                        icon={Package}
+                        href={index(slug)}
+                    />
+                    <StatCard
+                        label="Cards in progress"
+                        value={stats.cardsInProgress}
+                        icon={Layers}
+                    />
+                    <StatCard
+                        label="Awaiting waiver"
+                        value={stats.unsignedWaivers}
+                        icon={FileSignature}
+                        href={index(slug, { query: { status: 'pending' } })}
+                    />
+                    <StatCard
+                        label="Revenue this month"
+                        value={formatMoney(stats.revenueThisMonth, currency)}
+                        icon={TrendingUp}
+                    />
+                    <StatCard
+                        label="Expenses this month"
+                        value={formatMoney(stats.expensesThisMonth, currency)}
+                        icon={Receipt}
+                        href={expenses(slug)}
+                    />
+                    <StatCard
+                        label="Customers"
+                        value={stats.customers}
+                        icon={Users}
+                        href={customers(slug)}
+                    />
                 </div>
+
+                <section className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <Heading variant="small" title="Recent submissions" />
+                        <Button variant="ghost" size="sm" asChild>
+                            <Link href={index(slug)}>
+                                View all <ArrowRight />
+                            </Link>
+                        </Button>
+                    </div>
+                    {recentSubmissions.length === 0 ? (
+                        <EmptyState
+                            icon={Package}
+                            title="Nothing on the bench"
+                            description="Create a submission when a customer sends cards in."
+                            action={
+                                <Button asChild>
+                                    <Link href={create(slug)}>
+                                        <Plus /> New submission
+                                    </Link>
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <div className="rounded-xl border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>#</TableHead>
+                                        <TableHead>Customer</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead>Waiver</TableHead>
+                                        <TableHead className="text-right">
+                                            Cards
+                                        </TableHead>
+                                        <TableHead>Created</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {recentSubmissions.map((submission) => (
+                                        <TableRow key={submission.id}>
+                                            <TableCell>
+                                                <Link
+                                                    href={show([
+                                                        slug,
+                                                        submission.id,
+                                                    ])}
+                                                    className="font-medium hover:underline"
+                                                >
+                                                    #{submission.id}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell>
+                                                {submission.customer?.name ??
+                                                    '—'}
+                                            </TableCell>
+                                            <TableCell>
+                                                <StatusBadge
+                                                    color={
+                                                        submission.statusColor
+                                                    }
+                                                >
+                                                    {submission.statusLabel}
+                                                </StatusBadge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {submission.waiverSigned ? (
+                                                    <Badge variant="secondary">
+                                                        Signed
+                                                    </Badge>
+                                                ) : (
+                                                    <Badge variant="outline">
+                                                        Unsigned
+                                                    </Badge>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {submission.cardsCount}
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {formatDate(
+                                                    submission.createdAt,
+                                                )}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
+                </section>
             </div>
         </>
     );
