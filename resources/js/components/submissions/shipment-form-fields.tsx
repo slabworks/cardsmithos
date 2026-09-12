@@ -7,12 +7,14 @@ type Props = {
     shipment?: Shipment;
     errors: Record<string, string>;
     shipmentDirections: Option[];
+    shipmentCarriers: Option[];
 };
 
 export default function ShipmentFormFields({
     shipment,
     errors,
     shipmentDirections,
+    shipmentCarriers,
 }: Props) {
     return (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -66,12 +68,18 @@ export default function ShipmentFormFields({
                 label="Carrier"
                 error={errors.carrier}
             >
-                <Input
+                <NativeSelect
                     id="shipment-carrier"
                     name="carrier"
                     defaultValue={shipment?.carrier ?? ''}
-                    placeholder="Canada Post, UPS…"
-                />
+                >
+                    <option value="">—</option>
+                    {shipmentCarriers.map((option) => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </NativeSelect>
             </FormField>
             <FormField
                 id="shipment-tracking"

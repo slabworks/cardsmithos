@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ShipmentCarrier;
 use App\Enums\ShipmentDirection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,7 +21,7 @@ class StoreShipmentRequest extends FormRequest
             'direction' => ['required', new Enum(ShipmentDirection::class)],
             'amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'shipped_at' => ['nullable', 'date'],
-            'carrier' => ['nullable', 'string', 'max:60'],
+            'carrier' => ['nullable', new Enum(ShipmentCarrier::class)],
             'reference' => ['nullable', 'string', 'max:255'],
             'tracking_number' => ['nullable', 'string', 'max:255'],
             'address_line' => ['nullable', 'string', 'max:255'],
@@ -37,6 +38,10 @@ class StoreShipmentRequest extends FormRequest
             'amount' => $this->filled('amount') ? $this->input('amount') : 0,
             'address_country' => $this->filled('address_country') ? strtoupper((string) $this->input('address_country')) : null,
         ]);
+
+        if ($this->has('carrier') && ! $this->filled('carrier')) {
+            $this->merge(['carrier' => null]);
+        }
     }
 
     /**

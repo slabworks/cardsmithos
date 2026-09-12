@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ShipmentCarrier;
 use App\Enums\ShipmentDirection;
 use Database\Factories\ShipmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,7 +17,7 @@ use Illuminate\Support\Carbon;
  * @property ShipmentDirection $direction
  * @property string $amount
  * @property Carbon|null $shipped_at
- * @property string|null $carrier
+ * @property ShipmentCarrier|null $carrier
  * @property string|null $reference
  * @property string|null $tracking_number
  * @property string|null $address_line
@@ -62,6 +63,7 @@ class Shipment extends Model
     {
         return [
             'direction' => ShipmentDirection::class,
+            'carrier' => ShipmentCarrier::class,
             'amount' => 'decimal:2',
             'shipped_at' => 'date',
         ];

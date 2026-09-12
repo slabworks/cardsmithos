@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ShipmentCarrier;
 use App\Enums\ShipmentDirection;
 use App\Models\Shipment;
 use App\Models\Submission;
@@ -24,7 +25,7 @@ class ShipmentFactory extends Factory
             'direction' => ShipmentDirection::Outbound,
             'amount' => fake()->randomFloat(2, 5, 60),
             'shipped_at' => fake()->dateTimeBetween('-1 month', 'now')->format('Y-m-d'),
-            'carrier' => fake()->randomElement(['Canada Post', 'UPS', 'FedEx', 'USPS']),
+            'carrier' => fake()->randomElement(ShipmentCarrier::cases()),
             'reference' => null,
             'tracking_number' => fake()->bothify('##??########'),
             'address_line' => null,

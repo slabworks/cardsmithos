@@ -7,6 +7,7 @@ use App\Enums\CustomerPlatform;
 use App\Enums\ExpenseCategory;
 use App\Enums\PaymentMethod;
 use App\Enums\ReferralSource;
+use App\Enums\ShipmentCarrier;
 use App\Enums\SubmissionStatus;
 use App\Enums\Tcg;
 use App\Enums\TeamRole;
@@ -392,7 +393,7 @@ class DatabaseSeeder extends Seeder
             ...$customer->addressAttributes(),
             'amount' => '14.25',
             'shipped_at' => now()->subDays(8)->toDateString(),
-            'carrier' => 'Canada Post',
+            'carrier' => ShipmentCarrier::CanadaPost,
             'tracking_number' => 'CP123456789CA',
         ]);
     }
@@ -422,7 +423,7 @@ class DatabaseSeeder extends Seeder
             ...$customer->addressAttributes(),
             'amount' => '0.00',
             'shipped_at' => now()->subDays(17)->toDateString(),
-            'carrier' => 'UPS',
+            'carrier' => ShipmentCarrier::Ups,
             'tracking_number' => '1Z999AA10123456784',
         ]);
 
@@ -430,7 +431,7 @@ class DatabaseSeeder extends Seeder
             ...$customer->addressAttributes(),
             'amount' => '18.60',
             'shipped_at' => now()->subDays(2)->toDateString(),
-            'carrier' => 'Canada Post',
+            'carrier' => ShipmentCarrier::CanadaPost,
             'tracking_number' => 'CP987654321CA',
         ]);
     }
@@ -488,7 +489,7 @@ class DatabaseSeeder extends Seeder
             ...$customer->addressAttributes(),
             'amount' => '11.40',
             'shipped_at' => now()->subDays(11)->toDateString(),
-            'carrier' => 'FedEx',
+            'carrier' => ShipmentCarrier::Fedex,
             'tracking_number' => 'FX7711223344',
         ]);
 
@@ -496,7 +497,7 @@ class DatabaseSeeder extends Seeder
             ...$customer->addressAttributes(),
             'amount' => '16.10',
             'shipped_at' => now()->subDay()->toDateString(),
-            'carrier' => 'FedEx',
+            'carrier' => ShipmentCarrier::Fedex,
             'tracking_number' => 'FX9988776655',
         ]);
     }

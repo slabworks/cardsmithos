@@ -107,6 +107,7 @@ export default function SubmissionsShow(props: Props) {
         rateTypes,
         paymentMethods,
         shipmentDirections,
+        shipmentCarriers,
     } = props;
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
@@ -333,6 +334,19 @@ export default function SubmissionsShow(props: Props) {
                                             )}
                                         </dd>
                                     </div>
+                                    {totals.taxRate > 0 && (
+                                        <div className="flex justify-between">
+                                            <dt className="text-muted-foreground">
+                                                Tax ({totals.taxRate}%)
+                                            </dt>
+                                            <dd>
+                                                {formatMoney(
+                                                    totals.tax,
+                                                    currency,
+                                                )}
+                                            </dd>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between">
                                         <dt className="text-muted-foreground">
                                             Paid
@@ -683,6 +697,7 @@ export default function SubmissionsShow(props: Props) {
                                     <ShipmentFormFields
                                         errors={errors}
                                         shipmentDirections={shipmentDirections}
+                                        shipmentCarriers={shipmentCarriers}
                                     />
                                 )}
                             />
@@ -710,7 +725,8 @@ export default function SubmissionsShow(props: Props) {
                                                     {shipment.directionLabel}
                                                 </TableCell>
                                                 <TableCell>
-                                                    {shipment.carrier ?? '—'}
+                                                    {shipment.carrierLabel ??
+                                                        '—'}
                                                     {shipment.tracking_number ? (
                                                         <span className="text-muted-foreground block font-mono text-xs">
                                                             {
@@ -764,6 +780,9 @@ export default function SubmissionsShow(props: Props) {
                                                                     }
                                                                     shipmentDirections={
                                                                         shipmentDirections
+                                                                    }
+                                                                    shipmentCarriers={
+                                                                        shipmentCarriers
                                                                     }
                                                                 />
                                                             )}

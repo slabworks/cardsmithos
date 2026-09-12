@@ -6,6 +6,7 @@ use App\Enums\CardCondition;
 use App\Enums\CardStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RateType;
+use App\Enums\ShipmentCarrier;
 use App\Enums\ShipmentDirection;
 use App\Enums\SubmissionStatus;
 use App\Enums\Tcg;
@@ -152,7 +153,8 @@ trait PresentsShopResources
             'directionLabel' => $shipment->direction->label(),
             'amount' => $shipment->amount,
             'shipped_at' => $shipment->shipped_at?->toDateString(),
-            'carrier' => $shipment->carrier,
+            'carrier' => $shipment->carrier?->value,
+            'carrierLabel' => $shipment->carrier?->label(),
             'reference' => $shipment->reference,
             'tracking_number' => $shipment->tracking_number,
             'address_line' => $shipment->address_line,
@@ -178,6 +180,7 @@ trait PresentsShopResources
             'rateTypes' => RateType::options(),
             'paymentMethods' => PaymentMethod::options(),
             'shipmentDirections' => ShipmentDirection::options(),
+            'shipmentCarriers' => ShipmentCarrier::options(),
         ];
     }
 }

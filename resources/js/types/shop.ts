@@ -168,6 +168,7 @@ export type Shipment = Address & {
     amount: string;
     shipped_at: string | null;
     carrier: string | null;
+    carrierLabel: string | null;
     reference: string | null;
     tracking_number: string | null;
 };
@@ -175,6 +176,8 @@ export type Shipment = Address & {
 export type SubmissionTotals = {
     fees: string;
     shipping: string;
+    tax: string;
+    taxRate: number;
     paid: string;
     balance: string;
 };
@@ -187,6 +190,7 @@ export type WorkflowOptions = {
     rateTypes: Option[];
     paymentMethods: Option[];
     shipmentDirections: Option[];
+    shipmentCarriers: Option[];
 };
 
 export type Expense = {

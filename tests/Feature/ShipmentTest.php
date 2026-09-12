@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShipmentCarrier;
 use App\Models\Customer;
 use App\Models\Shipment;
 use App\Models\Submission;
@@ -16,7 +17,7 @@ test('a shipment defaults its address from the customer', function () {
             'direction' => 'outbound',
             'amount' => '12.50',
             'shipped_at' => '2026-09-03',
-            'carrier' => 'Canada Post',
+            'carrier' => 'canada_post',
             'tracking_number' => 'CP123',
         ])
         ->assertSessionHasNoErrors()
@@ -25,6 +26,7 @@ test('a shipment defaults its address from the customer', function () {
     $shipment = $submission->shipments()->firstOrFail();
 
     expect($shipment->direction->value)->toBe('outbound')
+        ->and($shipment->carrier)->toBe(ShipmentCarrier::CanadaPost)
         ->and($shipment->amount)->toBe('12.50')
         ->and($shipment->address_line)->toBe($customer->address_line)
         ->and($shipment->address_city)->toBe($customer->address_city)
@@ -40,6 +42,7 @@ test('an explicit address is kept instead of the customer address', function () 
     $this->actingAs($user)
         ->post(route('submissions.shipments.store', [$team, $submission]), [
             'direction' => 'inbound',
+            'carrier' => '',
             'address_line' => '99 Other St',
             'address_city' => 'Vancouver',
             'address_country' => 'ca',
@@ -49,6 +52,7 @@ test('an explicit address is kept instead of the customer address', function () 
     $shipment = $submission->shipments()->firstOrFail();
 
     expect($shipment->direction->value)->toBe('inbound')
+        ->and($shipment->carrier)->toBeNull()
         ->and($shipment->amount)->toBe('0.00')
         ->and($shipment->address_line)->toBe('99 Other St')
         ->and($shipment->address_city)->toBe('Vancouver')
@@ -63,9 +67,10 @@ test('shipments are validated', function () {
         ->post(route('submissions.shipments.store', [$user->currentTeam, $submission]), [
             'direction' => 'sideways',
             'amount' => '-1',
+            'carrier' => 'Canada Post',
             'address_country' => 'CAN',
         ])
-        ->assertSessionHasErrors(['direction', 'amount', 'address_country']);
+        ->assertSessionHasErrors(['direction', 'amount', 'carrier', 'address_country']);
 });
 
 test('a teammate can update and delete a shipment', function () {
