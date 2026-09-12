@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { FileSignature, Package, Pencil, Plus } from 'lucide-react';
+import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { StatusBadge } from '@/components/status-badge';
@@ -211,7 +212,13 @@ export default function CustomersShow({
                                 </TableHeader>
                                 <TableBody>
                                     {waivers.map((waiver) => (
-                                        <TableRow key={waiver.id}>
+                                        <ClickableTableRow
+                                            key={waiver.id}
+                                            href={showWaiver([
+                                                slug,
+                                                waiver.id,
+                                            ])}
+                                        >
                                             <TableCell>
                                                 <Link
                                                     href={showWaiver([
@@ -235,7 +242,7 @@ export default function CustomersShow({
                                             <TableCell className="text-muted-foreground">
                                                 {formatDate(waiver.createdAt)}
                                             </TableCell>
-                                        </TableRow>
+                                        </ClickableTableRow>
                                     ))}
                                 </TableBody>
                             </Table>
@@ -266,7 +273,13 @@ export default function CustomersShow({
                                 </TableHeader>
                                 <TableBody>
                                     {submissions.map((submission) => (
-                                        <TableRow key={submission.id}>
+                                        <ClickableTableRow
+                                            key={submission.id}
+                                            href={showSubmission([
+                                                slug,
+                                                submission.id,
+                                            ])}
+                                        >
                                             <TableCell>
                                                 <Link
                                                     href={showSubmission([
@@ -295,7 +308,7 @@ export default function CustomersShow({
                                                     submission.createdAt,
                                                 )}
                                             </TableCell>
-                                        </TableRow>
+                                        </ClickableTableRow>
                                     ))}
                                 </TableBody>
                             </Table>

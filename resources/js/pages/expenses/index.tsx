@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
+import ClickableTableRow from '@/components/clickable-table-row';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
@@ -159,7 +160,10 @@ export default function ExpensesIndex({
                             </TableHeader>
                             <TableBody>
                                 {expenses.data.map((expense) => (
-                                    <TableRow key={expense.id}>
+                                    <ClickableTableRow
+                                        key={expense.id}
+                                        href={edit([slug, expense.id])}
+                                    >
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(expense.occurred_at)}
                                         </TableCell>
@@ -221,7 +225,7 @@ export default function ExpensesIndex({
                                                 </ConfirmDeleteDialog>
                                             </div>
                                         </TableCell>
-                                    </TableRow>
+                                    </ClickableTableRow>
                                 ))}
                             </TableBody>
                         </Table>

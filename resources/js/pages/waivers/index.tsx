@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { FileSignature, Plus } from 'lucide-react';
+import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -107,7 +108,10 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                             </TableHeader>
                             <TableBody>
                                 {waivers.data.map((waiver) => (
-                                    <TableRow key={waiver.id}>
+                                    <ClickableTableRow
+                                        key={waiver.id}
+                                        href={show([slug, waiver.id])}
+                                    >
                                         <TableCell>
                                             <Link
                                                 href={show([slug, waiver.id])}
@@ -146,7 +150,7 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(waiver.createdAt)}
                                         </TableCell>
-                                    </TableRow>
+                                    </ClickableTableRow>
                                 ))}
                             </TableBody>
                         </Table>

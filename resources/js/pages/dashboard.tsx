@@ -12,6 +12,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
+import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import PendingInvitationsModal from '@/components/pending-invitations-modal';
@@ -230,7 +231,13 @@ export default function Dashboard({
                                 </TableHeader>
                                 <TableBody>
                                     {recentSubmissions.map((submission) => (
-                                        <TableRow key={submission.id}>
+                                        <ClickableTableRow
+                                            key={submission.id}
+                                            href={show([
+                                                slug,
+                                                submission.id,
+                                            ])}
+                                        >
                                             <TableCell>
                                                 <Link
                                                     href={show([
@@ -274,7 +281,7 @@ export default function Dashboard({
                                                     submission.createdAt,
                                                 )}
                                             </TableCell>
-                                        </TableRow>
+                                        </ClickableTableRow>
                                     ))}
                                 </TableBody>
                             </Table>

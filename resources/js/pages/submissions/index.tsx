@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { FileSignature, Package, Plus, Search } from 'lucide-react';
+import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -130,7 +131,10 @@ export default function SubmissionsIndex({
                             </TableHeader>
                             <TableBody>
                                 {submissions.data.map((submission) => (
-                                    <TableRow key={submission.id}>
+                                    <ClickableTableRow
+                                        key={submission.id}
+                                        href={show([slug, submission.id])}
+                                    >
                                         <TableCell>
                                             <Link
                                                 href={show([
@@ -173,7 +177,7 @@ export default function SubmissionsIndex({
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(submission.createdAt)}
                                         </TableCell>
-                                    </TableRow>
+                                    </ClickableTableRow>
                                 ))}
                             </TableBody>
                         </Table>

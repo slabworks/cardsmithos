@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Plus, Search, Users } from 'lucide-react';
+import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -101,7 +102,10 @@ export default function CustomersIndex({ customers, filters }: Props) {
                             </TableHeader>
                             <TableBody>
                                 {customers.data.map((customer) => (
-                                    <TableRow key={customer.id}>
+                                    <ClickableTableRow
+                                        key={customer.id}
+                                        href={show([slug, customer.id])}
+                                    >
                                         <TableCell>
                                             <Link
                                                 href={show([slug, customer.id])}
@@ -126,7 +130,7 @@ export default function CustomersIndex({ customers, filters }: Props) {
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(customer.createdAt)}
                                         </TableCell>
-                                    </TableRow>
+                                    </ClickableTableRow>
                                 ))}
                             </TableBody>
                         </Table>
