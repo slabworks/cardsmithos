@@ -19,6 +19,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "spatie/laravel-medialibrary": "^11.23",
+        "symfony/http-client": "^8.1",
         "symfony/postmark-mailer": "^8.1"
     },
     "require-dev": {
