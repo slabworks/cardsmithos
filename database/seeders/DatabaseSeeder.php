@@ -24,6 +24,7 @@ use App\Models\TeamInvitation;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -33,7 +34,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $owner = $this->demoOwner();
-        $team = $owner->currentTeam()->firstOrFail();
+        $team = $this->requireCurrentTeam($owner);
         $settings = $this->configureShop($team);
 
         $this->staff($team);
@@ -49,11 +50,17 @@ class DatabaseSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        $owner->currentTeam()->firstOrFail()->update([
+        $this->requireCurrentTeam($owner)->update([
             'name' => 'Press & Restore',
         ]);
 
         return $owner->fresh(['currentTeam']) ?? $owner;
+    }
+
+    private function requireCurrentTeam(User $owner): Team
+    {
+        return $owner->currentTeam
+            ?? throw new RuntimeException('The demo owner has no current team.');
     }
 
     private function configureShop(Team $team): BusinessSettings
@@ -78,7 +85,7 @@ class DatabaseSeeder extends Seeder
             ]);
     }
 
-    protected function staff(Team $team): void
+    private function staff(Team $team): void
     {
         $admin = User::factory()->create([
             'name' => 'Sam Rivera',
@@ -102,7 +109,7 @@ class DatabaseSeeder extends Seeder
         ]);
     }
 
-    protected function directoryShops(User $demoOwner): void
+    private function directoryShops(User $demoOwner): void
     {
         $shops = [
             [
@@ -174,7 +181,7 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    protected function shopWork(Team $team, User $user, BusinessSettings $settings): void
+    private function shopWork(Team $team, User $user, BusinessSettings $settings): void
     {
         $customers = $this->customers($team, $user);
         $this->waivers($team, $customers);
@@ -562,7 +569,7 @@ class DatabaseSeeder extends Seeder
         ]);
     }
 
-    protected function expenses(Team $team, User $user): void
+    private function expenses(Team $team, User $user): void
     {
         $rows = [
             ['Microfiber cloths', '22.50', ExpenseCategory::Supplies, now()->subDays(4)->toDateString(), 'Costco pack'],
