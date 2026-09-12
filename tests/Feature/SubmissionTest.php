@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SubmissionStatus;
+use App\Models\BusinessSettings;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\Submission;
@@ -83,8 +84,31 @@ test('the submission page includes cards, payments, shipments, waiver coverage, 
             ->where('waiver.isSigned', true)
             ->where('totals.fees', '40.00')
             ->where('totals.shipping', '10.00')
+            ->where('totals.tax', '0.00')
+            ->where('totals.taxRate', 0)
             ->where('totals.paid', '15.00')
             ->where('totals.balance', '35.00'));
+});
+
+test('the submission balance includes the shop tax rate when it is set', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    BusinessSettings::factory()->for($team)->withTax(13)->create();
+    $submission = Submission::factory()->for($team)->withSignedWaiver()->create();
+    $submission->cards()->create(['name' => 'Pikachu', 'tcg' => 'pokemon', 'rate_type' => 'flat', 'estimated_fee' => '40.00', 'fee_is_manual' => true]);
+    $submission->payments()->create(['amount' => '15.00', 'paid_at' => now()->toDateString(), 'method' => 'cash']);
+    $submission->shipments()->create(['direction' => 'outbound', 'amount' => '10.00']);
+
+    $this->actingAs($user)
+        ->get(route('submissions.show', [$team, $submission]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('totals.fees', '40.00')
+            ->where('totals.shipping', '10.00')
+            ->where('totals.tax', '6.50')
+            ->where('totals.taxRate', 13)
+            ->where('totals.paid', '15.00')
+            ->where('totals.balance', '41.50'));
 });
 
 test('a submission cannot move into progress until the waiver is signed', function () {
