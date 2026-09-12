@@ -39,4 +39,20 @@ class ShipmentFactory extends Factory
     {
         return $this->state(fn () => ['direction' => ShipmentDirection::Inbound]);
     }
+
+    public function outbound(): static
+    {
+        return $this->state(fn () => ['direction' => ShipmentDirection::Outbound]);
+    }
+
+    public function withAddress(): static
+    {
+        return $this->state(fn () => [
+            'address_line' => fake()->streetAddress(),
+            'address_city' => fake()->city(),
+            'address_region' => 'ON',
+            'address_postal_code' => 'M5V 2T6',
+            'address_country' => 'CA',
+        ]);
+    }
 }

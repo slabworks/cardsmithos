@@ -55,4 +55,14 @@ class SubmissionFactory extends Factory
             'team_id' => $submission instanceof Submission ? $submission->team_id : $attributes['team_id'],
         ]), 'waiver');
     }
+
+    /**
+     * Attach an expired unsigned waiver.
+     */
+    public function withExpiredWaiver(): static
+    {
+        return $this->has(ServiceWaiver::factory()->expired()->state(fn (array $attributes, ?Model $submission) => [
+            'team_id' => $submission instanceof Submission ? $submission->team_id : $attributes['team_id'],
+        ]), 'waiver');
+    }
 }

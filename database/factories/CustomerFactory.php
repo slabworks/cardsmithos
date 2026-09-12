@@ -34,7 +34,7 @@ class CustomerFactory extends Factory
             'address_region' => null,
             'address_postal_code' => null,
             'address_country' => null,
-            'notes' => null,
+            'notes' => fake()->optional(0.3)->sentence(),
         ];
     }
 
@@ -46,6 +46,13 @@ class CustomerFactory extends Factory
             'address_region' => 'ON',
             'address_postal_code' => 'M5V 2T6',
             'address_country' => 'CA',
+        ]);
+    }
+
+    public function withNotes(): static
+    {
+        return $this->state(fn () => [
+            'notes' => fake()->sentence(),
         ]);
     }
 }
