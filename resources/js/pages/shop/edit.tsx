@@ -245,22 +245,8 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
                                             }
                                         />
                                     </FormField>
-                                    <FormField
-                                        id="country"
-                                        label="Country code"
-                                        error={errors.country}
-                                        hint="Two letters, e.g. CA or US."
-                                    >
-                                        <Input
-                                            id="country"
-                                            name="country"
-                                            maxLength={2}
-                                            className="uppercase"
-                                            defaultValue={
-                                                settings.country ?? ''
-                                            }
-                                        />
-                                    </FormField>
+                                </div>
+                                <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-start gap-4">
                                     <FormField
                                         id="location_name"
                                         label="City / region"
@@ -273,6 +259,22 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
                                                 settings.location_name ?? ''
                                             }
                                             placeholder="Toronto, ON"
+                                        />
+                                    </FormField>
+                                    <FormField
+                                        id="country"
+                                        label="Country"
+                                        error={errors.country}
+                                    >
+                                        <Input
+                                            id="country"
+                                            name="country"
+                                            maxLength={2}
+                                            className="uppercase"
+                                            defaultValue={
+                                                settings.country ?? ''
+                                            }
+                                            placeholder="CA"
                                         />
                                     </FormField>
                                 </div>

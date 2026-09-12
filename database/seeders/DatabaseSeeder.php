@@ -37,10 +37,10 @@ class DatabaseSeeder extends Seeder
         $team = $this->requireCurrentTeam($owner);
         $settings = $this->configureShop($team);
 
-        $this->staff($team);
-        $this->directoryShops($owner);
-        $this->shopWork($team, $owner, $settings);
-        $this->expenses($team, $owner);
+        // $this->staff($team);
+        // $this->directoryShops($owner);
+        // $this->shopWork($team, $owner, $settings);
+        // $this->expenses($team, $owner);
     }
 
     private function demoOwner(): User

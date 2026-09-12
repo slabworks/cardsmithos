@@ -162,7 +162,6 @@ export default function CustomerFormFields({
                         id="address_country"
                         label="Country code"
                         error={errors.address_country}
-                        hint="Two letters, e.g. CA."
                     >
                         <Input
                             id="address_country"
