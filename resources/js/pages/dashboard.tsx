@@ -233,10 +233,7 @@ export default function Dashboard({
                                     {recentSubmissions.map((submission) => (
                                         <ClickableTableRow
                                             key={submission.id}
-                                            href={show([
-                                                slug,
-                                                submission.id,
-                                            ])}
+                                            href={show([slug, submission.id])}
                                         >
                                             <TableCell>
                                                 <Link

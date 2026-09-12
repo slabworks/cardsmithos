@@ -41,10 +41,7 @@ import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate, formatDuration, formatMoney } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
 import { destroy, index, show, update } from '@/routes/submissions';
-import {
-    create as createWaiver,
-    show as showWaiver,
-} from '@/routes/waivers';
+import { create as createWaiver, show as showWaiver } from '@/routes/waivers';
 import {
     destroy as destroyCard,
     store as storeCard,
@@ -285,10 +282,7 @@ export default function SubmissionsShow(props: Props) {
                                 {waiverSigned && waiver ? (
                                     <Button variant="outline" size="sm" asChild>
                                         <Link
-                                            href={showWaiver([
-                                                slug,
-                                                waiver.id,
-                                            ])}
+                                            href={showWaiver([slug, waiver.id])}
                                         >
                                             View waiver
                                         </Link>
