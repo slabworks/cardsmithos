@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $owner = $this->demoOwner();
-        $team = $owner->currentTeam;
+        $team = $owner->currentTeam()->firstOrFail();
         $settings = $this->configureShop($team);
 
         $this->staff($team);
@@ -49,11 +49,11 @@ class DatabaseSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        $owner->currentTeam->update([
+        $owner->currentTeam()->firstOrFail()->update([
             'name' => 'Press & Restore',
         ]);
 
-        return $owner->fresh(['currentTeam']);
+        return $owner->fresh(['currentTeam']) ?? $owner;
     }
 
     private function configureShop(Team $team): BusinessSettings
@@ -78,7 +78,7 @@ class DatabaseSeeder extends Seeder
             ]);
     }
 
-    private function staff(Team $team): void
+    protected function staff(Team $team): void
     {
         $admin = User::factory()->create([
             'name' => 'Sam Rivera',
@@ -102,7 +102,7 @@ class DatabaseSeeder extends Seeder
         ]);
     }
 
-    private function directoryShops(User $demoOwner): void
+    protected function directoryShops(User $demoOwner): void
     {
         $shops = [
             [
@@ -174,7 +174,7 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    private function shopWork(Team $team, User $user, BusinessSettings $settings): void
+    protected function shopWork(Team $team, User $user, BusinessSettings $settings): void
     {
         $customers = $this->customers($team, $user);
         $this->waivers($team, $customers);
@@ -562,7 +562,7 @@ class DatabaseSeeder extends Seeder
         ]);
     }
 
-    private function expenses(Team $team, User $user): void
+    protected function expenses(Team $team, User $user): void
     {
         $rows = [
             ['Microfiber cloths', '22.50', ExpenseCategory::Supplies, now()->subDays(4)->toDateString(), 'Costco pack'],
