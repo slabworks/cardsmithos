@@ -24,19 +24,19 @@ The previous codebase (`~/Herd/cardsmithos-bak`) is the domain reference. This p
 
 ## Stack
 
-| Layer | Choice |
-| --- | --- |
-| App | Laravel 13, PHP 8.3+ |
-| UI | React 19, Inertia.js 3, Tailwind CSS 4, React Starter Kit |
-| Auth | Laravel Fortify (registration, login, password reset, 2FA, passkeys) |
-| Billing | Stripe Billing + Checkout (`mode: subscription`) + Customer Portal |
-| Routing / TS | Wayfinder |
-| Mail | Postmark |
-| Database | MySQL |
-| Cache / queues | Redis |
-| Files | S3-compatible object storage (card photos, invoice PDFs) |
-| Hosting | Laravel Cloud |
-| Tests | Pest 5 |
+| Layer          | Choice                                                               |
+| -------------- | -------------------------------------------------------------------- |
+| App            | Laravel 13, PHP 8.3+                                                 |
+| UI             | React 19, Inertia.js 3, Tailwind CSS 4, React Starter Kit            |
+| Auth           | Laravel Fortify (registration, login, password reset, 2FA, passkeys) |
+| Billing        | Stripe Billing + Checkout (`mode: subscription`) + Customer Portal   |
+| Routing / TS   | Wayfinder                                                            |
+| Mail           | Postmark                                                             |
+| Database       | MySQL                                                                |
+| Cache / queues | Redis                                                                |
+| Files          | S3-compatible object storage (card photos, invoice PDFs)             |
+| Hosting        | Laravel Cloud                                                        |
+| Tests          | Pest 5                                                               |
 
 Frontend package versions and Fortify views already ship with the starter kit. Do not replace Fortify with a custom auth stack.
 
@@ -52,7 +52,7 @@ The starter kit already has **Teams**. A team is a shop.
 - Every shop resource belongs to a **team**: customers, submissions, cards, payments, shipments, waivers, expenses, business settings, and the Stripe subscription. Every team (including the auto-created personal team) is a shop with its own trial / subscription.
 - `user_id` on a record means “who created it,” not “who owns it.”
 
-**Authorization:** any member of a team can create, view, update, and delete that team’s resources. Starter-kit team *management* (rename, invite, role changes, delete team) still follows Owner / Admin / Member permissions. **Billing is owner-only.**
+**Authorization:** any member of a team can create, view, update, and delete that team’s resources. Starter-kit team _management_ (rename, invite, role changes, delete team) still follows Owner / Admin / Member permissions. **Billing is owner-only.**
 
 This is a change from the backup app, which scoped everything to `user_id`.
 
@@ -62,12 +62,12 @@ CardsmithOS is not free. Access requires an active trial or an active paid subsc
 
 **Plan:** one paid tier. Unlimited customers, submissions, cards, invoices, expenses, photos, and directory listing for that shop.
 
-| | |
-| --- | --- |
-| Price | **$29 USD / month** (live price; create the live Stripe Price later) |
-| Trial | 7 days |
-| Subscriber | The team, not each user |
-| Who pays | Team **owner** only |
+|              |                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| Price        | **$29 USD / month** (live price; create the live Stripe Price later)                                       |
+| Trial        | 7 days                                                                                                     |
+| Subscriber   | The team, not each user                                                                                    |
+| Who pays     | Team **owner** only                                                                                        |
 | Test product | `prod_VF5sYNvVwSoYF4` / `price_1UEbgvFguNXZmS7mqkkZzzhb` on Slabworks test account `acct_1N9GMXFguNXZmS7m` |
 
 Rules:
@@ -113,23 +113,23 @@ Customers do **not** get app accounts. They are records owned by a shop.
 
 One `BusinessSettings` row per team. Rates and tax stay **internal** (invoices and card fees). The public directory never shows prices.
 
-| Field | Notes |
-| --- | --- |
-| `team_id` | Tenant, unique |
-| `company_name` | Shop display name |
-| `store_slug` | Public URL slug (`/c/{slug}`) |
-| `bio` | Public description |
-| `hourly_rate` | Internal; used when the shop bills hourly |
-| `default_fixed_rate` | Internal; used when the shop bills flat per card |
-| `currency` | `Currency` enum: `USD`, `CAD`, `EUR` (invoices / fees only) |
-| `tax_rate` | Percent applied on invoices |
-| `contact_email` | Public contact |
-| `contact_phone` | Public contact, optional |
-| `instagram_handle` | Optional public |
-| `tiktok_handle` | Optional public |
-| `country` | ISO-3166 alpha-2; directory filter |
-| `location_name` | City / region label; directory filter |
-| `is_listed_in_directory` | Opt in to `/directory` |
+| Field                    | Notes                                                       |
+| ------------------------ | ----------------------------------------------------------- |
+| `team_id`                | Tenant, unique                                              |
+| `company_name`           | Shop display name                                           |
+| `store_slug`             | Public URL slug (`/c/{slug}`)                               |
+| `bio`                    | Public description                                          |
+| `hourly_rate`            | Internal; used when the shop bills hourly                   |
+| `default_fixed_rate`     | Internal; used when the shop bills flat per card            |
+| `currency`               | `Currency` enum: `USD`, `CAD`, `EUR` (invoices / fees only) |
+| `tax_rate`               | Percent applied on invoices                                 |
+| `contact_email`          | Public contact                                              |
+| `contact_phone`          | Public contact, optional                                    |
+| `instagram_handle`       | Optional public                                             |
+| `tiktok_handle`          | Optional public                                             |
+| `country`                | ISO-3166 alpha-2; directory filter                          |
+| `location_name`          | City / region label; directory filter                       |
+| `is_listed_in_directory` | Opt in to `/directory`                                      |
 
 A shop can be hourly, flat-rate, or both. Card fees use the shop defaults and can be overridden per card.
 
@@ -146,21 +146,21 @@ Directory listing is a shop setting, not a separate product. Hourly and flat rat
 
 A customer is a person who sends cards to a shop.
 
-| Field | Notes |
-| --- | --- |
-| `team_id` | Tenant |
-| `user_id` | Who created the record |
-| `name` | Required |
-| `email` | Optional but preferred for waiver / invoice mail |
-| `phone` | Optional |
-| `platform` | `CustomerPlatform` |
-| `handle` | Social handle or contact value for that platform |
-| `referral_source` | `ReferralSource` |
-| `address_line` | Street |
-| `address_city` | |
-| `address_region` | State / province |
-| `address_postal_code` | |
-| `address_country` | |
+| Field                 | Notes                                            |
+| --------------------- | ------------------------------------------------ |
+| `team_id`             | Tenant                                           |
+| `user_id`             | Who created the record                           |
+| `name`                | Required                                         |
+| `email`               | Optional but preferred for waiver / invoice mail |
+| `phone`               | Optional                                         |
+| `platform`            | `CustomerPlatform`                               |
+| `handle`              | Social handle or contact value for that platform |
+| `referral_source`     | `ReferralSource`                                 |
+| `address_line`        | Street                                           |
+| `address_city`        |                                                  |
+| `address_region`      | State / province                                 |
+| `address_postal_code` |                                                  |
+| `address_country`     |                                                  |
 
 `CustomerPlatform` and `ReferralSource`: Instagram, Facebook, TikTok, YouTube, X/Twitter, Email, Website, In person, Referral, Other.
 
@@ -170,13 +170,13 @@ The customer address is the default for shipments. A shipment can override it.
 
 A submission is one repair job for one customer.
 
-| Field | Notes |
-| --- | --- |
-| `team_id` | Tenant |
-| `user_id` | Who created the job |
-| `customer_id` | Required |
-| `status` | `SubmissionStatus`: Pending, In Progress, Complete, Cancelled |
-| `notes` | Free text |
+| Field         | Notes                                                         |
+| ------------- | ------------------------------------------------------------- |
+| `team_id`     | Tenant                                                        |
+| `user_id`     | Who created the job                                           |
+| `customer_id` | Required                                                      |
+| `status`      | `SubmissionStatus`: Pending, In Progress, Complete, Cancelled |
+| `notes`       | Free text                                                     |
 
 A submission has:
 
@@ -203,19 +203,19 @@ Links expire (default 30 days). Already-signed and expired links have distinct p
 
 A card is one item inside a submission.
 
-| Field | Notes |
-| --- | --- |
-| `submission_id` | Parent job |
-| `name` | Card name / identifier |
-| `tcg` | `Tcg` enum |
-| `work_done` | Text description of the repair |
-| `status` | `CardStatus`: Pending, In Progress, Repaired, Failed, Complete |
-| `condition_before` | `CardCondition` |
-| `condition_after` | `CardCondition` |
-| `restoration_time` | Integer seconds (used when billing hourly) |
-| `rate_type` | `hourly` or `flat` |
-| `estimated_fee` | Decimal; computed or overridden |
-| photos | S3 media collection on the card |
+| Field              | Notes                                                          |
+| ------------------ | -------------------------------------------------------------- |
+| `submission_id`    | Parent job                                                     |
+| `name`             | Card name / identifier                                         |
+| `tcg`              | `Tcg` enum                                                     |
+| `work_done`        | Text description of the repair                                 |
+| `status`           | `CardStatus`: Pending, In Progress, Repaired, Failed, Complete |
+| `condition_before` | `CardCondition`                                                |
+| `condition_after`  | `CardCondition`                                                |
+| `restoration_time` | Integer seconds (used when billing hourly)                     |
+| `rate_type`        | `hourly` or `flat`                                             |
+| `estimated_fee`    | Decimal; computed or overridden                                |
+| photos             | S3 media collection on the card                                |
 
 `Tcg`: Pokémon, One Piece, Riftbound, Magic, Lorcana, Yu-Gi-Oh, Other.
 
@@ -229,15 +229,15 @@ Fee rules:
 
 ### Payments
 
-Money received against a submission (shop collecting from *their* customer — not the CardsmithOS Stripe subscription).
+Money received against a submission (shop collecting from _their_ customer — not the CardsmithOS Stripe subscription).
 
-| Field | Notes |
-| --- | --- |
-| `submission_id` | Parent job |
-| `amount` | Decimal, 2 places, shop currency |
-| `paid_at` | Date |
-| `method` | `PaymentMethod` |
-| `reference` | Optional external id / note |
+| Field           | Notes                            |
+| --------------- | -------------------------------- |
+| `submission_id` | Parent job                       |
+| `amount`        | Decimal, 2 places, shop currency |
+| `paid_at`       | Date                             |
+| `method`        | `PaymentMethod`                  |
+| `reference`     | Optional external id / note      |
 
 `PaymentMethod`: E-transfer, Venmo, Cash App, Zelle, Cash, Card, Bank transfer, Check, Other.
 
@@ -245,15 +245,15 @@ Money received against a submission (shop collecting from *their* customer — n
 
 Inbound (customer → shop) and outbound (shop → customer).
 
-| Field | Notes |
-| --- | --- |
-| `submission_id` | Parent job |
-| `direction` | `ShipmentDirection`: Inbound, Outbound |
-| `amount` | Decimal, 2 places |
-| `shipped_at` | Date |
-| `reference` | Optional |
-| `tracking_number` | Optional |
-| address fields | Default from the customer; editable per shipment |
+| Field             | Notes                                            |
+| ----------------- | ------------------------------------------------ |
+| `submission_id`   | Parent job                                       |
+| `direction`       | `ShipmentDirection`: Inbound, Outbound           |
+| `amount`          | Decimal, 2 places                                |
+| `shipped_at`      | Date                                             |
+| `reference`       | Optional                                         |
+| `tracking_number` | Optional                                         |
+| address fields    | Default from the customer; editable per shipment |
 
 ### Invoices (PDF)
 
@@ -272,15 +272,15 @@ Approved dependencies: `laravel/cashier`, `barryvdh/laravel-dompdf`, `spatie/lar
 
 Shop operating costs, scoped to the team.
 
-| Field | Notes |
-| --- | --- |
-| `team_id` | Tenant |
-| `user_id` | Who created it |
-| `description` | Required |
-| `amount` | Decimal, shop currency |
-| `category` | `ExpenseCategory`: Supplies, Shipping, Equipment, Software, Marketing, Other |
-| `occurred_at` | Date |
-| `notes` | Optional |
+| Field         | Notes                                                                        |
+| ------------- | ---------------------------------------------------------------------------- |
+| `team_id`     | Tenant                                                                       |
+| `user_id`     | Who created it                                                               |
+| `description` | Required                                                                     |
+| `amount`      | Decimal, shop currency                                                       |
+| `category`    | `ExpenseCategory`: Supplies, Shipping, Equipment, Software, Marketing, Other |
+| `occurred_at` | Date                                                                         |
+| `notes`       | Optional                                                                     |
 
 ## Enums
 
@@ -332,17 +332,17 @@ Rules:
 
 `~/Herd/cardsmithos-bak` is the reference for domain language, waiver copy, directory UI, invoice PDF layout, and payment/shipping shapes. Prefer the model in **this** file when the two disagree.
 
-| Backup app | CardsmithOS (this rebuild) |
-| --- | --- |
-| Tenant = `user_id` | Tenant = Team |
-| Free to use | Paid Stripe subscription per shop |
-| Customer `contact_detail` + `platform` | Customer `email`, `phone`, `platform`, `handle`, address |
-| Referral on the submission | Referral on the customer |
-| Waiver owned by user, not a submission | One waiver per submission; required before work |
-| Shipments = returns only | Inbound + outbound; address inferred from customer |
-| Single card `condition` | `condition_before` + `condition_after` |
-| `restoration_hours` (decimal) | `restoration_time` (seconds) + hourly/flat `rate_type` |
-| No TCG on card | `Tcg` enum |
-| Card statuses: backlog / pending / in progress / repaired | pending / in progress / repaired / failed / complete |
-| Photos optional / flagged off | Photos belong on the Card model |
-| Directory showed rates (hideable) | Directory is location + contact + socials only; rates stay internal |
+| Backup app                                                | CardsmithOS (this rebuild)                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------------- |
+| Tenant = `user_id`                                        | Tenant = Team                                                       |
+| Free to use                                               | Paid Stripe subscription per shop                                   |
+| Customer `contact_detail` + `platform`                    | Customer `email`, `phone`, `platform`, `handle`, address            |
+| Referral on the submission                                | Referral on the customer                                            |
+| Waiver owned by user, not a submission                    | One waiver per submission; required before work                     |
+| Shipments = returns only                                  | Inbound + outbound; address inferred from customer                  |
+| Single card `condition`                                   | `condition_before` + `condition_after`                              |
+| `restoration_hours` (decimal)                             | `restoration_time` (seconds) + hourly/flat `rate_type`              |
+| No TCG on card                                            | `Tcg` enum                                                          |
+| Card statuses: backlog / pending / in progress / repaired | pending / in progress / repaired / failed / complete                |
+| Photos optional / flagged off                             | Photos belong on the Card model                                     |
+| Directory showed rates (hideable)                         | Directory is location + contact + socials only; rates stay internal |

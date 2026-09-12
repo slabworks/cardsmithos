@@ -21,10 +21,7 @@ import {
     create as createSubmission,
     show as showSubmission,
 } from '@/routes/submissions';
-import {
-    create as createWaiver,
-    show as showWaiver,
-} from '@/routes/waivers';
+import { create as createWaiver, show as showWaiver } from '@/routes/waivers';
 import type { Customer, StatusColor } from '@/types';
 
 type SubmissionRow = {
@@ -214,10 +211,7 @@ export default function CustomersShow({
                                     {waivers.map((waiver) => (
                                         <ClickableTableRow
                                             key={waiver.id}
-                                            href={showWaiver([
-                                                slug,
-                                                waiver.id,
-                                            ])}
+                                            href={showWaiver([slug, waiver.id])}
                                         >
                                             <TableCell>
                                                 <Link

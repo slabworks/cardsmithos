@@ -17,13 +17,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
-import {
-    destroy,
-    index,
-    renew,
-    show,
-    update,
-} from '@/routes/waivers';
+import { destroy, index, renew, show, update } from '@/routes/waivers';
 import type { CustomerOption, Waiver } from '@/types';
 
 type Props = {

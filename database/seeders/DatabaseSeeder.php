@@ -24,6 +24,7 @@ use App\Models\TeamInvitation;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -33,7 +34,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $owner = $this->demoOwner();
-        $team = $owner->currentTeam;
+        $team = $this->requireCurrentTeam($owner);
         $settings = $this->configureShop($team);
 
         $this->staff($team);
@@ -49,11 +50,17 @@ class DatabaseSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        $owner->currentTeam->update([
+        $this->requireCurrentTeam($owner)->update([
             'name' => 'Press & Restore',
         ]);
 
-        return $owner->fresh(['currentTeam']);
+        return $owner->fresh(['currentTeam']) ?? $owner;
+    }
+
+    private function requireCurrentTeam(User $owner): Team
+    {
+        return $owner->currentTeam
+            ?? throw new RuntimeException('The demo owner has no current team.');
     }
 
     private function configureShop(Team $team): BusinessSettings
