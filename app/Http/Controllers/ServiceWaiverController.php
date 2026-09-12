@@ -71,7 +71,7 @@ class ServiceWaiverController extends Controller
 
         $customerId = $request->validated('customer_id');
         $customer = $customerId
-            ? $current_team->customers()->findOrFail($customerId)
+            ? $current_team->customers()->findOrFail((int) $customerId)
             : null;
 
         $waiver = $issueServiceWaiver->handle($current_team, $customer);
