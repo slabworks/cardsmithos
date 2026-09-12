@@ -26,7 +26,7 @@ type Props = {
         agreementText: string;
     };
     shop: { name: string; contactEmail: string | null };
-    customer: { name: string; email: string | null };
+    customer: { name: string; email: string | null } | null;
     signUrl: string | null;
 };
 
@@ -69,7 +69,9 @@ export default function WaiverShow({ waiver, shop, customer, signUrl }: Props) {
                     <CardHeader>
                         <CardTitle>Agreement</CardTitle>
                         <CardDescription>
-                            Prepared for {customer.name}
+                            {customer
+                                ? `Prepared for ${customer.name}`
+                                : shop.name}
                             {!waiver.isSigned && !waiver.isExpired
                                 ? ` · link valid until ${formatDate(waiver.expiresAt)}`
                                 : ''}
@@ -109,7 +111,9 @@ export default function WaiverShow({ waiver, shop, customer, signUrl }: Props) {
                                                     name="signer_name"
                                                     required
                                                     autoComplete="name"
-                                                    defaultValue={customer.name}
+                                                    defaultValue={
+                                                        customer?.name ?? ''
+                                                    }
                                                 />
                                             </FormField>
                                             <FormField
@@ -124,7 +128,7 @@ export default function WaiverShow({ waiver, shop, customer, signUrl }: Props) {
                                                     required
                                                     autoComplete="email"
                                                     defaultValue={
-                                                        customer.email ?? ''
+                                                        customer?.email ?? ''
                                                     }
                                                 />
                                             </FormField>

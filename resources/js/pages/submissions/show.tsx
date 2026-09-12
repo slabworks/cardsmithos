@@ -1,17 +1,13 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import {
-    Check,
-    Copy,
     CreditCard,
     FileText,
     Layers,
     Pencil,
     Plus,
-    RefreshCw,
     Trash2,
     Truck,
 } from 'lucide-react';
-import { useState } from 'react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import FormField from '@/components/form-field';
@@ -23,7 +19,6 @@ import FormDialog from '@/components/submissions/form-dialog';
 import PaymentFormFields from '@/components/submissions/payment-form-fields';
 import ShipmentFormFields from '@/components/submissions/shipment-form-fields';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card as CardPanel,
@@ -47,6 +42,10 @@ import { formatDate, formatDuration, formatMoney } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
 import { destroy, index, show, update } from '@/routes/submissions';
 import {
+    create as createWaiver,
+    show as showWaiver,
+} from '@/routes/waivers';
+import {
     destroy as destroyCard,
     store as storeCard,
     update as updateCard,
@@ -62,7 +61,6 @@ import {
     store as storeShipment,
     update as updateShipment,
 } from '@/routes/submissions/shipments';
-import { renew as renewWaiver } from '@/routes/submissions/waiver';
 import type {
     Card,
     CustomerOption,
@@ -90,26 +88,6 @@ type Props = WorkflowOptions & {
     };
     customers: CustomerOption[];
 };
-
-function CopyButton({ value }: { value: string }) {
-    const [copied, setCopied] = useState(false);
-
-    return (
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={async () => {
-                await navigator.clipboard.writeText(value);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-            }}
-        >
-            {copied ? <Check /> : <Copy />}
-            {copied ? 'Copied' : 'Copy link'}
-        </Button>
-    );
-}
 
 export default function SubmissionsShow(props: Props) {
     const {
@@ -180,9 +158,9 @@ export default function SubmissionsShow(props: Props) {
                     <Alert>
                         <AlertTitle>Waiting on the service waiver</AlertTitle>
                         <AlertDescription>
-                            Send the customer the signing link below. Cards stay
-                            pending and the submission cannot move to "In
-                            progress" until it is signed.
+                            This customer has no signed waiver on file. Cards
+                            stay pending and the submission cannot move to "In
+                            progress" until one is signed.
                         </AlertDescription>
                     </Alert>
                 ) : null}
@@ -297,66 +275,36 @@ export default function SubmissionsShow(props: Props) {
                             <CardHeader>
                                 <CardTitle>Service waiver</CardTitle>
                                 <CardDescription>
-                                    {waiver?.isSigned
-                                        ? `Signed ${formatDate(waiver.signedAt)} by ${waiver.signerName}`
-                                        : waiver?.isExpired
-                                          ? `Link expired ${formatDate(waiver.expiresAt)}`
-                                          : waiver
-                                            ? `Link valid until ${formatDate(waiver.expiresAt)}`
-                                            : 'No waiver issued.'}
+                                    {waiverSigned && waiver
+                                        ? `Covered by waiver signed ${formatDate(waiver.signedAt)} by ${waiver.signerName}`
+                                        : 'Customer has no signed waiver.'}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-3">
-                                {waiver?.isSigned ? (
-                                    <Badge variant="secondary">
-                                        <Check /> Signed
-                                    </Badge>
-                                ) : null}
-                                {waiver?.signingUrl ? (
-                                    <div className="space-y-2">
-                                        <p className="bg-muted truncate rounded-md px-2 py-1 font-mono text-xs">
-                                            {waiver.signingUrl}
-                                        </p>
-                                        <div className="flex gap-2">
-                                            <CopyButton
-                                                value={waiver.signingUrl}
-                                            />
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                asChild
-                                            >
-                                                <a
-                                                    href={waiver.signingUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                >
-                                                    Preview
-                                                </a>
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ) : null}
-                                {!waiver?.isSigned ? (
-                                    <Form
-                                        {...renewWaiver.form(ids)}
-                                        options={{ preserveScroll: true }}
-                                    >
-                                        {({ processing }) => (
-                                            <Button
-                                                type="submit"
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={processing}
-                                            >
-                                                <RefreshCw />
-                                                {waiver
-                                                    ? 'Issue a new link'
-                                                    : 'Issue waiver'}
-                                            </Button>
-                                        )}
-                                    </Form>
-                                ) : null}
+                                {waiverSigned && waiver ? (
+                                    <Button variant="outline" size="sm" asChild>
+                                        <Link
+                                            href={showWaiver([
+                                                slug,
+                                                waiver.id,
+                                            ])}
+                                        >
+                                            View waiver
+                                        </Link>
+                                    </Button>
+                                ) : (
+                                    <Button variant="outline" size="sm" asChild>
+                                        <Link
+                                            href={createWaiver(slug, {
+                                                query: {
+                                                    customer: customer.id,
+                                                },
+                                            })}
+                                        >
+                                            Issue waiver
+                                        </Link>
+                                    </Button>
+                                )}
                             </CardContent>
                         </CardPanel>
 

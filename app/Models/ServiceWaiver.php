@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\URL;
 /**
  * @property int $id
  * @property int $team_id
- * @property int $submission_id
+ * @property int|null $customer_id
  * @property Carbon $expires_at
  * @property Carbon|null $signed_at
  * @property string|null $signer_name
@@ -24,11 +24,11 @@ use Illuminate\Support\Facades\URL;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
- * @property-read Submission $submission
+ * @property-read Customer|null $customer
  */
 #[Fillable([
     'team_id',
-    'submission_id',
+    'customer_id',
     'expires_at',
     'signed_at',
     'signer_name',
@@ -51,11 +51,11 @@ class ServiceWaiver extends Model
     }
 
     /**
-     * @return BelongsTo<Submission, $this>
+     * @return BelongsTo<Customer, $this>
      */
-    public function submission(): BelongsTo
+    public function customer(): BelongsTo
     {
-        return $this->belongsTo(Submission::class);
+        return $this->belongsTo(Customer::class);
     }
 
     public function isSigned(): bool
@@ -65,7 +65,34 @@ class ServiceWaiver extends Model
 
     public function isExpired(): bool
     {
-        return $this->expires_at->isPast();
+        return ! $this->isSigned() && $this->expires_at->isPast();
+    }
+
+    public function status(): string
+    {
+        return match (true) {
+            $this->isSigned() => 'signed',
+            $this->isExpired() => 'expired',
+            default => 'unsigned',
+        };
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->status()) {
+            'signed' => 'Signed',
+            'expired' => 'Expired',
+            default => 'Unsigned',
+        };
+    }
+
+    public function statusColor(): string
+    {
+        return match ($this->status()) {
+            'signed' => 'emerald',
+            'expired' => 'red',
+            default => 'amber',
+        };
     }
 
     /**

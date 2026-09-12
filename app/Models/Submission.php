@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,7 +24,6 @@ use Illuminate\Support\Carbon;
  * @property-read Team $team
  * @property-read User|null $creator
  * @property-read Customer $customer
- * @property-read ServiceWaiver|null $waiver
  * @property-read Collection<int, Card> $cards
  * @property-read Collection<int, Payment> $payments
  * @property-read Collection<int, Shipment> $shipments
@@ -61,14 +59,6 @@ class Submission extends Model
     }
 
     /**
-     * @return HasOne<ServiceWaiver, $this>
-     */
-    public function waiver(): HasOne
-    {
-        return $this->hasOne(ServiceWaiver::class);
-    }
-
-    /**
      * @return HasMany<Card, $this>
      */
     public function cards(): HasMany
@@ -93,11 +83,11 @@ class Submission extends Model
     }
 
     /**
-     * Work may only start once the customer has signed the waiver.
+     * Work may only start once the customer has a signed waiver on file.
      */
     public function hasSignedWaiver(): bool
     {
-        return $this->waiver?->isSigned() ?? false;
+        return $this->customer->hasSignedWaiver();
     }
 
     /**

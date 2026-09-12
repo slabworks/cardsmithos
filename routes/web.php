@@ -68,8 +68,12 @@ Route::prefix('{current_team}')
 
         Route::resource('customers', CustomerController::class);
 
+        Route::resource('waivers', ServiceWaiverController::class)
+            ->parameters(['waivers' => 'serviceWaiver'])
+            ->except(['edit']);
+        Route::post('waivers/{serviceWaiver}/renew', [ServiceWaiverController::class, 'renew'])->name('waivers.renew');
+
         Route::resource('submissions', SubmissionController::class)->except(['edit']);
-        Route::post('submissions/{submission}/waiver/renew', [ServiceWaiverController::class, 'renew'])->name('submissions.waiver.renew');
 
         Route::resource('submissions.cards', CardController::class)->only(['store', 'update', 'destroy']);
         Route::post('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'store'])->name('submissions.cards.photos.store');

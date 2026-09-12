@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Customer;
 use App\Models\ServiceWaiver;
-use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -21,7 +21,7 @@ class ServiceWaiverFactory extends Factory
     {
         return [
             'team_id' => Team::factory(),
-            'submission_id' => fn (array $attributes) => Submission::factory()->state(['team_id' => $attributes['team_id']]),
+            'customer_id' => null,
             'expires_at' => now()->addDays(config('cardsmithos.waiver.expiration_days')),
             'signed_at' => null,
             'signer_name' => null,
@@ -30,6 +30,14 @@ class ServiceWaiverFactory extends Factory
             'signer_user_agent' => null,
             'agreement_text' => null,
         ];
+    }
+
+    public function forCustomer(Customer $customer): static
+    {
+        return $this->state(fn () => [
+            'team_id' => $customer->team_id,
+            'customer_id' => $customer->id,
+        ]);
     }
 
     public function signed(): static

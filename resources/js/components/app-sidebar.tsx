@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     Compass,
     CreditCard,
+    FileSignature,
     LayoutGrid,
     Package,
     Receipt,
@@ -29,6 +30,7 @@ import { index as directory } from '@/routes/directory';
 import { index as expenses } from '@/routes/expenses';
 import { edit as shop } from '@/routes/shop';
 import { index as submissions } from '@/routes/submissions';
+import { index as waivers } from '@/routes/waivers';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
@@ -41,6 +43,7 @@ export function AppSidebar() {
               { title: 'Dashboard', href: dashboard(slug), icon: LayoutGrid },
               { title: 'Submissions', href: submissions(slug), icon: Package },
               { title: 'Customers', href: customers(slug), icon: Users },
+              { title: 'Waivers', href: waivers(slug), icon: FileSignature },
               { title: 'Expenses', href: expenses(slug), icon: Receipt },
               { title: 'Shop profile', href: shop(slug), icon: Store },
               { title: 'Billing', href: billing(slug), icon: CreditCard },

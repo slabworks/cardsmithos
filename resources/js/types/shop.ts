@@ -77,6 +77,7 @@ export type Customer = Address & {
     referral_source: string | null;
     referralSourceLabel: string | null;
     notes: string | null;
+    hasSignedWaiver: boolean;
     createdAt: string | null;
 };
 
@@ -92,6 +93,7 @@ export type CustomerSummary = Address & {
 export type CustomerOption = {
     id: number;
     name: string;
+    hasSignedWaiver: boolean;
 };
 
 export type SubmissionSummary = {
@@ -108,6 +110,9 @@ export type SubmissionSummary = {
 
 export type Waiver = {
     id: number;
+    status: string;
+    statusLabel: string;
+    statusColor: StatusColor;
     isSigned: boolean;
     isExpired: boolean;
     expiresAt: string;
@@ -115,6 +120,8 @@ export type Waiver = {
     signerName: string | null;
     signerEmail: string | null;
     signingUrl: string | null;
+    customer: { id: number; name: string } | null;
+    createdAt: string | null;
 };
 
 export type CardPhoto = {

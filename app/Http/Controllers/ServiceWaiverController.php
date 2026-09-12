@@ -2,32 +2,152 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Submissions\IssueServiceWaiver;
-use App\Models\Submission;
+use App\Actions\Waivers\AssignServiceWaiver;
+use App\Actions\Waivers\IssueServiceWaiver;
+use App\Actions\Waivers\RenewServiceWaiver;
+use App\Http\Controllers\Concerns\PresentsShopResources;
+use App\Http\Requests\AssignServiceWaiverRequest;
+use App\Http\Requests\StoreServiceWaiverRequest;
+use App\Models\Customer;
+use App\Models\ServiceWaiver;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class ServiceWaiverController extends Controller
 {
-    /**
-     * Issue a fresh signing window for an unsigned waiver.
-     */
-    public function renew(Team $current_team, Submission $submission, IssueServiceWaiver $issueServiceWaiver): RedirectResponse
-    {
-        Gate::authorize('update', $submission);
+    use PresentsShopResources;
 
-        if ($submission->hasSignedWaiver()) {
+    public function index(Request $request, Team $current_team): Response
+    {
+        Gate::authorize('viewAny', ServiceWaiver::class);
+
+        $status = (string) $request->query('status', '');
+
+        $waivers = $current_team->serviceWaivers()
+            ->with('customer')
+            ->when($status === 'unsigned', fn ($query) => $query
+                ->whereNull('signed_at')
+                ->where('expires_at', '>=', now()))
+            ->when($status === 'signed', fn ($query) => $query->whereNotNull('signed_at'))
+            ->when($status === 'expired', fn ($query) => $query
+                ->whereNull('signed_at')
+                ->where('expires_at', '<', now()))
+            ->when($status === 'unassigned', fn ($query) => $query->whereNull('customer_id'))
+            ->latest()
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (ServiceWaiver $waiver) => $this->waiverPayload($waiver));
+
+        return Inertia::render('waivers/index', [
+            'waivers' => $waivers,
+            'filters' => ['status' => $status !== '' ? $status : null],
+            'statuses' => [
+                ['value' => 'unsigned', 'label' => 'Unsigned'],
+                ['value' => 'signed', 'label' => 'Signed'],
+                ['value' => 'expired', 'label' => 'Expired'],
+                ['value' => 'unassigned', 'label' => 'Unassigned'],
+            ],
+        ]);
+    }
+
+    public function create(Request $request, Team $current_team): Response
+    {
+        Gate::authorize('create', ServiceWaiver::class);
+
+        return Inertia::render('waivers/create', [
+            'customers' => $this->customerOptions($current_team),
+            'selectedCustomerId' => $request->integer('customer') ?: null,
+        ]);
+    }
+
+    public function store(StoreServiceWaiverRequest $request, Team $current_team, IssueServiceWaiver $issueServiceWaiver): RedirectResponse
+    {
+        Gate::authorize('create', ServiceWaiver::class);
+
+        $customerId = $request->validated('customer_id');
+        $customer = $customerId
+            ? $current_team->customers()->findOrFail($customerId)
+            : null;
+
+        $waiver = $issueServiceWaiver->handle($current_team, $customer);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Waiver link created.')]);
+
+        return to_route('waivers.show', ['current_team' => $current_team->slug, 'serviceWaiver' => $waiver]);
+    }
+
+    public function show(Team $current_team, ServiceWaiver $serviceWaiver): Response
+    {
+        Gate::authorize('view', $serviceWaiver);
+
+        $serviceWaiver->load('customer');
+
+        return Inertia::render('waivers/show', [
+            'waiver' => $this->waiverPayload($serviceWaiver),
+            'customers' => $this->customerOptions($current_team),
+        ]);
+    }
+
+    public function update(AssignServiceWaiverRequest $request, Team $current_team, ServiceWaiver $serviceWaiver, AssignServiceWaiver $assignServiceWaiver): RedirectResponse
+    {
+        Gate::authorize('update', $serviceWaiver);
+
+        $customer = $current_team->customers()->findOrFail((int) $request->validated('customer_id'));
+
+        $assignServiceWaiver->handle($serviceWaiver, $customer);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Waiver assigned to :name.', ['name' => $customer->name])]);
+
+        return back();
+    }
+
+    public function renew(Team $current_team, ServiceWaiver $serviceWaiver, RenewServiceWaiver $renewServiceWaiver): RedirectResponse
+    {
+        Gate::authorize('update', $serviceWaiver);
+
+        if ($serviceWaiver->isSigned()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('This waiver has already been signed.')]);
 
             return back();
         }
 
-        $issueServiceWaiver->handle($submission);
+        $renewServiceWaiver->handle($serviceWaiver);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Waiver link renewed.')]);
 
         return back();
+    }
+
+    public function destroy(Team $current_team, ServiceWaiver $serviceWaiver): RedirectResponse
+    {
+        Gate::authorize('delete', $serviceWaiver);
+
+        $serviceWaiver->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Waiver deleted.')]);
+
+        return to_route('waivers.index', ['current_team' => $current_team->slug]);
+    }
+
+    /**
+     * @return list<array{id: int, name: string, hasSignedWaiver: bool}>
+     */
+    private function customerOptions(Team $team): array
+    {
+        return array_values($team->customers()
+            ->with('currentWaiver')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Customer $customer) => [
+                'id' => $customer->id,
+                'name' => $customer->name,
+                'hasSignedWaiver' => $customer->hasSignedWaiver(),
+            ])
+            ->all());
     }
 }

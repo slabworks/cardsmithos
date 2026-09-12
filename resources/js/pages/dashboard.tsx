@@ -40,6 +40,7 @@ import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as expenses } from '@/routes/expenses';
 import { create, index, show } from '@/routes/submissions';
+import { index as waivers } from '@/routes/waivers';
 import type {
     DashboardInvitation,
     DashboardStats,
@@ -169,7 +170,7 @@ export default function Dashboard({
                         label="Awaiting waiver"
                         value={stats.unsignedWaivers}
                         icon={FileSignature}
-                        href={index(slug, { query: { status: 'pending' } })}
+                        href={waivers(slug, { query: { status: 'unsigned' } })}
                     />
                     <StatCard
                         label="Revenue this month"

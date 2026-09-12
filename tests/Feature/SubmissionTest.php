@@ -2,6 +2,7 @@
 
 use App\Enums\SubmissionStatus;
 use App\Models\Customer;
+use App\Models\ServiceWaiver;
 use App\Models\Submission;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -28,7 +29,7 @@ test('a teammate sees only their shop submissions and can filter by status', fun
             ->where('filters.status', 'complete'));
 });
 
-test('creating a submission also issues an unsigned waiver', function () {
+test('creating a submission does not issue a waiver', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;
     $customer = Customer::factory()->for($team)->create();
@@ -46,10 +47,8 @@ test('creating a submission also issues an unsigned waiver', function () {
     expect($submission->team_id)->toBe($team->id)
         ->and($submission->user_id)->toBe($user->id)
         ->and($submission->status)->toBe(SubmissionStatus::Pending)
-        ->and($submission->waiver)->not->toBeNull()
-        ->and($submission->waiver->isSigned())->toBeFalse()
-        ->and($submission->waiver->team_id)->toBe($team->id)
-        ->and($submission->waiver->expires_at->isSameDay(now()->addDays(config('cardsmithos.waiver.expiration_days'))))->toBeTrue();
+        ->and($submission->hasSignedWaiver())->toBeFalse()
+        ->and($customer->fresh()->serviceWaivers)->toHaveCount(0);
 });
 
 test('a submission cannot be created for another shop customer', function () {
@@ -63,10 +62,10 @@ test('a submission cannot be created for another shop customer', function () {
     expect(Submission::query()->count())->toBe(0);
 });
 
-test('the submission page includes cards, payments, shipments, waiver, and totals', function () {
+test('the submission page includes cards, payments, shipments, waiver coverage, and totals', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;
-    $submission = Submission::factory()->for($team)->withWaiver()->create();
+    $submission = Submission::factory()->for($team)->withSignedWaiver()->create();
     $submission->cards()->create(['name' => 'Pikachu', 'tcg' => 'pokemon', 'rate_type' => 'flat', 'estimated_fee' => '40.00', 'fee_is_manual' => true]);
     $submission->payments()->create(['amount' => '15.00', 'paid_at' => now()->toDateString(), 'method' => 'cash']);
     $submission->shipments()->create(['direction' => 'outbound', 'amount' => '10.00']);
@@ -80,8 +79,8 @@ test('the submission page includes cards, payments, shipments, waiver, and total
             ->has('cards', 1)
             ->has('payments', 1)
             ->has('shipments', 1)
-            ->where('waiver.isSigned', false)
-            ->where('waiver.signingUrl', fn (string $url) => str_contains($url, '/waiver/') && str_contains($url, 'signature='))
+            ->where('submission.waiverSigned', true)
+            ->where('waiver.isSigned', true)
             ->where('totals.fees', '40.00')
             ->where('totals.shipping', '10.00')
             ->where('totals.paid', '15.00')
@@ -97,6 +96,19 @@ test('a submission cannot move into progress until the waiver is signed', functi
         ->assertSessionHasErrors('status');
 
     expect($submission->fresh()->status)->toBe(SubmissionStatus::Pending);
+});
+
+test('a signed customer waiver covers later submissions', function () {
+    $user = User::factory()->create();
+    $customer = Customer::factory()->for($user->currentTeam)->create();
+    ServiceWaiver::factory()->forCustomer($customer)->signed()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->for($customer)->create();
+
+    $this->actingAs($user)
+        ->patch(route('submissions.update', [$user->currentTeam, $submission]), ['status' => 'in_progress'])
+        ->assertSessionHasNoErrors();
+
+    expect($submission->fresh()->status)->toBe(SubmissionStatus::InProgress);
 });
 
 test('a submission can move into progress once the waiver is signed', function () {
@@ -126,8 +138,9 @@ test('a submission can be cancelled without a signed waiver', function () {
 
 test('a teammate can delete a submission and its children go with it', function () {
     $user = User::factory()->create();
-    $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withSignedWaiver()->create();
     $card = $submission->cards()->create(['name' => 'Pikachu', 'tcg' => 'pokemon', 'rate_type' => 'flat']);
+    $waiver = $submission->customer->serviceWaivers()->first();
 
     $this->actingAs($user)
         ->delete(route('submissions.destroy', [$user->currentTeam, $submission]))
@@ -135,7 +148,7 @@ test('a teammate can delete a submission and its children go with it', function 
 
     $this->assertModelMissing($submission);
     $this->assertModelMissing($card);
-    $this->assertDatabaseMissing('service_waivers', ['submission_id' => $submission->id]);
+    $this->assertModelExists($waiver);
 });
 
 test('a submission from another shop is not found through this shop', function () {

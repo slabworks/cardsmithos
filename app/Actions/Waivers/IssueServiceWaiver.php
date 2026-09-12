@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Actions\Waivers;
+
+use App\Models\Customer;
+use App\Models\ServiceWaiver;
+use App\Models\Team;
+
+class IssueServiceWaiver
+{
+    /**
+     * Create a standalone unsigned waiver, optionally already assigned to a customer.
+     */
+    public function handle(Team $team, ?Customer $customer = null): ServiceWaiver
+    {
+        return $team->serviceWaivers()->create([
+            'customer_id' => $customer?->id,
+            'expires_at' => now()->addDays(config('cardsmithos.waiver.expiration_days')),
+        ]);
+    }
+}

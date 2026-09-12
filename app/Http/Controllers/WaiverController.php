@@ -15,7 +15,7 @@ class WaiverController extends Controller
 {
     public function show(ServiceWaiver $serviceWaiver): Response
     {
-        $serviceWaiver->load(['submission.customer', 'team.businessSettings']);
+        $serviceWaiver->load(['customer', 'team.businessSettings']);
 
         $settings = $serviceWaiver->team->businessSettings;
 
@@ -32,10 +32,10 @@ class WaiverController extends Controller
                 'name' => $settings->company_name ?? $serviceWaiver->team->name,
                 'contactEmail' => $settings?->contact_email,
             ],
-            'customer' => [
-                'name' => $serviceWaiver->submission->customer->name,
-                'email' => $serviceWaiver->submission->customer->email,
-            ],
+            'customer' => $serviceWaiver->customer ? [
+                'name' => $serviceWaiver->customer->name,
+                'email' => $serviceWaiver->customer->email,
+            ] : null,
             'signUrl' => $serviceWaiver->isSigned() || $serviceWaiver->isExpired()
                 ? null
                 : $serviceWaiver->signedUrlFor('waiver.sign'),

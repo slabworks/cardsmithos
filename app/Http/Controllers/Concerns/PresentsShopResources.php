@@ -37,6 +37,7 @@ trait PresentsShopResources
                 'id' => $submission->customer->id,
                 'name' => $submission->customer->name,
                 'email' => $submission->customer->email,
+                'hasSignedWaiver' => $submission->customer->hasSignedWaiver(),
             ] : null,
             'cardsCount' => $submission->cards_count ?? $submission->cards->count(),
             'waiverSigned' => $submission->hasSignedWaiver(),
@@ -71,6 +72,9 @@ trait PresentsShopResources
 
         return [
             'id' => $waiver->id,
+            'status' => $waiver->status(),
+            'statusLabel' => $waiver->statusLabel(),
+            'statusColor' => $waiver->statusColor(),
             'isSigned' => $waiver->isSigned(),
             'isExpired' => $waiver->isExpired(),
             'expiresAt' => $waiver->expires_at->toISOString(),
@@ -78,6 +82,13 @@ trait PresentsShopResources
             'signerName' => $waiver->signer_name,
             'signerEmail' => $waiver->signer_email,
             'signingUrl' => $waiver->signingUrl(),
+            'customer' => $waiver->relationLoaded('customer') && $waiver->customer
+                ? [
+                    'id' => $waiver->customer->id,
+                    'name' => $waiver->customer->name,
+                ]
+                : null,
+            'createdAt' => $waiver->created_at?->toISOString(),
         ];
     }
 

@@ -15,6 +15,7 @@ use App\Models\Card;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Payment;
+use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\Team;
@@ -175,9 +176,10 @@ class DatabaseSeeder extends Seeder
     private function shopWork(Team $team, User $user, BusinessSettings $settings): void
     {
         $customers = $this->customers($team, $user);
+        $this->waivers($team, $customers);
 
-        $this->pendingUnsigned($team, $user, $customers['ash'], $settings);
-        $this->pendingExpiredWaiver($team, $user, $customers['misty'], $settings);
+        $this->pendingIntake($team, $user, $customers['ash'], $settings);
+        $this->pendingIntakeMisty($team, $user, $customers['misty'], $settings);
         $this->inProgressMixedCards($team, $user, $customers['brock'], $settings);
         $this->inProgressWithInbound($team, $user, $customers['serena'], $settings);
         $this->completedThisMonth($team, $user, $customers['cynthia'], $settings);
@@ -297,16 +299,29 @@ class DatabaseSeeder extends Seeder
             ->all();
     }
 
-    private function pendingUnsigned(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
+    /**
+     * @param  array<string, Customer>  $customers
+     */
+    private function waivers(Team $team, array $customers): void
+    {
+        ServiceWaiver::factory()->create(['team_id' => $team->id]);
+        ServiceWaiver::factory()->signed()->create(['team_id' => $team->id]);
+        ServiceWaiver::factory()->expired()->create(['team_id' => $team->id]);
+
+        foreach (['ash', 'misty', 'brock', 'serena', 'cynthia', 'gary', 'dawn'] as $key) {
+            ServiceWaiver::factory()->forCustomer($customers[$key])->signed()->create();
+        }
+    }
+
+    private function pendingIntake(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
     {
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::Pending,
-                'notes' => 'Waiting on the waiver before work starts.',
+                'notes' => 'Cards arrived yesterday. Ready to start.',
                 'created_at' => now()->subDay(),
                 'updated_at' => now()->subDay(),
             ]);
@@ -317,18 +332,17 @@ class DatabaseSeeder extends Seeder
         ]);
     }
 
-    private function pendingExpiredWaiver(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
+    private function pendingIntakeMisty(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
     {
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withExpiredWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::Pending,
-                'notes' => 'Waiver expired. Send a new link.',
-                'created_at' => now()->subDays(40),
-                'updated_at' => now()->subDays(5),
+                'notes' => 'Local drop-off this morning.',
+                'created_at' => now()->subDays(2),
+                'updated_at' => now()->subDays(2),
             ]);
 
         $this->addCards($submission, $settings, [
@@ -341,7 +355,6 @@ class DatabaseSeeder extends Seeder
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withSignedWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::InProgress,
@@ -362,7 +375,6 @@ class DatabaseSeeder extends Seeder
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withSignedWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::InProgress,
@@ -390,7 +402,6 @@ class DatabaseSeeder extends Seeder
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withSignedWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::Complete,
@@ -429,7 +440,6 @@ class DatabaseSeeder extends Seeder
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withSignedWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::Complete,
@@ -459,7 +469,6 @@ class DatabaseSeeder extends Seeder
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withSignedWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::Complete,
@@ -497,7 +506,6 @@ class DatabaseSeeder extends Seeder
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::Cancelled,
@@ -516,7 +524,6 @@ class DatabaseSeeder extends Seeder
         $submission = Submission::factory()
             ->for($team)
             ->for($customer)
-            ->withSignedWaiver()
             ->create([
                 'user_id' => $user->id,
                 'status' => SubmissionStatus::InProgress,

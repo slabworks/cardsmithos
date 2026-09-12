@@ -31,7 +31,7 @@ class SubmissionController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $submissions = $current_team->submissions()
-            ->with(['customer', 'waiver'])
+            ->with(['customer.currentWaiver'])
             ->withCount('cards')
             ->when($status, fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->whereHas('customer', fn ($inner) => $inner
@@ -72,7 +72,7 @@ class SubmissionController extends Controller
             $request->validated('notes'),
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Submission created. Send the waiver link to your customer.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Submission created.')]);
 
         return to_route('submissions.show', ['current_team' => $current_team->slug, 'submission' => $submission]);
     }
@@ -82,8 +82,7 @@ class SubmissionController extends Controller
         Gate::authorize('view', $submission);
 
         $submission->load([
-            'customer',
-            'waiver',
+            'customer.currentWaiver',
             'cards' => fn ($query) => $query->with('media')->orderBy('id'),
             'payments' => fn ($query) => $query->orderByDesc('paid_at')->orderByDesc('id'),
             'shipments' => fn ($query) => $query->orderByDesc('shipped_at')->orderByDesc('id'),
@@ -97,7 +96,7 @@ class SubmissionController extends Controller
         return Inertia::render('submissions/show', [
             'submission' => $this->submissionSummary($submission),
             'customer' => $this->customerSummary($submission->customer),
-            'waiver' => $this->waiverPayload($submission->waiver),
+            'waiver' => $this->waiverPayload($submission->customer->currentWaiver),
             'cards' => $submission->cards->map(fn (Card $card) => $this->cardPayload($card))->values(),
             'payments' => $submission->payments->map(fn (Payment $payment) => $this->paymentPayload($payment))->values(),
             'shipments' => $submission->shipments->map(fn (Shipment $shipment) => $this->shipmentPayload($shipment))->values(),
@@ -140,14 +139,19 @@ class SubmissionController extends Controller
     }
 
     /**
-     * @return list<array{id: int, name: string}>
+     * @return list<array{id: int, name: string, hasSignedWaiver: bool}>
      */
     private function customerOptions(Team $team): array
     {
         return array_values($team->customers()
+            ->with('currentWaiver')
             ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (Customer $customer) => ['id' => $customer->id, 'name' => $customer->name])
+            ->get()
+            ->map(fn (Customer $customer) => [
+                'id' => $customer->id,
+                'name' => $customer->name,
+                'hasSignedWaiver' => $customer->hasSignedWaiver(),
+            ])
             ->all());
     }
 }

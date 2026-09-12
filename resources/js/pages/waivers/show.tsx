@@ -1,0 +1,250 @@
+import { Form, Head, Link } from '@inertiajs/react';
+import { Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
+import FormField from '@/components/form-field';
+import Heading from '@/components/heading';
+import { StatusBadge } from '@/components/status-badge';
+import { Button } from '@/components/ui/button';
+import {
+    Card as CardPanel,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { NativeSelect } from '@/components/ui/native-select';
+import { useCurrentTeamSlug } from '@/hooks/use-current-team';
+import { formatDate } from '@/lib/format';
+import { show as showCustomer } from '@/routes/customers';
+import {
+    destroy,
+    index,
+    renew,
+    show,
+    update,
+} from '@/routes/waivers';
+import type { CustomerOption, Waiver } from '@/types';
+
+type Props = {
+    waiver: Waiver;
+    customers: CustomerOption[];
+};
+
+function CopyButton({ value }: { value: string }) {
+    const [copied, setCopied] = useState(false);
+
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+                await navigator.clipboard.writeText(value);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+            }}
+        >
+            {copied ? <Check /> : <Copy />}
+            {copied ? 'Copied' : 'Copy link'}
+        </Button>
+    );
+}
+
+export default function WaiversShow({ waiver, customers }: Props) {
+    const slug = useCurrentTeamSlug();
+    const ids: [string, number] = [slug, waiver.id];
+
+    return (
+        <>
+            <Head title={`Waiver #${waiver.id}`} />
+
+            <div className="flex flex-col gap-6 p-4 md:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-2">
+                        <Heading
+                            title={`Waiver #${waiver.id}`}
+                            description={`Created ${formatDate(waiver.createdAt)}`}
+                        />
+                        <StatusBadge color={waiver.statusColor}>
+                            {waiver.statusLabel}
+                        </StatusBadge>
+                    </div>
+                    {!waiver.isSigned ? (
+                        <ConfirmDeleteDialog
+                            form={destroy.form(ids)}
+                            title="Delete this waiver?"
+                            description="The signing link will stop working. Signed waivers cannot be deleted."
+                        >
+                            <Button variant="destructive">
+                                <Trash2 /> Delete
+                            </Button>
+                        </ConfirmDeleteDialog>
+                    ) : null}
+                </div>
+
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <CardPanel>
+                        <CardHeader>
+                            <CardTitle>Signing link</CardTitle>
+                            <CardDescription>
+                                {waiver.isSigned
+                                    ? `Signed ${formatDate(waiver.signedAt)} by ${waiver.signerName}`
+                                    : waiver.isExpired
+                                      ? `Link expired ${formatDate(waiver.expiresAt)}`
+                                      : `Link valid until ${formatDate(waiver.expiresAt)}`}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            {waiver.signingUrl ? (
+                                <div className="space-y-2">
+                                    <p className="bg-muted truncate rounded-md px-2 py-1 font-mono text-xs">
+                                        {waiver.signingUrl}
+                                    </p>
+                                    <div className="flex gap-2">
+                                        <CopyButton value={waiver.signingUrl} />
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            asChild
+                                        >
+                                            <a
+                                                href={waiver.signingUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                Preview
+                                            </a>
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : null}
+                            {waiver.isSigned ? (
+                                <dl className="space-y-1 text-sm">
+                                    <div className="flex justify-between gap-4">
+                                        <dt className="text-muted-foreground">
+                                            Signer
+                                        </dt>
+                                        <dd>{waiver.signerName}</dd>
+                                    </div>
+                                    <div className="flex justify-between gap-4">
+                                        <dt className="text-muted-foreground">
+                                            Email
+                                        </dt>
+                                        <dd>{waiver.signerEmail ?? '—'}</dd>
+                                    </div>
+                                </dl>
+                            ) : (
+                                <Form
+                                    {...renew.form(ids)}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={processing}
+                                        >
+                                            <RefreshCw />
+                                            {waiver.isExpired
+                                                ? 'Issue a new link'
+                                                : 'Renew link'}
+                                        </Button>
+                                    )}
+                                </Form>
+                            )}
+                        </CardContent>
+                    </CardPanel>
+
+                    <CardPanel>
+                        <CardHeader>
+                            <CardTitle>Customer</CardTitle>
+                            <CardDescription>
+                                {waiver.customer
+                                    ? 'This waiver covers every future intake for this customer.'
+                                    : 'Assign this waiver when you know who signed it.'}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {waiver.customer ? (
+                                <Link
+                                    href={showCustomer([
+                                        slug,
+                                        waiver.customer.id,
+                                    ])}
+                                    className="text-sm font-medium hover:underline"
+                                >
+                                    {waiver.customer.name}
+                                </Link>
+                            ) : (
+                                <Form
+                                    {...update.form.patch(ids)}
+                                    className="space-y-4"
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ errors, processing }) => (
+                                        <>
+                                            <FormField
+                                                id="customer_id"
+                                                label="Assign to"
+                                                error={errors.customer_id}
+                                            >
+                                                <NativeSelect
+                                                    id="customer_id"
+                                                    name="customer_id"
+                                                    required
+                                                    defaultValue=""
+                                                >
+                                                    <option value="" disabled>
+                                                        Choose a customer
+                                                    </option>
+                                                    {customers.map(
+                                                        (customer) => (
+                                                            <option
+                                                                key={
+                                                                    customer.id
+                                                                }
+                                                                value={
+                                                                    customer.id
+                                                                }
+                                                            >
+                                                                {customer.name}
+                                                            </option>
+                                                        ),
+                                                    )}
+                                                </NativeSelect>
+                                            </FormField>
+                                            <Button
+                                                type="submit"
+                                                disabled={
+                                                    processing ||
+                                                    customers.length === 0
+                                                }
+                                            >
+                                                Assign customer
+                                            </Button>
+                                        </>
+                                    )}
+                                </Form>
+                            )}
+                        </CardContent>
+                    </CardPanel>
+                </div>
+            </div>
+        </>
+    );
+}
+
+WaiversShow.layout = (props: {
+    currentTeam: { slug: string };
+    waiver: Waiver;
+}) => ({
+    breadcrumbs: [
+        { title: 'Waivers', href: index(props.currentTeam.slug) },
+        {
+            title: `Waiver #${props.waiver.id}`,
+            href: show([props.currentTeam.slug, props.waiver.id]),
+        },
+    ],
+});

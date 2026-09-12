@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Package, Pencil, Plus } from 'lucide-react';
+import { FileSignature, Package, Pencil, Plus } from 'lucide-react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { StatusBadge } from '@/components/status-badge';
@@ -20,6 +20,10 @@ import {
     create as createSubmission,
     show as showSubmission,
 } from '@/routes/submissions';
+import {
+    create as createWaiver,
+    show as showWaiver,
+} from '@/routes/waivers';
 import type { Customer, StatusColor } from '@/types';
 
 type SubmissionRow = {
@@ -31,8 +35,21 @@ type SubmissionRow = {
     createdAt: string | null;
 };
 
+type WaiverRow = {
+    id: number;
+    status: string;
+    statusLabel: string;
+    statusColor: StatusColor;
+    isSigned: boolean;
+    signedAt: string | null;
+    signerName: string | null;
+    expiresAt: string;
+    createdAt: string | null;
+};
+
 type Props = {
     customer: Customer;
+    waivers: WaiverRow[];
     submissions: SubmissionRow[];
 };
 
@@ -45,8 +62,13 @@ function Detail({ label, value }: { label: string; value: React.ReactNode }) {
     );
 }
 
-export default function CustomersShow({ customer, submissions }: Props) {
+export default function CustomersShow({
+    customer,
+    waivers,
+    submissions,
+}: Props) {
     const slug = useCurrentTeamSlug();
+    const signedWaiver = waivers.find((waiver) => waiver.isSigned);
 
     const address = [
         customer.address_line,
@@ -72,6 +94,15 @@ export default function CustomersShow({ customer, submissions }: Props) {
                         <Button variant="outline" asChild>
                             <Link href={edit([slug, customer.id])}>
                                 <Pencil /> Edit
+                            </Link>
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link
+                                href={createWaiver(slug, {
+                                    query: { customer: customer.id },
+                                })}
+                            >
+                                <FileSignature /> Issue waiver
                             </Link>
                         </Button>
                         <Button asChild>
@@ -145,6 +176,72 @@ export default function CustomersShow({ customer, submissions }: Props) {
                         </CardContent>
                     </Card>
                 </div>
+
+                <section className="space-y-3">
+                    <Heading variant="small" title="Service waiver" />
+                    {customer.hasSignedWaiver ? (
+                        <p className="text-sm">
+                            Standing authorization is on file
+                            {signedWaiver
+                                ? ` — signed ${formatDate(signedWaiver.signedAt)} by ${signedWaiver.signerName}`
+                                : ''}
+                            .
+                        </p>
+                    ) : (
+                        <p className="text-muted-foreground text-sm">
+                            No signed waiver on file. Work cannot start on their
+                            submissions until one is signed.
+                        </p>
+                    )}
+                    {waivers.length === 0 ? (
+                        <EmptyState
+                            icon={FileSignature}
+                            title="No waivers yet"
+                            description="Send a signing link. It will cover every batch they send in."
+                        />
+                    ) : (
+                        <div className="rounded-xl border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead>Signer</TableHead>
+                                        <TableHead>Created</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {waivers.map((waiver) => (
+                                        <TableRow key={waiver.id}>
+                                            <TableCell>
+                                                <Link
+                                                    href={showWaiver([
+                                                        slug,
+                                                        waiver.id,
+                                                    ])}
+                                                    className="inline-flex"
+                                                >
+                                                    <StatusBadge
+                                                        color={
+                                                            waiver.statusColor
+                                                        }
+                                                    >
+                                                        {waiver.statusLabel}
+                                                    </StatusBadge>
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {waiver.signerName ?? '—'}
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {formatDate(waiver.createdAt)}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
+                </section>
 
                 <section className="space-y-3">
                     <Heading variant="small" title="Submissions" />

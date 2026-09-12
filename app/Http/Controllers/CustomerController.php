@@ -75,10 +75,25 @@ class CustomerController extends Controller
     {
         Gate::authorize('view', $customer);
 
-        $customer->load(['submissions' => fn ($query) => $query->withCount('cards')->latest()]);
+        $customer->load([
+            'currentWaiver',
+            'serviceWaivers' => fn ($query) => $query->latest(),
+            'submissions' => fn ($query) => $query->withCount('cards')->latest(),
+        ]);
 
         return Inertia::render('customers/show', [
             'customer' => $this->customerPayload($customer),
+            'waivers' => $customer->serviceWaivers->map(fn ($waiver) => [
+                'id' => $waiver->id,
+                'status' => $waiver->status(),
+                'statusLabel' => $waiver->statusLabel(),
+                'statusColor' => $waiver->statusColor(),
+                'isSigned' => $waiver->isSigned(),
+                'signedAt' => $waiver->signed_at?->toISOString(),
+                'signerName' => $waiver->signer_name,
+                'expiresAt' => $waiver->expires_at->toISOString(),
+                'createdAt' => $waiver->created_at?->toISOString(),
+            ])->values(),
             'submissions' => $customer->submissions->map(fn (Submission $submission) => [
                 'id' => $submission->id,
                 'status' => $submission->status->value,
@@ -143,6 +158,7 @@ class CustomerController extends Controller
             'address_postal_code' => $customer->address_postal_code,
             'address_country' => $customer->address_country,
             'notes' => $customer->notes,
+            'hasSignedWaiver' => $customer->hasSignedWaiver(),
             'createdAt' => $customer->created_at?->toISOString(),
         ];
     }

@@ -57,7 +57,7 @@ class DashboardController extends Controller
                 ->count(),
             'unsignedWaivers' => $current_team->serviceWaivers()
                 ->whereNull('signed_at')
-                ->whereHas('submission', fn ($query) => $query->where('status', SubmissionStatus::Pending))
+                ->where('expires_at', '>=', now())
                 ->count(),
             'revenueThisMonth' => number_format((float) Payment::query()
                 ->whereIn('submission_id', $submissionIds)
@@ -70,7 +70,7 @@ class DashboardController extends Controller
         ];
 
         $recentSubmissions = $current_team->submissions()
-            ->with(['customer', 'waiver'])
+            ->with(['customer.currentWaiver'])
             ->withCount('cards')
             ->latest()
             ->limit(8)

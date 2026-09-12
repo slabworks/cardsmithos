@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -34,6 +35,8 @@ use Illuminate\Support\Carbon;
  * @property-read Team $team
  * @property-read User|null $creator
  * @property-read Collection<int, Submission> $submissions
+ * @property-read Collection<int, ServiceWaiver> $serviceWaivers
+ * @property-read ServiceWaiver|null $currentWaiver
  */
 #[Fillable([
     'team_id',
@@ -78,6 +81,42 @@ class Customer extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class);
+    }
+
+    /**
+     * @return HasMany<ServiceWaiver, $this>
+     */
+    public function serviceWaivers(): HasMany
+    {
+        return $this->hasMany(ServiceWaiver::class);
+    }
+
+    /**
+     * Latest signed waiver on file for this customer.
+     *
+     * @return HasOne<ServiceWaiver, $this>
+     */
+    public function currentWaiver(): HasOne
+    {
+        return $this->hasOne(ServiceWaiver::class)->ofMany(
+            ['signed_at' => 'max'],
+            fn ($query) => $query->whereNotNull('signed_at'),
+        );
+    }
+
+    public function hasSignedWaiver(): bool
+    {
+        if ($this->relationLoaded('currentWaiver')) {
+            return $this->currentWaiver !== null;
+        }
+
+        if ($this->relationLoaded('serviceWaivers')) {
+            return $this->serviceWaivers->contains(
+                fn (ServiceWaiver $waiver) => $waiver->isSigned(),
+            );
+        }
+
+        return $this->serviceWaivers()->whereNotNull('signed_at')->exists();
     }
 
     /**

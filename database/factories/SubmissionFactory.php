@@ -8,7 +8,6 @@ use App\Models\ServiceWaiver;
 use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * @extends Factory<Submission>
@@ -37,13 +36,13 @@ class SubmissionFactory extends Factory
     }
 
     /**
-     * Attach an unsigned waiver, as the app does on creation.
+     * Attach an unsigned waiver to the submission's customer.
      */
     public function withWaiver(): static
     {
-        return $this->has(ServiceWaiver::factory()->state(fn (array $attributes, ?Model $submission) => [
-            'team_id' => $submission instanceof Submission ? $submission->team_id : $attributes['team_id'],
-        ]), 'waiver');
+        return $this->afterCreating(function (Submission $submission) {
+            ServiceWaiver::factory()->forCustomer($submission->customer)->create();
+        });
     }
 
     /**
@@ -51,18 +50,18 @@ class SubmissionFactory extends Factory
      */
     public function withSignedWaiver(): static
     {
-        return $this->has(ServiceWaiver::factory()->signed()->state(fn (array $attributes, ?Model $submission) => [
-            'team_id' => $submission instanceof Submission ? $submission->team_id : $attributes['team_id'],
-        ]), 'waiver');
+        return $this->afterCreating(function (Submission $submission) {
+            ServiceWaiver::factory()->forCustomer($submission->customer)->signed()->create();
+        });
     }
 
     /**
-     * Attach an expired unsigned waiver.
+     * Attach an expired unsigned waiver to the submission's customer.
      */
     public function withExpiredWaiver(): static
     {
-        return $this->has(ServiceWaiver::factory()->expired()->state(fn (array $attributes, ?Model $submission) => [
-            'team_id' => $submission instanceof Submission ? $submission->team_id : $attributes['team_id'],
-        ]), 'waiver');
+        return $this->afterCreating(function (Submission $submission) {
+            ServiceWaiver::factory()->forCustomer($submission->customer)->expired()->create();
+        });
     }
 }

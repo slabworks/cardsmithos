@@ -28,8 +28,8 @@ test('the database seeder stocks the demo shop with a full pipeline', function (
         ->and($team->submissions()->where('status', SubmissionStatus::InProgress)->count())->toBe(3)
         ->and($team->submissions()->where('status', SubmissionStatus::Complete)->count())->toBe(3)
         ->and($team->submissions()->where('status', SubmissionStatus::Cancelled)->count())->toBe(1)
-        ->and($team->serviceWaivers()->whereNull('signed_at')->count())->toBe(3)
-        ->and($team->serviceWaivers()->whereNotNull('signed_at')->count())->toBe(6)
+        ->and($team->serviceWaivers()->whereNull('signed_at')->count())->toBe(2)
+        ->and($team->serviceWaivers()->whereNotNull('signed_at')->count())->toBe(8)
         ->and($team->expenses()->count())->toBe(10)
         ->and($team->invitations()->where('email', 'jamie@example.com')->exists())->toBeTrue();
 

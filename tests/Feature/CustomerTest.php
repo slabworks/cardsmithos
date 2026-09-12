@@ -95,6 +95,7 @@ test('a teammate can view a customer with their submissions', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('customers/show')
             ->where('customer.id', $customer->id)
+            ->has('waivers', 0)
             ->has('submissions', 1));
 });
 

@@ -1,12 +1,15 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { create as createCustomer } from '@/routes/customers';
 import { create, index, store } from '@/routes/submissions';
+import { create as createWaiver } from '@/routes/waivers';
 import type { CustomerOption } from '@/types';
 
 type Props = {
@@ -19,6 +22,14 @@ export default function SubmissionsCreate({
     selectedCustomerId,
 }: Props) {
     const slug = useCurrentTeamSlug();
+    const [customerId, setCustomerId] = useState(
+        selectedCustomerId ? String(selectedCustomerId) : '',
+    );
+    const selectedCustomer = customers.find(
+        (customer) => String(customer.id) === customerId,
+    );
+    const missingWaiver =
+        selectedCustomer !== undefined && !selectedCustomer.hasSignedWaiver;
 
     return (
         <>
@@ -27,8 +38,26 @@ export default function SubmissionsCreate({
             <div className="flex flex-col gap-6 p-4 md:p-6">
                 <Heading
                     title="New submission"
-                    description="A service waiver is created with the submission. Work can start once the customer signs it."
+                    description="Create a batch when their cards arrive. Work can start once they have a signed waiver on file."
                 />
+
+                {missingWaiver ? (
+                    <Alert className="max-w-xl">
+                        <AlertTitle>No signed waiver on file</AlertTitle>
+                        <AlertDescription>
+                            You can still intake this batch.{' '}
+                            <Link
+                                href={createWaiver(slug, {
+                                    query: { customer: selectedCustomer.id },
+                                })}
+                                className="underline underline-offset-4"
+                            >
+                                Issue a waiver
+                            </Link>{' '}
+                            before work starts.
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
 
                 <Form {...store.form(slug)} className="max-w-xl space-y-6">
                     {({ errors, processing }) => (
@@ -54,10 +83,9 @@ export default function SubmissionsCreate({
                                         id="customer_id"
                                         name="customer_id"
                                         required
-                                        defaultValue={
-                                            selectedCustomerId
-                                                ? String(selectedCustomerId)
-                                                : ''
+                                        value={customerId}
+                                        onChange={(event) =>
+                                            setCustomerId(event.target.value)
                                         }
                                     >
                                         <option value="" disabled>

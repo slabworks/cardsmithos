@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('service_waivers', function (Blueprint $table) {
             $table->id();
             $table->foreignId('team_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('submission_id')->unique()->constrained()->cascadeOnDelete();
+            $table->foreignId('customer_id')->nullable()->constrained()->nullOnDelete();
             $table->dateTime('expires_at');
             $table->dateTime('signed_at')->nullable();
             $table->string('signer_name')->nullable();
