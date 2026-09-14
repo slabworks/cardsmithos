@@ -120,7 +120,7 @@ trait PresentsShopResources
                 ? $card->getMedia(Card::PHOTOS_COLLECTION)->map(fn (Media $media) => [
                     'id' => $media->id,
                     'name' => $media->name,
-                    'url' => $media->getUrl(),
+                    'url' => $media->getTemporaryUrl(),
                     'size' => $media->size,
                 ])->values()->all()
                 : [],
