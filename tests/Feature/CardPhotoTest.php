@@ -12,6 +12,25 @@ beforeEach(function () {
     Storage::fake('public');
 });
 
+test('card photos are served with expiring temporary urls', function () {
+    config()->set('media-library.temporary_url_default_lifetime', '60');
+
+    $this->freezeTime();
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+    $card = Card::factory()->for($submission)->create();
+    $card->addMedia(UploadedFile::fake()->image('front.jpg'))->toMediaCollection(Card::PHOTOS_COLLECTION);
+
+    $expiresAt = now()->addMinutes((int) config('media-library.temporary_url_default_lifetime'))->getTimestamp();
+
+    $this->actingAs($user)
+        ->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, 'expiration='.$expiresAt)));
+});
+
 test('a teammate can upload photos to a card', function () {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
@@ -31,6 +50,7 @@ test('a teammate can upload photos to a card', function () {
 
     $this->actingAs($user)
         ->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('cards.0.photos', 2));
 });
 
