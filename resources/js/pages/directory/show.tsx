@@ -21,7 +21,16 @@ export default function DirectoryShow({ shop }: Props) {
 
     return (
         <>
-            <Head title={shop.name} />
+            <Head title={shop.name}>
+                <meta
+                    head-key="description"
+                    name="description"
+                    content={
+                        shop.bio ??
+                        `${shop.name} — trading card repair and restoration shop.`
+                    }
+                />
+            </Head>
 
             <div className="flex flex-col gap-8">
                 <Button variant="ghost" size="sm" asChild className="w-fit">

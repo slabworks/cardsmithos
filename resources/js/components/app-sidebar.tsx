@@ -4,6 +4,7 @@ import {
     CreditCard,
     FileSignature,
     LayoutGrid,
+    MessageCircle,
     Package,
     Receipt,
     Store,
@@ -51,6 +52,11 @@ export function AppSidebar() {
         : [{ title: 'Dashboard', href: dashboardUrl, icon: LayoutGrid }];
 
     const footerNavItems: NavItem[] = [
+        {
+            title: 'Discord',
+            href: 'https://discord.gg/3b2TSqQ2dc',
+            icon: MessageCircle,
+        },
         {
             title: 'Public directory',
             href: directory(),

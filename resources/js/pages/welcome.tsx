@@ -106,7 +106,13 @@ export default function Welcome() {
 
     return (
         <>
-            <Head title="Run your trading card repair shop" />
+            <Head title="Trading Card Repair CRM & Management">
+                <meta
+                    head-key="description"
+                    name="description"
+                    content="Trading card repair CRM and management software. Track submissions, manage repair jobs, waivers, invoices, and run your trading card repair shop."
+                />
+            </Head>
 
             <div className="bg-background text-foreground flex min-h-screen flex-col">
                 <header className="border-b">
@@ -115,11 +121,20 @@ export default function Welcome() {
                             href="/"
                             className="flex items-center gap-2 font-semibold"
                         >
-                            <AppLogoIcon className="size-7 fill-current" />
+                            <AppLogoIcon className="size-7" />
                             CardsmithOS
                         </Link>
 
                         <nav className="flex items-center gap-2">
+                            <Button variant="ghost" asChild>
+                                <a
+                                    href="https://discord.gg/3b2TSqQ2dc"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    Discord
+                                </a>
+                            </Button>
                             <Button variant="ghost" asChild>
                                 <Link href="/directory">Find a repairer</Link>
                             </Button>
@@ -297,6 +312,14 @@ export default function Welcome() {
                     <div className="text-muted-foreground mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-sm">
                         <span>CardsmithOS</span>
                         <nav className="flex items-center gap-4">
+                            <a
+                                href="https://discord.gg/3b2TSqQ2dc"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:underline"
+                            >
+                                Discord
+                            </a>
                             <Link href="/directory" className="hover:underline">
                                 Find a repairer
                             </Link>
