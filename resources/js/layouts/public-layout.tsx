@@ -16,7 +16,7 @@ export default function PublicLayout({ children }: PropsWithChildren) {
                         href={home()}
                         className="flex items-center gap-2 font-medium"
                     >
-                        <AppLogoIcon className="size-6 fill-current" />
+                        <AppLogoIcon className="size-6" />
                         CardsmithOS
                     </Link>
                     <nav className="flex items-center gap-2 text-sm">

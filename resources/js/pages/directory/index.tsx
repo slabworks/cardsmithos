@@ -21,7 +21,13 @@ export default function DirectoryIndex({ shops, countries, filters }: Props) {
 
     return (
         <>
-            <Head title="Card repair shops" />
+            <Head title="Find a card repair shop">
+                <meta
+                    head-key="description"
+                    name="description"
+                    content="Find independent trading card repair and restoration shops. Reach out directly to ask about services and pricing."
+                />
+            </Head>
 
             <div className="flex flex-col gap-8">
                 <Heading
