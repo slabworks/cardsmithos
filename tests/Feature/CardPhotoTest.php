@@ -13,6 +13,8 @@ beforeEach(function () {
 });
 
 test('card photos are served with expiring temporary urls', function () {
+    config()->set('media-library.temporary_url_default_lifetime', '60');
+
     $this->freezeTime();
 
     $user = User::factory()->create();
