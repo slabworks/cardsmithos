@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    config()->set('media-library.disk_name', 'local');
-    Storage::fake('local');
+    config()->set('media-library.disk_name', 'public');
+    Storage::fake('public');
 });
 
 test('card photos are served with expiring temporary urls', function () {
@@ -24,6 +24,7 @@ test('card photos are served with expiring temporary urls', function () {
 
     $this->actingAs($user)
         ->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, 'expiration='.$expiresAt)));
 });
@@ -47,6 +48,7 @@ test('a teammate can upload photos to a card', function () {
 
     $this->actingAs($user)
         ->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('cards.0.photos', 2));
 });
 
