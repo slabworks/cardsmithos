@@ -23,12 +23,12 @@ class CustomerPortalController extends Controller
             'cards' => fn ($query) => $query->with(['media', 'customerUpdate'])->orderBy('id'),
         ]);
 
-        $settings = $submission->team->businessSettings;
+        $settings = $submission->team->settings();
 
         return Inertia::render('portal/show', [
             'shop' => [
-                'name' => $settings?->company_name ?? $submission->team->name,
-                'contactEmail' => $settings?->contact_email,
+                'name' => $settings->company_name ?? $submission->team->name,
+                'contactEmail' => $settings->contact_email,
             ],
             'customer' => [
                 'name' => $submission->customer->name,

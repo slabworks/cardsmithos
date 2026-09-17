@@ -18,7 +18,6 @@ use App\Models\Payment;
 use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
-use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -148,19 +147,16 @@ trait PresentsShopResources
      */
     protected function customerUpdatePayload(Card $card): array
     {
-        $update = $card->relationLoaded('customerUpdate')
-            ? $card->customerUpdate
-            : $card->customerUpdate()->first();
-
-        $status = $update?->status ?? CustomerCardStatus::Pending;
+        $update = $card->customerUpdate;
+        $status = $update->status;
 
         return [
             'status' => $status->value,
             'statusLabel' => $status->label(),
             'statusColor' => $status->color(),
-            'steps_taken' => $update?->steps_taken,
-            'steps' => $update?->steps() ?? [],
-            'discussion' => $update?->discussion,
+            'steps_taken' => $update->steps_taken,
+            'steps' => $update->steps(),
+            'discussion' => $update->discussion,
             'photos' => $this->cardPhotos($card, Card::CUSTOMER_PHOTOS_COLLECTION, includeKind: true),
         ];
     }
@@ -174,7 +170,7 @@ trait PresentsShopResources
             return [];
         }
 
-        return $card->getMedia($collection)->map(function (Media $media) use ($includeKind) {
+        return array_values($card->getMedia($collection)->map(function (Media $media) use ($includeKind) {
             $payload = [
                 'id' => $media->id,
                 'name' => $media->name,
@@ -191,14 +187,14 @@ trait PresentsShopResources
             }
 
             return $payload;
-        })->values()->all();
+        })->all());
     }
 
     protected function cardPhotoUrl(Media $media): string
     {
         $disk = Storage::disk($media->disk);
 
-        if ($disk instanceof FilesystemAdapter && $disk->providesTemporaryUrls()) {
+        if ($disk->providesTemporaryUrls()) {
             return $media->getTemporaryUrl(
                 now()->addMinutes((int) config('media-library.temporary_url_default_lifetime')),
             );

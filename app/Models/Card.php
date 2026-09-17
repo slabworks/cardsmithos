@@ -33,7 +33,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Submission $submission
- * @property-read CardCustomerUpdate|null $customerUpdate
+ * @property-read CardCustomerUpdate $customerUpdate
  */
 #[Fillable([
     'submission_id',

@@ -30,8 +30,8 @@ export default function CardCustomerPhotos({
             <div className="space-y-1">
                 <h3 className="text-sm font-medium">Portal photos</h3>
                 <p className="text-muted-foreground text-xs">
-                    These photos appear on the customer portal. Shop photos
-                    stay on the card row.
+                    These photos appear on the customer portal. Shop photos stay
+                    on the card row.
                 </p>
             </div>
 
@@ -48,7 +48,7 @@ export default function CardCustomerPhotos({
                                 className="size-full object-cover"
                             />
                         </a>
-                        <span className="bg-background/90 absolute bottom-0 inset-x-0 truncate px-0.5 text-[10px] leading-4">
+                        <span className="bg-background/90 absolute inset-x-0 bottom-0 truncate px-0.5 text-[10px] leading-4">
                             {photo.kindLabel}
                         </span>
                         <ConfirmDeleteDialog
