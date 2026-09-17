@@ -15,6 +15,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\SubmissionPortalLinkController;
 use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\WaiverController;
 use App\Http\Middleware\EnsureTeamMembership;
@@ -102,6 +103,8 @@ Route::prefix('{current_team}')
         Route::post('waivers/{serviceWaiver}/renew', [ServiceWaiverController::class, 'renew'])->name('waivers.renew');
 
         Route::resource('submissions', SubmissionController::class)->except(['edit']);
+        Route::post('submissions/{submission}/portal-link', [SubmissionPortalLinkController::class, 'store'])
+            ->name('submissions.portal-link.store');
 
         Route::resource('submissions.cards', CardController::class)->only(['store', 'update', 'destroy']);
         Route::post('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'store'])->name('submissions.cards.photos.store');

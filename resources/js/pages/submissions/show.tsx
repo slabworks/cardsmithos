@@ -7,6 +7,7 @@ import {
     Layers,
     Pencil,
     Plus,
+    RefreshCw,
     Trash2,
     Truck,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ import {
     update as updateCard,
 } from '@/routes/submissions/cards';
 import { create as createInvoice } from '@/routes/submissions/invoice';
+import { store as regeneratePortalLink } from '@/routes/submissions/portal-link';
 import {
     destroy as destroyPayment,
     store as storePayment,
@@ -143,7 +145,25 @@ export default function SubmissionsShow(props: Props) {
                     </div>
                     <div className="flex flex-wrap gap-2">
                         {submission.portalUrl ? (
-                            <CopyPortalLinkButton url={submission.portalUrl} />
+                            <>
+                                <CopyPortalLinkButton
+                                    url={submission.portalUrl}
+                                />
+                                <ConfirmDeleteDialog
+                                    form={regeneratePortalLink.form(ids)}
+                                    title="Issue a new portal link?"
+                                    description="The link you've already shared will stop working. Copy and send the new one to the customer."
+                                    confirmLabel="Issue new link"
+                                >
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        aria-label="Issue a new portal link"
+                                    >
+                                        <RefreshCw />
+                                    </Button>
+                                </ConfirmDeleteDialog>
+                            </>
                         ) : null}
                         <Button variant="outline" asChild>
                             <Link href={createInvoice(ids)}>

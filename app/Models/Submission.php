@@ -69,6 +69,14 @@ class Submission extends Model
     }
 
     /**
+     * Invalidate the shared portal link by issuing a new token.
+     */
+    public function regeneratePortalToken(): void
+    {
+        $this->forceFill(['portal_token' => static::generatePortalToken()])->save();
+    }
+
+    /**
      * @return BelongsTo<Team, $this>
      */
     public function team(): BelongsTo
