@@ -3,8 +3,10 @@
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BusinessSettingsController;
 use App\Http\Controllers\CardController;
+use App\Http\Controllers\CardCustomerPhotoController;
 use App\Http\Controllers\CardPhotoController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\ExpenseController;
@@ -13,6 +15,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\SubmissionPortalLinkController;
 use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\WaiverController;
 use App\Http\Middleware\EnsureTeamMembership;
@@ -59,6 +62,10 @@ Route::middleware('signed:relative')->group(function () {
         ->name('waiver.sign');
 });
 
+Route::get('portal/{submission:portal_token}', [CustomerPortalController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('portal.show');
+
 /*
 |--------------------------------------------------------------------------
 | Shop: billing is reachable even when locked out
@@ -96,11 +103,17 @@ Route::prefix('{current_team}')
         Route::post('waivers/{serviceWaiver}/renew', [ServiceWaiverController::class, 'renew'])->name('waivers.renew');
 
         Route::resource('submissions', SubmissionController::class)->except(['edit']);
+        Route::post('submissions/{submission}/portal-link', [SubmissionPortalLinkController::class, 'store'])
+            ->name('submissions.portal-link.store');
 
         Route::resource('submissions.cards', CardController::class)->only(['store', 'update', 'destroy']);
         Route::post('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'store'])->name('submissions.cards.photos.store');
         Route::delete('submissions/{submission}/cards/{card}/photos/{media}', [CardPhotoController::class, 'destroy'])
             ->name('submissions.cards.photos.destroy');
+        Route::post('submissions/{submission}/cards/{card}/customer-photos', [CardCustomerPhotoController::class, 'store'])
+            ->name('submissions.cards.customer-photos.store');
+        Route::delete('submissions/{submission}/cards/{card}/customer-photos/{media}', [CardCustomerPhotoController::class, 'destroy'])
+            ->name('submissions.cards.customer-photos.destroy');
 
         Route::resource('submissions.payments', PaymentController::class)->only(['store', 'update', 'destroy']);
         Route::resource('submissions.shipments', ShipmentController::class)->only(['store', 'update', 'destroy']);

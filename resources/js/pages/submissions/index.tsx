@@ -5,6 +5,7 @@ import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import { StatusBadge } from '@/components/status-badge';
+import TableOpenCell from '@/components/table-open-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -127,6 +128,9 @@ export default function SubmissionsIndex({
                                         Cards
                                     </TableHead>
                                     <TableHead>Created</TableHead>
+                                    <TableHead className="w-24">
+                                        <span className="sr-only">Actions</span>
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -177,6 +181,9 @@ export default function SubmissionsIndex({
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(submission.createdAt)}
                                         </TableCell>
+                                        <TableOpenCell
+                                            href={show([slug, submission.id])}
+                                        />
                                     </ClickableTableRow>
                                 ))}
                             </TableBody>

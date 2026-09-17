@@ -5,6 +5,7 @@ import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import { StatusBadge } from '@/components/status-badge';
+import TableOpenCell from '@/components/table-open-cell';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -104,6 +105,9 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                                     <TableHead>Signer</TableHead>
                                     <TableHead>Expires</TableHead>
                                     <TableHead>Created</TableHead>
+                                    <TableHead className="w-24">
+                                        <span className="sr-only">Actions</span>
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -150,6 +154,9 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(waiver.createdAt)}
                                         </TableCell>
+                                        <TableOpenCell
+                                            href={show([slug, waiver.id])}
+                                        />
                                     </ClickableTableRow>
                                 ))}
                             </TableBody>

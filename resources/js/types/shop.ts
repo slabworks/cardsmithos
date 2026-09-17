@@ -105,6 +105,7 @@ export type SubmissionSummary = {
     customer: { id: number; name: string; email: string | null } | null;
     cardsCount: number;
     waiverSigned: boolean;
+    portalUrl: string | null;
     createdAt: string | null;
 };
 
@@ -131,6 +132,21 @@ export type CardPhoto = {
     size: number;
 };
 
+export type CustomerPhoto = CardPhoto & {
+    kind: string;
+    kindLabel: string;
+};
+
+export type CardCustomerUpdate = {
+    status: string;
+    statusLabel: string;
+    statusColor: StatusColor;
+    steps_taken: string | null;
+    steps: string[];
+    discussion: string | null;
+    photos: CustomerPhoto[];
+};
+
 export type Card = {
     id: number;
     name: string;
@@ -150,6 +166,7 @@ export type Card = {
     estimated_fee: string | null;
     fee_is_manual: boolean;
     photos: CardPhoto[];
+    customerUpdate: CardCustomerUpdate;
 };
 
 export type Payment = {
@@ -185,6 +202,8 @@ export type SubmissionTotals = {
 export type WorkflowOptions = {
     submissionStatuses: Option[];
     cardStatuses: Option[];
+    customerCardStatuses: Option[];
+    customerPhotoKinds: Option[];
     cardConditions: Option[];
     tcgs: Option[];
     rateTypes: Option[];

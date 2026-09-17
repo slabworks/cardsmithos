@@ -34,6 +34,8 @@ class CardPhotoController extends Controller
     {
         Gate::authorize('update', $card);
 
+        abort_unless($media->collection_name === Card::PHOTOS_COLLECTION, 404);
+
         $media->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Photo removed.')]);

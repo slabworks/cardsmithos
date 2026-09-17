@@ -19,6 +19,7 @@ void createInertiaApp({
                 return AuthLayout;
             case name.startsWith('directory/'):
             case name.startsWith('waiver/'):
+            case name.startsWith('portal/'):
                 return PublicLayout;
             case name.startsWith('settings/'):
             case name.startsWith('teams/'):

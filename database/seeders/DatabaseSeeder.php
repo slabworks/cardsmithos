@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Currency;
+use App\Enums\CustomerCardStatus;
 use App\Enums\CustomerPlatform;
 use App\Enums\ExpenseCategory;
 use App\Enums\PaymentMethod;
@@ -371,11 +372,17 @@ class DatabaseSeeder extends Seeder
                 'updated_at' => now()->subHours(3),
             ]);
 
-        $this->addCards($submission, $settings, [
+        $cards = [
             Card::factory()->for($submission)->inProgress()->create(['name' => 'Blue-Eyes White Dragon', 'tcg' => Tcg::YuGiOh]),
             Card::factory()->for($submission)->create(['name' => 'Dark Magician', 'tcg' => Tcg::YuGiOh]),
             Card::factory()->for($submission)->repaired()->create(['name' => 'Ash Blossom & Joyous Spring', 'tcg' => Tcg::YuGiOh]),
-        ]);
+        ];
+
+        $this->addCards($submission, $settings, $cards);
+
+        $this->publishCustomerUpdate($cards[0], CustomerCardStatus::InProgress, "Surface cleaned.\nPressing the center crease.", null);
+        $this->publishCustomerUpdate($cards[1], CustomerCardStatus::Pending, null, null);
+        $this->publishCustomerUpdate($cards[2], CustomerCardStatus::Completed, "Whitened edges.\nLight press and sleeve.", null);
     }
 
     private function inProgressWithInbound(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
@@ -391,10 +398,20 @@ class DatabaseSeeder extends Seeder
                 'updated_at' => now()->subDay(),
             ]);
 
-        $this->addCards($submission, $settings, [
+        $cards = [
             Card::factory()->for($submission)->inProgress()->hourly(5400)->create(['name' => 'Elsa Spirit of Winter', 'tcg' => Tcg::Lorcana]),
             Card::factory()->for($submission)->failed()->create(['name' => 'Mickey Mouse Brave Little Tailor', 'tcg' => Tcg::Lorcana]),
-        ]);
+        ];
+
+        $this->addCards($submission, $settings, $cards);
+
+        $this->publishCustomerUpdate($cards[0], CustomerCardStatus::InProgress, "Received and photographed.\nStarted a gentle press.", null);
+        $this->publishCustomerUpdate(
+            $cards[1],
+            CustomerCardStatus::NeedsDiscussion,
+            'Stopped after the back started to lift.',
+            'The back is beginning to delaminate. Do you want us to stop here or try a conservative hold?',
+        );
 
         Shipment::factory()->for($submission)->inbound()->create([
             ...$customer->addressAttributes(),
@@ -544,6 +561,18 @@ class DatabaseSeeder extends Seeder
             Card::factory()->for($submission)->completed()->create(['name' => 'Umbreon VMAX Alt Art', 'tcg' => Tcg::Pokemon]),
             Card::factory()->for($submission)->inProgress()->create(['name' => 'Gengar VMAX', 'tcg' => Tcg::Pokemon]),
         ]);
+    }
+
+    private function publishCustomerUpdate(Card $card, CustomerCardStatus $status, ?string $stepsTaken, ?string $discussion): void
+    {
+        $card->customerUpdate()->updateOrCreate(
+            [],
+            [
+                'status' => $status,
+                'steps_taken' => $stepsTaken,
+                'discussion' => $discussion,
+            ],
+        );
     }
 
     /**

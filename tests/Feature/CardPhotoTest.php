@@ -12,6 +12,25 @@ beforeEach(function () {
     Storage::fake('public');
 });
 
+test('card photos still render when the disk cannot create temporary urls', function () {
+    Storage::set('public', Storage::createLocalDriver([
+        'root' => storage_path('framework/testing/disks/public-plain'),
+        'url' => 'http://localhost/storage',
+        'visibility' => 'public',
+    ]));
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+    $card = Card::factory()->for($submission)->create();
+    $card->addMedia(UploadedFile::fake()->image('front.jpg'))->toMediaCollection(Card::PHOTOS_COLLECTION);
+
+    $this->actingAs($user)
+        ->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, '/storage/') && ! str_contains($url, 'expiration=')));
+});
+
 test('card photos are served with expiring temporary urls', function () {
     config()->set('media-library.temporary_url_default_lifetime', '60');
 

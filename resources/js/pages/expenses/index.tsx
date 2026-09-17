@@ -1,11 +1,12 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
+import { Plus, Receipt, Trash2 } from 'lucide-react';
 import ClickableTableRow from '@/components/clickable-table-row';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import { StatusBadge } from '@/components/status-badge';
+import { OpenButton } from '@/components/table-open-cell';
 import { Button } from '@/components/ui/button';
 import {
     Card as CardPanel,
@@ -155,7 +156,9 @@ export default function ExpensesIndex({
                                     <TableHead className="text-right">
                                         Amount
                                     </TableHead>
-                                    <TableHead className="w-24" />
+                                    <TableHead className="w-24">
+                                        <span className="sr-only">Actions</span>
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -191,22 +194,13 @@ export default function ExpensesIndex({
                                             )}
                                         </TableCell>
                                         <TableCell>
-                                            <div className="flex justify-end gap-1">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    asChild
-                                                >
-                                                    <Link
-                                                        href={edit([
-                                                            slug,
-                                                            expense.id,
-                                                        ])}
-                                                        aria-label="Edit expense"
-                                                    >
-                                                        <Pencil />
-                                                    </Link>
-                                                </Button>
+                                            <div className="flex justify-end gap-2">
+                                                <OpenButton
+                                                    href={edit([
+                                                        slug,
+                                                        expense.id,
+                                                    ])}
+                                                />
                                                 <ConfirmDeleteDialog
                                                     form={destroy.form([
                                                         slug,

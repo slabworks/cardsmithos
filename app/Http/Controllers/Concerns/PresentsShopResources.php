@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Enums\CardCondition;
 use App\Enums\CardStatus;
+use App\Enums\CustomerCardStatus;
+use App\Enums\CustomerPhotoKind;
 use App\Enums\PaymentMethod;
 use App\Enums\RateType;
 use App\Enums\ShipmentCarrier;
@@ -16,6 +18,7 @@ use App\Models\Payment;
 use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
+use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
@@ -42,6 +45,7 @@ trait PresentsShopResources
             ] : null,
             'cardsCount' => $submission->cards_count ?? $submission->cards->count(),
             'waiverSigned' => $submission->hasSignedWaiver(),
+            'portalUrl' => $submission->portal_token ? $submission->portalUrl() : null,
             'createdAt' => $submission->created_at?->toISOString(),
         ];
     }
@@ -116,17 +120,87 @@ trait PresentsShopResources
             'rateTypeLabel' => $card->rate_type->label(),
             'estimated_fee' => $card->estimated_fee,
             'fee_is_manual' => $card->fee_is_manual,
-            'photos' => $card->relationLoaded('media')
-                ? $card->getMedia(Card::PHOTOS_COLLECTION)->map(fn (Media $media) => [
-                    'id' => $media->id,
-                    'name' => $media->name,
-                    'url' => $media->getTemporaryUrl(
-                        now()->addMinutes((int) config('media-library.temporary_url_default_lifetime')),
-                    ),
-                    'size' => $media->size,
-                ])->values()->all()
-                : [],
+            'photos' => $this->cardPhotos($card, Card::PHOTOS_COLLECTION),
+            'customerUpdate' => $this->customerUpdatePayload($card),
         ];
+    }
+
+    /**
+     * Public portal shape: the card itself plus only customer-visible fields.
+     *
+     * @return array<string, mixed>
+     */
+    protected function portalCardPayload(Card $card): array
+    {
+        return [
+            'id' => $card->id,
+            'name' => $card->name,
+            'tcgLabel' => $card->tcg->label(),
+            'conditionBeforeLabel' => $card->condition_before?->label(),
+            'conditionAfterLabel' => $card->condition_after?->label(),
+            'customerUpdate' => $this->customerUpdatePayload($card),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function customerUpdatePayload(Card $card): array
+    {
+        $update = $card->customerUpdate;
+        $status = $update->status;
+
+        return [
+            'status' => $status->value,
+            'statusLabel' => $status->label(),
+            'statusColor' => $status->color(),
+            'steps_taken' => $update->steps_taken,
+            'steps' => $update->steps(),
+            'discussion' => $update->discussion,
+            'photos' => $this->cardPhotos($card, Card::CUSTOMER_PHOTOS_COLLECTION, includeKind: true),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function cardPhotos(Card $card, string $collection, bool $includeKind = false): array
+    {
+        if (! $card->relationLoaded('media')) {
+            return [];
+        }
+
+        return array_values($card->getMedia($collection)->map(function (Media $media) use ($includeKind) {
+            $payload = [
+                'id' => $media->id,
+                'name' => $media->name,
+                'url' => $this->cardPhotoUrl($media),
+                'size' => $media->size,
+            ];
+
+            if ($includeKind) {
+                $kind = CustomerPhotoKind::tryFrom((string) $media->getCustomProperty('kind'))
+                    ?? CustomerPhotoKind::Pending;
+
+                $payload['kind'] = $kind->value;
+                $payload['kindLabel'] = $kind->label();
+            }
+
+            return $payload;
+        })->all());
+    }
+
+    protected function cardPhotoUrl(Media $media): string
+    {
+        $disk = Storage::disk($media->disk);
+
+        if ($disk->providesTemporaryUrls()) {
+            return $media->getTemporaryUrl(
+                now()->addMinutes((int) config('media-library.temporary_url_default_lifetime')),
+            );
+        }
+
+        return $media->getUrl();
     }
 
     /**
@@ -177,6 +251,8 @@ trait PresentsShopResources
         return [
             'submissionStatuses' => SubmissionStatus::options(),
             'cardStatuses' => CardStatus::options(),
+            'customerCardStatuses' => CustomerCardStatus::options(),
+            'customerPhotoKinds' => CustomerPhotoKind::options(),
             'cardConditions' => CardCondition::options(),
             'tcgs' => Tcg::options(),
             'rateTypes' => RateType::options(),

@@ -17,6 +17,7 @@ import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import PendingInvitationsModal from '@/components/pending-invitations-modal';
 import { StatusBadge } from '@/components/status-badge';
+import TableOpenCell from '@/components/table-open-cell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -227,6 +228,11 @@ export default function Dashboard({
                                             Cards
                                         </TableHead>
                                         <TableHead>Created</TableHead>
+                                        <TableHead className="w-24">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -278,6 +284,12 @@ export default function Dashboard({
                                                     submission.createdAt,
                                                 )}
                                             </TableCell>
+                                            <TableOpenCell
+                                                href={show([
+                                                    slug,
+                                                    submission.id,
+                                                ])}
+                                            />
                                         </ClickableTableRow>
                                     ))}
                                 </TableBody>

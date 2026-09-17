@@ -4,6 +4,7 @@ import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { StatusBadge } from '@/components/status-badge';
+import TableOpenCell from '@/components/table-open-cell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -205,6 +206,11 @@ export default function CustomersShow({
                                         <TableHead>Status</TableHead>
                                         <TableHead>Signer</TableHead>
                                         <TableHead>Created</TableHead>
+                                        <TableHead className="w-24">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -236,6 +242,12 @@ export default function CustomersShow({
                                             <TableCell className="text-muted-foreground">
                                                 {formatDate(waiver.createdAt)}
                                             </TableCell>
+                                            <TableOpenCell
+                                                href={showWaiver([
+                                                    slug,
+                                                    waiver.id,
+                                                ])}
+                                            />
                                         </ClickableTableRow>
                                     ))}
                                 </TableBody>
@@ -263,6 +275,11 @@ export default function CustomersShow({
                                             Cards
                                         </TableHead>
                                         <TableHead>Created</TableHead>
+                                        <TableHead className="w-24">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -302,6 +319,12 @@ export default function CustomersShow({
                                                     submission.createdAt,
                                                 )}
                                             </TableCell>
+                                            <TableOpenCell
+                                                href={showSubmission([
+                                                    slug,
+                                                    submission.id,
+                                                ])}
+                                            />
                                         </ClickableTableRow>
                                     ))}
                                 </TableBody>
