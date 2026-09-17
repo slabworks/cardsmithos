@@ -4,6 +4,7 @@ import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
+import TableOpenCell from '@/components/table-open-cell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -98,6 +99,9 @@ export default function CustomersIndex({ customers, filters }: Props) {
                                         Submissions
                                     </TableHead>
                                     <TableHead>Added</TableHead>
+                                    <TableHead className="w-24">
+                                        <span className="sr-only">Actions</span>
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -130,6 +134,9 @@ export default function CustomersIndex({ customers, filters }: Props) {
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(customer.createdAt)}
                                         </TableCell>
+                                        <TableOpenCell
+                                            href={show([slug, customer.id])}
+                                        />
                                     </ClickableTableRow>
                                 ))}
                             </TableBody>
