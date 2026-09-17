@@ -66,6 +66,14 @@ test('email is not verified with invalid user id', function () {
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
 });
 
+test('unverified users are redirected to the email verification notice', function () {
+    $user = User::factory()->unverified()->create();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertRedirect(route('verification.notice'));
+});
+
 test('verified user is redirected to dashboard from verification prompt', function () {
     $user = User::factory()->create();
 
