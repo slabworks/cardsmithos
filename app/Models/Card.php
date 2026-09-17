@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CardCondition;
 use App\Enums\CardStatus;
+use App\Enums\CustomerCardStatus;
 use App\Enums\RateType;
 use App\Enums\Tcg;
 use Database\Factories\CardFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -31,6 +33,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Submission $submission
+ * @property-read CardCustomerUpdate|null $customerUpdate
  */
 #[Fillable([
     'submission_id',
@@ -52,6 +55,18 @@ class Card extends Model implements HasMedia
 
     public const string PHOTOS_COLLECTION = 'photos';
 
+    public const string CUSTOMER_PHOTOS_COLLECTION = 'customer_photos';
+
+    protected static function booted(): void
+    {
+        static::created(function (Card $card): void {
+            $card->customerUpdate()->firstOrCreate(
+                [],
+                ['status' => CustomerCardStatus::fromCardStatus($card->status ?? CardStatus::Pending)],
+            );
+        });
+    }
+
     /**
      * @return BelongsTo<Submission, $this>
      */
@@ -60,9 +75,23 @@ class Card extends Model implements HasMedia
         return $this->belongsTo(Submission::class);
     }
 
+    /**
+     * Customer-facing progress for this card. The card is not copied.
+     *
+     * @return HasOne<CardCustomerUpdate, $this>
+     */
+    public function customerUpdate(): HasOne
+    {
+        return $this->hasOne(CardCustomerUpdate::class);
+    }
+
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection(self::PHOTOS_COLLECTION)
+            ->useDisk(config('media-library.disk_name'))
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
+
+        $this->addMediaCollection(self::CUSTOMER_PHOTOS_COLLECTION)
             ->useDisk(config('media-library.disk_name'))
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CardStatus;
+use App\Enums\CustomerCardStatus;
 use App\Enums\SubmissionStatus;
 use App\Http\Requests\StoreCardRequest;
 use App\Http\Requests\UpdateCardRequest;
@@ -44,13 +45,14 @@ class CardController extends Controller
 
         DB::transaction(function () use ($request, $current_team, $submission, $card): void {
             $card->fill([
-                ...$request->validated(),
+                ...$request->safe()->except(['customer_status', 'customer_steps_taken', 'customer_discussion']),
                 'fee_is_manual' => $request->feeIsManual(),
             ]);
 
             $card->applyShopRate($current_team->businessSettings);
             $card->save();
 
+            $this->syncCustomerUpdate($card, $request);
             $this->startWorkIfNeeded($submission, $card);
         });
 
@@ -68,6 +70,24 @@ class CardController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Card removed.')]);
 
         return back();
+    }
+
+    private function syncCustomerUpdate(Card $card, UpdateCardRequest $request): void
+    {
+        if (! $request->exists('customer_status')
+            && ! $request->exists('customer_steps_taken')
+            && ! $request->exists('customer_discussion')) {
+            return;
+        }
+
+        $card->customerUpdate()->updateOrCreate(
+            [],
+            [
+                'status' => $request->validated('customer_status') ?? CustomerCardStatus::Pending->value,
+                'steps_taken' => $request->validated('customer_steps_taken'),
+                'discussion' => $request->validated('customer_discussion'),
+            ],
+        );
     }
 
     /**

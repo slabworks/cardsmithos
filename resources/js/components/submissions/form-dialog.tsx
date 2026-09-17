@@ -29,6 +29,8 @@ type Props = PropsWithChildren<{
     onSuccess?: () => void;
     /** Render-prop body so fields can read validation errors. */
     fields: (bag: { errors: Record<string, string> }) => ReactNode;
+    /** Content outside the form, such as photo uploads that should not close the dialog. */
+    extra?: ReactNode;
 }>;
 
 /**
@@ -43,6 +45,7 @@ export default function FormDialog({
     className,
     onSuccess,
     fields,
+    extra,
 }: Props) {
     const [open, setOpen] = useState(false);
 
@@ -83,6 +86,7 @@ export default function FormDialog({
                         </>
                     )}
                 </Form>
+                {extra}
             </DialogContent>
         </Dialog>
     );

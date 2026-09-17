@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $customer_id
  * @property SubmissionStatus $status
  * @property string|null $notes
+ * @property string|null $portal_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
@@ -33,6 +35,38 @@ class Submission extends Model
 {
     /** @use HasFactory<SubmissionFactory> */
     use HasFactory;
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'portal_token',
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Submission $submission): void {
+            if (filled($submission->portal_token)) {
+                return;
+            }
+
+            $submission->portal_token = static::generatePortalToken();
+        });
+    }
+
+    public static function generatePortalToken(): string
+    {
+        do {
+            $token = Str::password(40, symbols: false);
+        } while (static::query()->where('portal_token', $token)->exists());
+
+        return $token;
+    }
+
+    public function portalUrl(): string
+    {
+        return route('portal.show', $this);
+    }
 
     /**
      * @return BelongsTo<Team, $this>
