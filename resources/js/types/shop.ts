@@ -250,3 +250,19 @@ export type DashboardStats = {
     revenueThisMonth: string;
     expensesThisMonth: string;
 };
+
+export type SubmissionWorkspaceProps = WorkflowOptions & {
+    submission: SubmissionSummary;
+    customer: CustomerSummary;
+    waiver: Waiver | null;
+    cards: Card[];
+    payments: Payment[];
+    shipments: Shipment[];
+    totals: SubmissionTotals;
+    shop: {
+        currency: string;
+        hourlyRate: string | null;
+        defaultFixedRate: string | null;
+    };
+    customers: CustomerOption[];
+};
