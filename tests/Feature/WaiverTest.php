@@ -1,8 +1,11 @@
 <?php
 
+use App\Enums\TeamRole;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\User;
+use App\Notifications\Waivers\WaiverSigned;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function signedWaiverUrl(ServiceWaiver $waiver, string $route = 'waiver.show'): string
@@ -62,6 +65,92 @@ test('a customer can sign the waiver and the signature details are stored', func
         ->and($waiver->signer_user_agent)->toBe('PestBrowser/1.0')
         ->and($waiver->agreement_text)->toBe(config('cardsmithos.waiver.agreement_text'))
         ->and($customer->fresh()->hasSignedWaiver())->toBeTrue();
+});
+
+test('signing a waiver emails the team owner with the signer details and a link', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create(['email' => 'owner@slabworks.test']);
+    $member = User::factory()->create();
+    $customer = Customer::factory()->create([
+        'name' => 'Ash Ketchum',
+        'email' => 'ash@pallet.town',
+    ]);
+    $waiver = ServiceWaiver::factory()->forCustomer($customer)->create();
+    $waiver->team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    $waiver->team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    $waiver->team->businessSettings()->create(['company_name' => 'Slabworks']);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class, function (WaiverSigned $notification, array $channels) use ($waiver): bool {
+        $mail = $notification->toMail($waiver->team->owner());
+        $lines = implode(' ', $mail->introLines);
+
+        return $channels === ['mail']
+            && $mail->subject === 'Ash Ketchum signed their waiver'
+            && str_contains($lines, 'Ash Ketchum (ash@pallet.town) signed a service waiver for Slabworks.')
+            && str_contains($lines, 'Assigned customer: Ash Ketchum (ash@pallet.town).')
+            && $mail->actionText === 'View waiver'
+            && $mail->actionUrl === route('waivers.show', [
+                'current_team' => $waiver->team,
+                'serviceWaiver' => $waiver,
+            ]);
+    });
+    Notification::assertNotSentTo($member, WaiverSigned::class);
+});
+
+test('signing an unassigned waiver still emails the team owner', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->create();
+    $waiver->team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Misty Waterflower',
+        'signer_email' => 'misty@cerulean.city',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class, function (WaiverSigned $notification) use ($owner): bool {
+        $lines = implode(' ', $notification->toMail($owner)->introLines);
+
+        return str_contains($lines, 'Misty Waterflower (misty@cerulean.city)')
+            && str_contains($lines, 'This waiver is not assigned to a customer yet.');
+    });
+});
+
+test('signing a waiver does not email anyone when the team has no owner', function () {
+    Notification::fake();
+
+    $waiver = ServiceWaiver::factory()->create();
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Brock Harrison',
+        'signer_email' => 'brock@pewter.city',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertNothingSent();
+});
+
+test('a waiver that is not newly signed does not send an email', function () {
+    Notification::fake();
+
+    $waiver = ServiceWaiver::factory()->signed()->create();
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Someone Else',
+        'signer_email' => 'else@example.com',
+        'agreed' => true,
+    ])->assertStatus(410);
+
+    Notification::assertNothingSent();
 });
 
 test('signing requires name, email, and agreement', function () {
