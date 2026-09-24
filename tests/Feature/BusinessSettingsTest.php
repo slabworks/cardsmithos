@@ -22,6 +22,7 @@ test('a teammate can view shop settings and a row is created on first visit', fu
         ->assertInertia(fn (Assert $page) => $page
             ->component('shop/edit')
             ->where('settings.currency', 'USD')
+            ->where('settings.mailing_address', null)
             ->has('currencies', 3));
 
     $this->assertDatabaseHas('business_settings', ['team_id' => $team->id]);
@@ -44,6 +45,7 @@ test('a teammate can update shop settings', function () {
             'instagram_handle' => '@slabworks',
             'country' => 'ca',
             'location_name' => 'Toronto',
+            'mailing_address' => "123 Repair Lane\nToronto, ON M5V 1A1\nCanada",
             'is_listed_in_directory' => true,
         ])
         ->assertRedirect(route('shop.edit', $team))
@@ -57,6 +59,7 @@ test('a teammate can update shop settings', function () {
         ->and($settings->hourly_rate)->toBe('65.50')
         ->and($settings->instagram_handle)->toBe('slabworks')
         ->and($settings->country)->toBe('CA')
+        ->and($settings->mailing_address)->toBe("123 Repair Lane\nToronto, ON M5V 1A1\nCanada")
         ->and($settings->is_listed_in_directory)->toBeTrue();
 });
 

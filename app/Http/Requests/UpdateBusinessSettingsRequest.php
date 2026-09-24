@@ -43,6 +43,7 @@ class UpdateBusinessSettingsRequest extends FormRequest
             'tiktok_handle' => ['nullable', 'string', 'max:24', 'regex:/^[A-Za-z0-9._]+$/'],
             'country' => ['nullable', 'string', 'size:2', 'alpha'],
             'location_name' => ['nullable', 'string', 'max:100'],
+            'mailing_address' => ['nullable', 'string', 'max:1000'],
             'is_listed_in_directory' => ['boolean'],
         ];
     }

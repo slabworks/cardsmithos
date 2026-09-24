@@ -37,6 +37,7 @@ class BusinessSettingsFactory extends Factory
             'tiktok_handle' => null,
             'country' => 'CA',
             'location_name' => fake()->city(),
+            'mailing_address' => null,
             'is_listed_in_directory' => false,
         ];
     }

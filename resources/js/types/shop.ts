@@ -43,6 +43,7 @@ export type ShopSettings = {
     tiktok_handle: string | null;
     country: string | null;
     location_name: string | null;
+    mailing_address: string | null;
     is_listed_in_directory: boolean;
 };
 

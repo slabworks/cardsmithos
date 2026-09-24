@@ -34,6 +34,7 @@ class BusinessSettingsController extends Controller
                 'tiktok_handle',
                 'country',
                 'location_name',
+                'mailing_address',
                 'is_listed_in_directory',
             ]),
             'publicUrl' => $settings->store_slug ? route('directory.show', $settings->store_slug) : null,

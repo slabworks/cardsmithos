@@ -18,13 +18,17 @@ test('the directory lists shops that opted in', function () {
 });
 
 test('the directory never exposes rates', function () {
-    BusinessSettings::factory()->listed()->hourly(80)->flat(30)->withTax()->create(['store_slug' => 'rates']);
+    BusinessSettings::factory()->listed()->hourly(80)->flat(30)->withTax()->create([
+        'store_slug' => 'rates',
+        'mailing_address' => '123 Secret Lane, Toronto ON M5V 1A1',
+    ]);
 
     $response = $this->get(route('directory.index'))->assertOk();
 
     $props = $response->viewData('page')['props']['shops']['data'][0];
 
-    expect($props)->not->toHaveKeys(['hourly_rate', 'default_fixed_rate', 'tax_rate', 'currency', 'team_id']);
+    expect($props)->not->toHaveKeys(['hourly_rate', 'default_fixed_rate', 'tax_rate', 'currency', 'team_id', 'mailing_address', 'mailingAddress'])
+        ->and($response->getContent())->not->toContain('123 Secret Lane');
 });
 
 test('the directory can be filtered by country and searched by name or location', function () {
@@ -52,16 +56,20 @@ test('a listed shop has a public profile with contact info', function () {
         'store_slug' => 'slabworks',
         'contact_email' => 'hello@slabworks.ca',
         'instagram_handle' => 'slabworks',
+        'mailing_address' => '123 Secret Lane, Toronto ON M5V 1A1',
     ]);
 
     $this->get(route('directory.show', 'slabworks'))
         ->assertOk()
+        ->assertDontSee('123 Secret Lane')
         ->assertInertia(fn (Assert $page) => $page
             ->component('directory/show')
             ->where('shop.name', 'Slabworks')
             ->where('shop.contactEmail', 'hello@slabworks.ca')
             ->where('shop.instagramHandle', 'slabworks')
-            ->missing('shop.hourly_rate'));
+            ->missing('shop.hourly_rate')
+            ->missing('shop.mailing_address')
+            ->missing('shop.mailingAddress'));
 });
 
 test('an unlisted shop profile is not found', function () {

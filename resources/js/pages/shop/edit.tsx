@@ -278,6 +278,22 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
                                         />
                                     </FormField>
                                 </div>
+                                <FormField
+                                    id="mailing_address"
+                                    label="Mailing address"
+                                    error={errors.mailing_address}
+                                    hint="For incoming packages. Kept private and never shown publicly."
+                                >
+                                    <Textarea
+                                        id="mailing_address"
+                                        name="mailing_address"
+                                        rows={4}
+                                        defaultValue={
+                                            settings.mailing_address ?? ''
+                                        }
+                                        placeholder={'123 Repair Lane\nToronto, ON M5V 1A1\nCanada'}
+                                    />
+                                </FormField>
                             </section>
 
                             <Separator />
