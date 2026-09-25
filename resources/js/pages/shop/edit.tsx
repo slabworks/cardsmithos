@@ -291,7 +291,9 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
                                         defaultValue={
                                             settings.mailing_address ?? ''
                                         }
-                                        placeholder={'123 Repair Lane\nToronto, ON M5V 1A1\nCanada'}
+                                        placeholder={
+                                            '123 Repair Lane\nToronto, ON M5V 1A1\nCanada'
+                                        }
                                     />
                                 </FormField>
                             </section>

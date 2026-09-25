@@ -36,7 +36,7 @@ class WaiverSigned extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $waiver = $this->waiver->loadMissing(['team.businessSettings', 'customer']);
-        $shopName = $waiver->team->businessSettings?->company_name ?? $waiver->team->name;
+        $shopName = $waiver->team->businessSettings->company_name ?? $waiver->team->name;
         $signedAt = $waiver->signed_at?->timezone(config('app.timezone'))->toDayDateTimeString();
 
         $message = (new MailMessage)
