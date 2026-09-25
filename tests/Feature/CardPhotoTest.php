@@ -31,6 +31,35 @@ test('card photos still render when the disk cannot create temporary urls', func
             ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, '/storage/') && ! str_contains($url, 'expiration=')));
 });
 
+test('private s3 photos are served with signed urls', function () {
+    config()->set('media-library.disk_name', 's3');
+    config()->set('media-library.temporary_url_default_lifetime', '60');
+    Storage::fake('s3');
+
+    $this->freezeTime();
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+    $card = Card::factory()->for($submission)->create();
+    $card->addMedia(UploadedFile::fake()->image('front.jpg'))->toMediaCollection(Card::PHOTOS_COLLECTION);
+
+    $media = $card->getFirstMedia(Card::PHOTOS_COLLECTION);
+
+    expect($media?->getRawOriginal('disk'))->toBe('s3');
+
+    $media?->forceFill(['disk' => 'public', 'conversions_disk' => 'public'])->saveQuietly();
+
+    expect($media?->fresh()?->disk)->toBe('s3');
+
+    $expiresAt = now()->addMinutes(60)->getTimestamp();
+
+    $this->actingAs($user)
+        ->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, 'expiration='.$expiresAt)));
+});
+
 test('card photos are served with expiring temporary urls', function () {
     config()->set('media-library.temporary_url_default_lifetime', '60');
 

@@ -87,12 +87,14 @@ class Card extends Model implements HasMedia
 
     public function registerMediaCollections(): void
     {
+        $disk = Media::diskName();
+
         $this->addMediaCollection(self::PHOTOS_COLLECTION)
-            ->useDisk(config('media-library.disk_name'))
+            ->useDisk($disk)
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
 
         $this->addMediaCollection(self::CUSTOMER_PHOTOS_COLLECTION)
-            ->useDisk(config('media-library.disk_name'))
+            ->useDisk($disk)
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
     }
 
