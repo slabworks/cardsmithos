@@ -4,6 +4,7 @@ use App\Enums\TeamRole;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\User;
+use App\Notifications\Waivers\ShippingInstructions;
 use App\Notifications\Waivers\WaiverSigned;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -297,6 +298,76 @@ test('a teammate can renew an unsigned waiver link', function () {
 
     expect($waiver->isExpired())->toBeFalse()
         ->and($waiver->signingUrl())->not->toBeNull();
+});
+
+test('a teammate can email shipping instructions to the signer of a signed waiver', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update([
+        'company_name' => 'Slabworks',
+        'contact_email' => 'hello@slabworks.ca',
+        'mailing_address' => "123 Repair Lane\nToronto, ON M5V 1A1",
+    ]);
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+    ]);
+
+    $this->actingAs($user)
+        ->from(route('waivers.show', [$team, $waiver]))
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect(route('waivers.show', [$team, $waiver]));
+
+    Notification::assertSentOnDemand(ShippingInstructions::class, function (ShippingInstructions $notification, array $channels, object $notifiable) use ($waiver): bool {
+        $mail = $notification->toMail($notifiable);
+        $lines = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+        $html = $mail->render();
+
+        return $notifiable->routes['mail'] === 'ash@pallet.town'
+            && $channels === ['mail']
+            && $mail->subject === 'Ship your cards to Slabworks'
+            && str_contains($lines, 'class="panel"')
+            && str_contains($lines, '123 Repair Lane<br>Toronto, ON M5V 1A1')
+            && str_contains($html, 'class="panel"')
+            && str_contains($html, '123 Repair Lane<br')
+            && str_contains($lines, 'Shipping and insurance are supplied by you')
+            && str_contains($lines, 'If you need help, contact us at hello@slabworks.ca.')
+            && str_contains($lines, 'Please do not reply to this email. Replies are not monitored.')
+            && $mail->actionUrl === ShippingInstructions::GUIDE_URL
+            && $notification->waiver->is($waiver);
+    });
+});
+
+test('shipping instructions are not sent for an unsigned waiver', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update(['mailing_address' => '123 Repair Lane']);
+    $waiver = ServiceWaiver::factory()->create(['team_id' => $team->id]);
+
+    $this->actingAs($user)
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect();
+
+    Notification::assertNothingSent();
+});
+
+test('shipping instructions are not sent when the shop has no mailing address', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->signed()->create(['team_id' => $team->id]);
+
+    $this->actingAs($user)
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect();
+
+    Notification::assertNothingSent();
 });
 
 test('a signed waiver cannot be renewed', function () {

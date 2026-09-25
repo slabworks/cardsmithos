@@ -108,6 +108,8 @@ Route::prefix('{current_team}')
             ->parameters(['waivers' => 'serviceWaiver'])
             ->except(['edit']);
         Route::post('waivers/{serviceWaiver}/renew', [ServiceWaiverController::class, 'renew'])->name('waivers.renew');
+        Route::post('waivers/{serviceWaiver}/shipping-instructions', [ServiceWaiverController::class, 'shippingInstructions'])
+            ->name('waivers.shipping-instructions');
 
         Route::resource('submissions', SubmissionController::class)->except(['edit']);
         Route::post('submissions/{submission}/portal-link', [SubmissionPortalLinkController::class, 'store'])
