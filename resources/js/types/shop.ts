@@ -43,6 +43,7 @@ export type ShopSettings = {
     tiktok_handle: string | null;
     country: string | null;
     location_name: string | null;
+    mailing_address: string | null;
     is_listed_in_directory: boolean;
 };
 
@@ -120,6 +121,7 @@ export type Waiver = {
     signedAt: string | null;
     signerName: string | null;
     signerEmail: string | null;
+    packageCode: string | null;
     signingUrl: string | null;
     customer: { id: number; name: string } | null;
     createdAt: string | null;

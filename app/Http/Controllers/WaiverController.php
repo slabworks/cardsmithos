@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SignWaiverRequest;
 use App\Models\ServiceWaiver;
+use App\Notifications\Waivers\WaiverSigned;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,6 +56,8 @@ class WaiverController extends Controller
             'signer_user_agent' => substr((string) $request->userAgent(), 0, 1000),
             'agreement_text' => config('cardsmithos.waiver.agreement_text'),
         ]);
+
+        $serviceWaiver->team->owner()?->notify(new WaiverSigned($serviceWaiver));
 
         return redirect($serviceWaiver->signedUrlFor('waiver.show'));
     }

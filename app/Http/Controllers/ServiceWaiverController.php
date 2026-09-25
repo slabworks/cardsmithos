@@ -11,9 +11,12 @@ use App\Http\Requests\StoreServiceWaiverRequest;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\Team;
+use App\Notifications\Waivers\PackageSlip;
+use App\Notifications\Waivers\ShippingInstructions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,9 +29,11 @@ class ServiceWaiverController extends Controller
         Gate::authorize('viewAny', ServiceWaiver::class);
 
         $status = (string) $request->query('status', '');
+        $packageCode = ServiceWaiver::normalizePackageCode((string) $request->query('package_code', ''));
 
         $waivers = $current_team->serviceWaivers()
             ->with('customer')
+            ->when($packageCode !== '', fn ($query) => $query->where('package_code', 'like', '%'.$packageCode.'%'))
             ->when($status === 'unsigned', fn ($query) => $query
                 ->whereNull('signed_at')
                 ->where('expires_at', '>=', now()))
@@ -45,7 +50,10 @@ class ServiceWaiverController extends Controller
 
         return Inertia::render('waivers/index', [
             'waivers' => $waivers,
-            'filters' => ['status' => $status !== '' ? $status : null],
+            'filters' => [
+                'status' => $status !== '' ? $status : null,
+                'packageCode' => $packageCode !== '' ? $packageCode : null,
+            ],
             'statuses' => [
                 ['value' => 'unsigned', 'label' => 'Unsigned'],
                 ['value' => 'signed', 'label' => 'Signed'],
@@ -90,7 +98,42 @@ class ServiceWaiverController extends Controller
         return Inertia::render('waivers/show', [
             'waiver' => $this->waiverPayload($serviceWaiver),
             'customers' => $this->customerOptions($current_team),
+            'canEmailShippingInstructions' => $this->canEmailShippingInstructions($current_team, $serviceWaiver),
         ]);
+    }
+
+    /**
+     * Email the signer the shop's mailing address and how to ship their cards.
+     */
+    public function shippingInstructions(Team $current_team, ServiceWaiver $serviceWaiver): RedirectResponse
+    {
+        Gate::authorize('update', $serviceWaiver);
+
+        if (! $serviceWaiver->isSigned() || blank($serviceWaiver->signer_email)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('This waiver has not been signed yet.')]);
+
+            return back();
+        }
+
+        $mailingAddress = $current_team->businessSettings?->mailing_address;
+
+        if (blank($mailingAddress)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Add a mailing address in shop settings before emailing shipping instructions.')]);
+
+            return back();
+        }
+
+        $serviceWaiver->ensurePackageCode();
+
+        Notification::route('mail', $serviceWaiver->signer_email)
+            ->notify(new ShippingInstructions($serviceWaiver));
+
+        Notification::route('mail', $serviceWaiver->signer_email)
+            ->notify(new PackageSlip($serviceWaiver));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Shipping instructions and a printable package slip sent to :email.', ['email' => $serviceWaiver->signer_email])]);
+
+        return back();
     }
 
     public function update(AssignServiceWaiverRequest $request, Team $current_team, ServiceWaiver $serviceWaiver, AssignServiceWaiver $assignServiceWaiver): RedirectResponse
@@ -132,6 +175,13 @@ class ServiceWaiverController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Waiver deleted.')]);
 
         return to_route('waivers.index', ['current_team' => $current_team->slug]);
+    }
+
+    private function canEmailShippingInstructions(Team $team, ServiceWaiver $waiver): bool
+    {
+        return $waiver->isSigned()
+            && filled($waiver->signer_email)
+            && filled($team->businessSettings?->mailing_address);
     }
 
     /**

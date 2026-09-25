@@ -1,9 +1,15 @@
 <?php
 
+use App\Enums\TeamRole;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\User;
+use App\Notifications\Waivers\PackageSlip;
+use App\Notifications\Waivers\ShippingInstructions;
+use App\Notifications\Waivers\WaiverSigned;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\Mime\Email;
 
 function signedWaiverUrl(ServiceWaiver $waiver, string $route = 'waiver.show'): string
 {
@@ -62,6 +68,92 @@ test('a customer can sign the waiver and the signature details are stored', func
         ->and($waiver->signer_user_agent)->toBe('PestBrowser/1.0')
         ->and($waiver->agreement_text)->toBe(config('cardsmithos.waiver.agreement_text'))
         ->and($customer->fresh()->hasSignedWaiver())->toBeTrue();
+});
+
+test('signing a waiver emails the team owner with the signer details and a link', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create(['email' => 'owner@slabworks.test']);
+    $member = User::factory()->create();
+    $customer = Customer::factory()->create([
+        'name' => 'Ash Ketchum',
+        'email' => 'ash@pallet.town',
+    ]);
+    $waiver = ServiceWaiver::factory()->forCustomer($customer)->create();
+    $waiver->team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    $waiver->team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    $waiver->team->businessSettings()->create(['company_name' => 'Slabworks']);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class, function (WaiverSigned $notification, array $channels) use ($waiver): bool {
+        $mail = $notification->toMail($waiver->team->owner());
+        $lines = implode(' ', $mail->introLines);
+
+        return $channels === ['mail']
+            && $mail->subject === 'Ash Ketchum signed their waiver'
+            && str_contains($lines, 'Ash Ketchum (ash@pallet.town) signed a service waiver for Slabworks.')
+            && str_contains($lines, 'Assigned customer: Ash Ketchum (ash@pallet.town).')
+            && $mail->actionText === 'View waiver'
+            && $mail->actionUrl === route('waivers.show', [
+                'current_team' => $waiver->team,
+                'serviceWaiver' => $waiver,
+            ]);
+    });
+    Notification::assertNotSentTo($member, WaiverSigned::class);
+});
+
+test('signing an unassigned waiver still emails the team owner', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->create();
+    $waiver->team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Misty Waterflower',
+        'signer_email' => 'misty@cerulean.city',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class, function (WaiverSigned $notification) use ($owner): bool {
+        $lines = implode(' ', $notification->toMail($owner)->introLines);
+
+        return str_contains($lines, 'Misty Waterflower (misty@cerulean.city)')
+            && str_contains($lines, 'This waiver is not assigned to a customer yet.');
+    });
+});
+
+test('signing a waiver does not email anyone when the team has no owner', function () {
+    Notification::fake();
+
+    $waiver = ServiceWaiver::factory()->create();
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Brock Harrison',
+        'signer_email' => 'brock@pewter.city',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertNothingSent();
+});
+
+test('a waiver that is not newly signed does not send an email', function () {
+    Notification::fake();
+
+    $waiver = ServiceWaiver::factory()->signed()->create();
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Someone Else',
+        'signer_email' => 'else@example.com',
+        'agreed' => true,
+    ])->assertStatus(410);
+
+    Notification::assertNothingSent();
 });
 
 test('signing requires name, email, and agreement', function () {
@@ -162,7 +254,31 @@ test('a teammate sees only their shop waivers and can filter unsigned ones', fun
         ->assertInertia(fn (Assert $page) => $page
             ->has('waivers.data', 1)
             ->where('waivers.data.0.status', 'unsigned')
-            ->where('filters.status', 'unsigned'));
+            ->where('filters.status', 'unsigned')
+            ->where('filters.packageCode', null));
+});
+
+test('a teammate can find a waiver by its package code', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $match = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'package_code' => 'YET7KVFD',
+    ]);
+    ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'package_code' => 'ABCD2345',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('waivers.index', [$team, 'package_code' => 'yet7-kvfd']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('waivers/index')
+            ->has('waivers.data', 1)
+            ->where('waivers.data.0.id', $match->id)
+            ->where('waivers.data.0.packageCode', 'YET7-KVFD')
+            ->where('filters.packageCode', 'YET7KVFD'));
 });
 
 test('a teammate can assign an unassigned waiver to a customer', function () {
@@ -208,6 +324,127 @@ test('a teammate can renew an unsigned waiver link', function () {
 
     expect($waiver->isExpired())->toBeFalse()
         ->and($waiver->signingUrl())->not->toBeNull();
+});
+
+test('a teammate can email shipping instructions to the signer of a signed waiver', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update([
+        'company_name' => 'Slabworks',
+        'contact_email' => 'hello@slabworks.ca',
+        'mailing_address' => "123 Repair Lane\nToronto, ON M5V 1A1",
+    ]);
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+    ]);
+
+    $this->actingAs($user)
+        ->from(route('waivers.show', [$team, $waiver]))
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect(route('waivers.show', [$team, $waiver]));
+
+    Notification::assertSentOnDemand(ShippingInstructions::class, function (ShippingInstructions $notification, array $channels, object $notifiable) use ($waiver): bool {
+        $mail = $notification->toMail($notifiable);
+        $lines = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+        $html = $mail->render();
+
+        return $notifiable->routes['mail'] === 'ash@pallet.town'
+            && $channels === ['mail']
+            && $mail->subject === 'Ship your cards to Slabworks'
+            && str_contains($lines, 'class="panel"')
+            && str_contains($lines, '123 Repair Lane<br>Toronto, ON M5V 1A1')
+            && str_contains($html, 'class="panel"')
+            && str_contains($html, '123 Repair Lane<br')
+            && str_contains($lines, 'Shipping and insurance are supplied by you')
+            && str_contains($lines, 'If you need help, contact us at hello@slabworks.ca.')
+            && str_contains($lines, 'Please do not reply to this email. Replies are not monitored.')
+            && str_contains($lines, 'A second email has a slip to print')
+            && ! str_contains($html, route('packages.qr', $waiver->fresh()->packageCodeLabel()))
+            && $mail->actionUrl === ShippingInstructions::GUIDE_URL
+            && $notification->waiver->is($waiver);
+    });
+
+    Notification::assertSentOnDemand(PackageSlip::class, function (PackageSlip $notification, array $channels, object $notifiable) use ($waiver): bool {
+        $mail = $notification->toMail($notifiable);
+        $lines = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+        $code = $waiver->fresh()->packageCodeLabel();
+
+        return $notifiable->routes['mail'] === 'ash@pallet.town'
+            && $channels === ['mail']
+            && $mail->subject === 'Print this slip for your package to Slabworks'
+            && str_contains($lines, 'Print this email and put it inside the package')
+            && str_contains($lines, (string) $code)
+            && str_contains($mail->render(), 'cid:package-qr@cardsmithos')
+            && tap(new Email, function ($email) use ($mail): void {
+                foreach ($mail->callbacks as $callback) {
+                    $callback($email);
+                }
+            })->getAttachments() !== [];
+    });
+
+    expect($waiver->fresh()->package_code)->toHaveLength(8);
+});
+
+test('scanning a package code opens the waiver it was sent from', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'package_code' => 'K7M49PQ2',
+    ]);
+
+    $this->get(route('packages.show', 'K7M4-9PQ2'))
+        ->assertRedirect(route('login'));
+
+    $this->actingAs($user)
+        ->get(route('packages.show', 'K7M4-9PQ2'))
+        ->assertRedirect(route('waivers.show', [$team, $waiver]));
+
+    $this->get(route('packages.qr', 'K7M4-9PQ2'))
+        ->assertOk()
+        ->assertHeader('content-type', 'image/png');
+});
+
+test('a package code from another shop is not found', function () {
+    $user = User::factory()->create();
+    ServiceWaiver::factory()->signed()->create(['package_code' => 'K7M49PQ2']);
+
+    $this->actingAs($user)
+        ->get(route('packages.show', 'K7M49PQ2'))
+        ->assertNotFound();
+});
+
+test('shipping instructions are not sent for an unsigned waiver', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update(['mailing_address' => '123 Repair Lane']);
+    $waiver = ServiceWaiver::factory()->create(['team_id' => $team->id]);
+
+    $this->actingAs($user)
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect();
+
+    Notification::assertNothingSent();
+});
+
+test('shipping instructions are not sent when the shop has no mailing address', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->signed()->create(['team_id' => $team->id]);
+
+    $this->actingAs($user)
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect();
+
+    Notification::assertNothingSent();
 });
 
 test('a signed waiver cannot be renewed', function () {

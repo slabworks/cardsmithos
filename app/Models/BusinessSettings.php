@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $tiktok_handle
  * @property string|null $country
  * @property string|null $location_name
+ * @property string|null $mailing_address
  * @property bool $is_listed_in_directory
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -46,6 +47,7 @@ use Illuminate\Support\Carbon;
     'tiktok_handle',
     'country',
     'location_name',
+    'mailing_address',
     'is_listed_in_directory',
 ])]
 class BusinessSettings extends Model

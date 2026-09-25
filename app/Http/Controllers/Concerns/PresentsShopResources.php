@@ -86,6 +86,7 @@ trait PresentsShopResources
             'signedAt' => $waiver->signed_at?->toISOString(),
             'signerName' => $waiver->signer_name,
             'signerEmail' => $waiver->signer_email,
+            'packageCode' => $waiver->packageCodeLabel(),
             'signingUrl' => $waiver->signingUrl(),
             'customer' => $waiver->relationLoaded('customer') && $waiver->customer
                 ? [

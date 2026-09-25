@@ -11,6 +11,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\PackageCodeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\WaiverController;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\EnsureTeamSubscribed;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -66,6 +68,14 @@ Route::get('portal/{submission:portal_token}', [CustomerPortalController::class,
     ->middleware('throttle:60,1')
     ->name('portal.show');
 
+Route::get('packages/{code}/qr', [PackageCodeController::class, 'qr'])
+    ->middleware('throttle:60,1')
+    ->name('packages.qr');
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('packages/{code}', PackageCodeController::class)->name('packages.show');
+});
+
 /*
 |--------------------------------------------------------------------------
 | Shop: billing is reachable even when locked out
@@ -94,6 +104,12 @@ Route::prefix('{current_team}')
 
         Route::get('shop', [BusinessSettingsController::class, 'edit'])->name('shop.edit');
         Route::patch('shop', [BusinessSettingsController::class, 'update'])->name('shop.update');
+        Route::get('shop/mailing-address', [BusinessSettingsController::class, 'editMailingAddress'])
+            ->middleware(RequirePassword::class)
+            ->name('shop.mailing-address.edit');
+        Route::patch('shop/mailing-address', [BusinessSettingsController::class, 'updateMailingAddress'])
+            ->middleware(RequirePassword::class)
+            ->name('shop.mailing-address.update');
 
         Route::resource('customers', CustomerController::class);
 
@@ -101,6 +117,8 @@ Route::prefix('{current_team}')
             ->parameters(['waivers' => 'serviceWaiver'])
             ->except(['edit']);
         Route::post('waivers/{serviceWaiver}/renew', [ServiceWaiverController::class, 'renew'])->name('waivers.renew');
+        Route::post('waivers/{serviceWaiver}/shipping-instructions', [ServiceWaiverController::class, 'shippingInstructions'])
+            ->name('waivers.shipping-instructions');
 
         Route::resource('submissions', SubmissionController::class)->except(['edit']);
         Route::post('submissions/{submission}/portal-link', [SubmissionPortalLinkController::class, 'store'])

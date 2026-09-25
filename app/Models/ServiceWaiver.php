@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use chillerlan\QRCode\Output\QRGdImagePNG;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Database\Factories\ServiceWaiverFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +24,7 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $signer_ip
  * @property string|null $signer_user_agent
  * @property string|null $agreement_text
+ * @property string|null $package_code
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
@@ -36,6 +40,7 @@ use Illuminate\Support\Facades\URL;
     'signer_ip',
     'signer_user_agent',
     'agreement_text',
+    'package_code',
 ])]
 class ServiceWaiver extends Model
 {
@@ -61,6 +66,61 @@ class ServiceWaiver extends Model
     public function isSigned(): bool
     {
         return $this->signed_at !== null;
+    }
+
+    /**
+     * Create the package slip code once, then keep it so reprints match the same waiver.
+     */
+    public function ensurePackageCode(): string
+    {
+        if (filled($this->package_code)) {
+            return $this->package_code;
+        }
+
+        do {
+            $code = self::generatePackageCode();
+        } while (self::query()->where('package_code', $code)->exists());
+
+        $this->forceFill(['package_code' => $code])->save();
+
+        return $code;
+    }
+
+    /**
+     * PNG of the QR code that opens this waiver. Embedded in the package slip email.
+     */
+    public function packageQrPng(): string
+    {
+        return (new QRCode(new QROptions([
+            'outputInterface' => QRGdImagePNG::class,
+            'scale' => 8,
+        ])))->render(route('packages.show', $this->packageCodeLabel()));
+    }
+
+    public function packageCodeLabel(): ?string
+    {
+        if (blank($this->package_code)) {
+            return null;
+        }
+
+        return substr($this->package_code, 0, 4).'-'.substr($this->package_code, 4);
+    }
+
+    public static function normalizePackageCode(string $code): string
+    {
+        return strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $code));
+    }
+
+    public static function generatePackageCode(): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $code = '';
+
+        for ($i = 0; $i < 8; $i++) {
+            $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+
+        return $code;
     }
 
     public function isExpired(): bool

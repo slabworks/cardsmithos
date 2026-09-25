@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Copy, Mail, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import FormField from '@/components/form-field';
@@ -17,12 +17,21 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
-import { destroy, index, renew, show, update } from '@/routes/waivers';
+import { edit as editShop } from '@/routes/shop';
+import {
+    destroy,
+    index,
+    renew,
+    shippingInstructions,
+    show,
+    update,
+} from '@/routes/waivers';
 import type { CustomerOption, Waiver } from '@/types';
 
 type Props = {
     waiver: Waiver;
     customers: CustomerOption[];
+    canEmailShippingInstructions: boolean;
 };
 
 function CopyButton({ value }: { value: string }) {
@@ -45,7 +54,11 @@ function CopyButton({ value }: { value: string }) {
     );
 }
 
-export default function WaiversShow({ waiver, customers }: Props) {
+export default function WaiversShow({
+    waiver,
+    customers,
+    canEmailShippingInstructions,
+}: Props) {
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, waiver.id];
 
@@ -114,20 +127,74 @@ export default function WaiversShow({ waiver, customers }: Props) {
                                 </div>
                             ) : null}
                             {waiver.isSigned ? (
-                                <dl className="space-y-1 text-sm">
-                                    <div className="flex justify-between gap-4">
-                                        <dt className="text-muted-foreground">
-                                            Signer
-                                        </dt>
-                                        <dd>{waiver.signerName}</dd>
-                                    </div>
-                                    <div className="flex justify-between gap-4">
-                                        <dt className="text-muted-foreground">
-                                            Email
-                                        </dt>
-                                        <dd>{waiver.signerEmail ?? '—'}</dd>
-                                    </div>
-                                </dl>
+                                <>
+                                    <dl className="space-y-1 text-sm">
+                                        <div className="flex justify-between gap-4">
+                                            <dt className="text-muted-foreground">
+                                                Signer
+                                            </dt>
+                                            <dd>{waiver.signerName}</dd>
+                                        </div>
+                                        <div className="flex justify-between gap-4">
+                                            <dt className="text-muted-foreground">
+                                                Email
+                                            </dt>
+                                            <dd>{waiver.signerEmail ?? '—'}</dd>
+                                        </div>
+                                        {waiver.packageCode ? (
+                                            <div className="flex justify-between gap-4">
+                                                <dt className="text-muted-foreground">
+                                                    Package code
+                                                </dt>
+                                                <dd className="font-mono tracking-wide">
+                                                    {waiver.packageCode}
+                                                </dd>
+                                            </div>
+                                        ) : null}
+                                    </dl>
+                                    {canEmailShippingInstructions ? (
+                                        <>
+                                            <Form
+                                                {...shippingInstructions.form(
+                                                    ids,
+                                                )}
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                            >
+                                                {({ processing }) => (
+                                                    <Button
+                                                        type="submit"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={processing}
+                                                    >
+                                                        <Mail />
+                                                        Email shipping
+                                                        instructions
+                                                    </Button>
+                                                )}
+                                            </Form>
+                                            <p className="text-muted-foreground text-sm">
+                                                Also sends a second email with a
+                                                slip to print and put in the
+                                                package.
+                                            </p>
+                                        </>
+                                    ) : waiver.signerEmail ? (
+                                        <p className="text-muted-foreground text-sm">
+                                            Add a mailing address in{' '}
+                                            <Link
+                                                href={editShop(slug)}
+                                                className="underline underline-offset-4"
+                                            >
+                                                shop settings
+                                            </Link>{' '}
+                                            before emailing shipping
+                                            instructions.
+                                        </p>
+                                    ) : null}
+                                </>
                             ) : (
                                 <Form
                                     {...renew.form(ids)}
