@@ -1,0 +1,239 @@
+import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
+import EmptyState from '@/components/empty-state';
+import Heading from '@/components/heading';
+import { StatusBadge } from '@/components/status-badge';
+import CardCustomerFacingFields from '@/components/submissions/card-customer-facing-fields';
+import CardFormFields from '@/components/submissions/card-form-fields';
+import CardPhotoManager from '@/components/submissions/card-photo-manager';
+import FormDialog from '@/components/submissions/form-dialog';
+import { Button } from '@/components/ui/button';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { useCurrentTeamSlug } from '@/hooks/use-current-team';
+import { formatDuration, formatMoney } from '@/lib/format';
+import {
+    destroy as destroyCard,
+    store as storeCard,
+    update as updateCard,
+} from '@/routes/submissions/cards';
+import type { SubmissionWorkspaceProps } from '@/types';
+
+type Props = Pick<
+    SubmissionWorkspaceProps,
+    | 'submission'
+    | 'cards'
+    | 'shop'
+    | 'tcgs'
+    | 'cardStatuses'
+    | 'cardConditions'
+    | 'rateTypes'
+    | 'customerCardStatuses'
+    | 'customerPhotoKinds'
+>;
+
+export default function SubmissionCards({
+    submission,
+    cards,
+    shop,
+    tcgs,
+    cardStatuses,
+    cardConditions,
+    rateTypes,
+    customerCardStatuses,
+    customerPhotoKinds,
+}: Props) {
+    const slug = useCurrentTeamSlug();
+    const ids: [string, number] = [slug, submission.id];
+    const waiverSigned = submission.waiverSigned;
+    const currency = shop.currency;
+
+    return (
+        <section className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <Heading
+                    variant="small"
+                    title="Cards"
+                    description="Track the work on each card. Open Photos to manage images, or edit a card to update its details."
+                />
+                <FormDialog
+                    trigger={
+                        <Button size="sm">
+                            <Plus /> Add card
+                        </Button>
+                    }
+                    form={storeCard.form(ids)}
+                    title="Add card"
+                    submitLabel="Add card"
+                    className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                    fields={({ errors }) => (
+                        <CardFormFields
+                            errors={errors}
+                            tcgs={tcgs}
+                            cardStatuses={cardStatuses}
+                            cardConditions={cardConditions}
+                            rateTypes={rateTypes}
+                            waiverSigned={waiverSigned}
+                            shop={shop}
+                        />
+                    )}
+                />
+            </div>
+
+            {cards.length === 0 ? (
+                <EmptyState
+                    icon={Layers}
+                    title="No cards yet"
+                    description="Add each card the customer sent in."
+                />
+            ) : (
+                <div className="rounded-xl border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Card</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Condition</TableHead>
+                                <TableHead>Time</TableHead>
+                                <TableHead className="text-right">
+                                    Fee
+                                </TableHead>
+                                <TableHead>Photos</TableHead>
+                                <TableHead className="w-24" />
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {cards.map((card) => (
+                                <TableRow key={card.id}>
+                                    <TableCell className="whitespace-normal">
+                                        <div className="font-medium">
+                                            {card.name}
+                                        </div>
+                                        <div className="text-muted-foreground text-xs">
+                                            {card.tcgLabel}
+                                            {card.work_done
+                                                ? ` · ${card.work_done}`
+                                                : ''}
+                                        </div>
+                                        {card.customerUpdate.discussion ? (
+                                            <div className="text-xs text-amber-700 dark:text-amber-300">
+                                                Portal: things to discuss
+                                            </div>
+                                        ) : null}
+                                    </TableCell>
+                                    <TableCell>
+                                        <StatusBadge color={card.statusColor}>
+                                            {card.statusLabel}
+                                        </StatusBadge>
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground text-xs">
+                                        {card.conditionBeforeLabel ?? '—'} →{' '}
+                                        {card.conditionAfterLabel ?? '—'}
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground">
+                                        {formatDuration(card.restoration_time)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {formatMoney(
+                                            card.estimated_fee,
+                                            currency,
+                                        )}
+                                        <div className="text-muted-foreground text-xs">
+                                            {card.fee_is_manual
+                                                ? 'manual'
+                                                : card.rateTypeLabel.toLowerCase()}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <CardPhotoManager
+                                            slug={slug}
+                                            submissionId={submission.id}
+                                            card={card}
+                                            kinds={customerPhotoKinds}
+                                        />
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex justify-end gap-1">
+                                            <FormDialog
+                                                trigger={
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label="Edit card"
+                                                    >
+                                                        <Pencil />
+                                                    </Button>
+                                                }
+                                                form={updateCard.form([
+                                                    slug,
+                                                    submission.id,
+                                                    card.id,
+                                                ])}
+                                                title="Edit card"
+                                                submitLabel="Save"
+                                                className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                                                fields={({ errors }) => (
+                                                    <>
+                                                        <CardFormFields
+                                                            card={card}
+                                                            errors={errors}
+                                                            tcgs={tcgs}
+                                                            cardStatuses={
+                                                                cardStatuses
+                                                            }
+                                                            cardConditions={
+                                                                cardConditions
+                                                            }
+                                                            rateTypes={
+                                                                rateTypes
+                                                            }
+                                                            waiverSigned={
+                                                                waiverSigned
+                                                            }
+                                                            shop={shop}
+                                                        />
+                                                        <CardCustomerFacingFields
+                                                            card={card}
+                                                            errors={errors}
+                                                            customerCardStatuses={
+                                                                customerCardStatuses
+                                                            }
+                                                        />
+                                                    </>
+                                                )}
+                                            />
+                                            <ConfirmDeleteDialog
+                                                form={destroyCard.form([
+                                                    slug,
+                                                    submission.id,
+                                                    card.id,
+                                                ])}
+                                                title={`Remove ${card.name}?`}
+                                                description="Its photos will be deleted too."
+                                                confirmLabel="Remove"
+                                            >
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label="Remove card"
+                                                >
+                                                    <Trash2 />
+                                                </Button>
+                                            </ConfirmDeleteDialog>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+            )}
+        </section>
+    );
+}

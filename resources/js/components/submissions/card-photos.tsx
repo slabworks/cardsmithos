@@ -1,9 +1,6 @@
-import { Form } from '@inertiajs/react';
-import { ImagePlus, Trash2 } from 'lucide-react';
-import { useRef } from 'react';
+import { Trash2 } from 'lucide-react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
-import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import PhotoUpload from '@/components/submissions/photo-upload';
 import { destroy, store } from '@/routes/submissions/cards/photos';
 import type { Card } from '@/types';
 
@@ -11,92 +8,66 @@ type Props = {
     slug: string;
     submissionId: number;
     card: Card;
+    onUploadingChange: (uploading: boolean) => void;
 };
 
-export default function CardPhotos({ slug, submissionId, card }: Props) {
-    const inputRef = useRef<HTMLInputElement>(null);
-
+export default function CardPhotos({
+    slug,
+    submissionId,
+    card,
+    onUploadingChange,
+}: Props) {
     return (
-        <div className="flex flex-wrap items-center gap-2">
-            {card.photos.map((photo) => (
-                <div
-                    key={photo.id}
-                    className="group relative size-16 overflow-hidden rounded-md border"
-                >
-                    <a href={photo.url} target="_blank" rel="noreferrer">
-                        <img
-                            src={photo.url}
-                            alt={photo.name}
-                            className="size-full object-cover"
-                        />
-                    </a>
-                    <ConfirmDeleteDialog
-                        form={destroy.form([
-                            slug,
-                            submissionId,
-                            card.id,
-                            photo.id,
-                        ])}
-                        title="Remove photo?"
-                        description="The file will be deleted from storage."
-                        confirmLabel="Remove"
+        <div className="space-y-4">
+            <p className="text-muted-foreground text-sm">
+                Internal reference photos for your team. Customers cannot see
+                these.
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {card.photos.map((photo) => (
+                    <div
+                        key={photo.id}
+                        className="relative aspect-square overflow-hidden rounded-lg border"
                     >
-                        <button
-                            type="button"
-                            aria-label="Remove photo"
-                            className="bg-background/90 text-destructive absolute top-0.5 right-0.5 hidden rounded-sm p-0.5 group-hover:block"
+                        <a
+                            href={photo.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block size-full"
                         >
-                            <Trash2 className="size-3.5" />
-                        </button>
-                    </ConfirmDeleteDialog>
-                </div>
-            ))}
-
-            <Form
-                {...store.form([slug, submissionId, card.id])}
-                options={{ preserveScroll: true }}
-                onSuccess={() => {
-                    if (inputRef.current) {
-                        inputRef.current.value = '';
-                    }
-                }}
-            >
-                {({ processing, submit, errors }) => (
-                    <>
-                        <input
-                            ref={inputRef}
-                            type="file"
-                            name="photos[]"
-                            accept="image/jpeg,image/png,image/webp,image/heic"
-                            multiple
-                            className="hidden"
-                            onChange={() => submit()}
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-16 w-16 flex-col gap-1 text-xs"
-                            disabled={processing}
-                            onClick={() => inputRef.current?.click()}
+                            <img
+                                src={photo.url}
+                                alt={photo.name}
+                                className="size-full object-contain"
+                                loading="lazy"
+                            />
+                        </a>
+                        <ConfirmDeleteDialog
+                            form={destroy.form([
+                                slug,
+                                submissionId,
+                                card.id,
+                                photo.id,
+                            ])}
+                            title="Remove photo?"
+                            description="The file will be deleted from storage."
+                            confirmLabel="Remove"
                         >
-                            {processing ? (
-                                <Spinner />
-                            ) : (
-                                <>
-                                    <ImagePlus className="size-4" />
-                                    Photo
-                                </>
-                            )}
-                        </Button>
-                        {errors.photos || errors['photos.0'] ? (
-                            <p className="text-destructive mt-1 text-xs">
-                                {errors.photos ?? errors['photos.0']}
-                            </p>
-                        ) : null}
-                    </>
-                )}
-            </Form>
+                            <button
+                                type="button"
+                                aria-label={`Remove ${photo.name}`}
+                                className="bg-background/90 text-destructive hover:bg-background focus-visible:ring-ring absolute top-2 right-2 rounded-md border p-2 focus-visible:ring-2"
+                            >
+                                <Trash2 className="size-3.5" />
+                            </button>
+                        </ConfirmDeleteDialog>
+                    </div>
+                ))}
+            </div>
+            <PhotoUpload
+                action={store.url([slug, submissionId, card.id])}
+                onUploadingChange={onUploadingChange}
+            />
         </div>
     );
 }
