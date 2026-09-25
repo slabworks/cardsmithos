@@ -66,7 +66,7 @@ class ShippingInstructions extends Notification implements ShouldQueue
             ->line(__('You choose the carrier, the service, and whether to add insurance. Shipping and insurance are supplied by you, at your discretion and your expense. :shop does not provide a label or coverage.', [
                 'shop' => $shopName,
             ]))
-            ->line(__('Pack the cards so they stay protected in transit. Put the name you signed with on the package so it can be matched to your waiver.'))
+            ->line(__('A second email has a slip to print and put inside the package. That slip is how the shop matches the cards to you. A name on the box is not enough.'))
             ->action(__('How to ship trading cards'), self::GUIDE_URL);
 
         $contactEmail = $waiver->team->businessSettings->contact_email;

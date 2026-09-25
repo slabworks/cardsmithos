@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { FileSignature, Plus } from 'lucide-react';
+import { FileSignature, Plus, Search } from 'lucide-react';
 import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
@@ -7,6 +7,7 @@ import { Pagination } from '@/components/pagination';
 import { StatusBadge } from '@/components/status-badge';
 import TableOpenCell from '@/components/table-open-cell';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
     Table,
@@ -24,12 +25,13 @@ import type { Option, Paginated, Waiver } from '@/types';
 
 type Props = {
     waivers: Paginated<Waiver>;
-    filters: { status: string | null };
+    filters: { status: string | null; packageCode: string | null };
     statuses: Option[];
 };
 
 export default function WaiversIndex({ waivers, filters, statuses }: Props) {
     const slug = useCurrentTeamSlug();
+    const filtering = Boolean(filters.status || filters.packageCode);
 
     return (
         <>
@@ -67,6 +69,16 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                             ))}
                         </NativeSelect>
                     </div>
+                    <div className="relative w-56">
+                        <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                        <Input
+                            name="package_code"
+                            defaultValue={filters.packageCode ?? ''}
+                            placeholder="Package code"
+                            aria-label="Package code"
+                            className="pl-9 font-mono uppercase"
+                        />
+                    </div>
                     <Button type="submit" variant="outline">
                         Filter
                     </Button>
@@ -76,17 +88,15 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                     <EmptyState
                         icon={FileSignature}
                         title={
-                            filters.status
-                                ? 'No waivers match'
-                                : 'No waivers yet'
+                            filtering ? 'No waivers match' : 'No waivers yet'
                         }
                         description={
-                            filters.status
+                            filtering
                                 ? 'Try a different filter.'
                                 : 'Issue a link before cards arrive. Ghosted links stay here, not on submissions.'
                         }
                         action={
-                            !filters.status ? (
+                            !filtering ? (
                                 <Button asChild>
                                     <Link href={create(slug)}>
                                         <Plus /> New waiver
@@ -103,6 +113,7 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                                     <TableHead>Status</TableHead>
                                     <TableHead>Customer</TableHead>
                                     <TableHead>Signer</TableHead>
+                                    <TableHead>Package code</TableHead>
                                     <TableHead>Expires</TableHead>
                                     <TableHead>Created</TableHead>
                                     <TableHead className="w-24">
@@ -147,6 +158,9 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {waiver.signerName ?? '—'}
+                                        </TableCell>
+                                        <TableCell className="text-muted-foreground font-mono">
+                                            {waiver.packageCode ?? '—'}
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {formatDate(waiver.expiresAt)}

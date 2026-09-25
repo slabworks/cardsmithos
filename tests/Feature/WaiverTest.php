@@ -4,10 +4,12 @@ use App\Enums\TeamRole;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\User;
+use App\Notifications\Waivers\PackageSlip;
 use App\Notifications\Waivers\ShippingInstructions;
 use App\Notifications\Waivers\WaiverSigned;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\Mime\Email;
 
 function signedWaiverUrl(ServiceWaiver $waiver, string $route = 'waiver.show'): string
 {
@@ -252,7 +254,31 @@ test('a teammate sees only their shop waivers and can filter unsigned ones', fun
         ->assertInertia(fn (Assert $page) => $page
             ->has('waivers.data', 1)
             ->where('waivers.data.0.status', 'unsigned')
-            ->where('filters.status', 'unsigned'));
+            ->where('filters.status', 'unsigned')
+            ->where('filters.packageCode', null));
+});
+
+test('a teammate can find a waiver by its package code', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $match = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'package_code' => 'YET7KVFD',
+    ]);
+    ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'package_code' => 'ABCD2345',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('waivers.index', [$team, 'package_code' => 'yet7-kvfd']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('waivers/index')
+            ->has('waivers.data', 1)
+            ->where('waivers.data.0.id', $match->id)
+            ->where('waivers.data.0.packageCode', 'YET7-KVFD')
+            ->where('filters.packageCode', 'YET7KVFD'));
 });
 
 test('a teammate can assign an unassigned waiver to a customer', function () {
@@ -336,9 +362,60 @@ test('a teammate can email shipping instructions to the signer of a signed waive
             && str_contains($lines, 'Shipping and insurance are supplied by you')
             && str_contains($lines, 'If you need help, contact us at hello@slabworks.ca.')
             && str_contains($lines, 'Please do not reply to this email. Replies are not monitored.')
+            && str_contains($lines, 'A second email has a slip to print')
+            && ! str_contains($html, route('packages.qr', $waiver->fresh()->packageCodeLabel()))
             && $mail->actionUrl === ShippingInstructions::GUIDE_URL
             && $notification->waiver->is($waiver);
     });
+
+    Notification::assertSentOnDemand(PackageSlip::class, function (PackageSlip $notification, array $channels, object $notifiable) use ($waiver): bool {
+        $mail = $notification->toMail($notifiable);
+        $lines = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+        $code = $waiver->fresh()->packageCodeLabel();
+
+        return $notifiable->routes['mail'] === 'ash@pallet.town'
+            && $channels === ['mail']
+            && $mail->subject === 'Print this slip for your package to Slabworks'
+            && str_contains($lines, 'Print this email and put it inside the package')
+            && str_contains($lines, (string) $code)
+            && str_contains($mail->render(), 'cid:package-qr@cardsmithos')
+            && tap(new Email, function ($email) use ($mail): void {
+                foreach ($mail->callbacks as $callback) {
+                    $callback($email);
+                }
+            })->getAttachments() !== [];
+    });
+
+    expect($waiver->fresh()->package_code)->toHaveLength(8);
+});
+
+test('scanning a package code opens the waiver it was sent from', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'package_code' => 'K7M49PQ2',
+    ]);
+
+    $this->get(route('packages.show', 'K7M4-9PQ2'))
+        ->assertRedirect(route('login'));
+
+    $this->actingAs($user)
+        ->get(route('packages.show', 'K7M4-9PQ2'))
+        ->assertRedirect(route('waivers.show', [$team, $waiver]));
+
+    $this->get(route('packages.qr', 'K7M4-9PQ2'))
+        ->assertOk()
+        ->assertHeader('content-type', 'image/png');
+});
+
+test('a package code from another shop is not found', function () {
+    $user = User::factory()->create();
+    ServiceWaiver::factory()->signed()->create(['package_code' => 'K7M49PQ2']);
+
+    $this->actingAs($user)
+        ->get(route('packages.show', 'K7M49PQ2'))
+        ->assertNotFound();
 });
 
 test('shipping instructions are not sent for an unsigned waiver', function () {

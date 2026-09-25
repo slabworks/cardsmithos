@@ -121,6 +121,7 @@ export type Waiver = {
     signedAt: string | null;
     signerName: string | null;
     signerEmail: string | null;
+    packageCode: string | null;
     signingUrl: string | null;
     customer: { id: number; name: string } | null;
     createdAt: string | null;

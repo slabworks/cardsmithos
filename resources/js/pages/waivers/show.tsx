@@ -141,24 +141,46 @@ export default function WaiversShow({
                                             </dt>
                                             <dd>{waiver.signerEmail ?? '—'}</dd>
                                         </div>
+                                        {waiver.packageCode ? (
+                                            <div className="flex justify-between gap-4">
+                                                <dt className="text-muted-foreground">
+                                                    Package code
+                                                </dt>
+                                                <dd className="font-mono tracking-wide">
+                                                    {waiver.packageCode}
+                                                </dd>
+                                            </div>
+                                        ) : null}
                                     </dl>
                                     {canEmailShippingInstructions ? (
-                                        <Form
-                                            {...shippingInstructions.form(ids)}
-                                            options={{ preserveScroll: true }}
-                                        >
-                                            {({ processing }) => (
-                                                <Button
-                                                    type="submit"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    disabled={processing}
-                                                >
-                                                    <Mail />
-                                                    Email shipping instructions
-                                                </Button>
-                                            )}
-                                        </Form>
+                                        <>
+                                            <Form
+                                                {...shippingInstructions.form(
+                                                    ids,
+                                                )}
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                            >
+                                                {({ processing }) => (
+                                                    <Button
+                                                        type="submit"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={processing}
+                                                    >
+                                                        <Mail />
+                                                        Email shipping
+                                                        instructions
+                                                    </Button>
+                                                )}
+                                            </Form>
+                                            <p className="text-muted-foreground text-sm">
+                                                Also sends a second email with a
+                                                slip to print and put in the
+                                                package.
+                                            </p>
+                                        </>
                                     ) : waiver.signerEmail ? (
                                         <p className="text-muted-foreground text-sm">
                                             Add a mailing address in{' '}

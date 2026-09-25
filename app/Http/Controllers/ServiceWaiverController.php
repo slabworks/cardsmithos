@@ -11,6 +11,7 @@ use App\Http\Requests\StoreServiceWaiverRequest;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\Team;
+use App\Notifications\Waivers\PackageSlip;
 use App\Notifications\Waivers\ShippingInstructions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,9 +29,11 @@ class ServiceWaiverController extends Controller
         Gate::authorize('viewAny', ServiceWaiver::class);
 
         $status = (string) $request->query('status', '');
+        $packageCode = ServiceWaiver::normalizePackageCode((string) $request->query('package_code', ''));
 
         $waivers = $current_team->serviceWaivers()
             ->with('customer')
+            ->when($packageCode !== '', fn ($query) => $query->where('package_code', 'like', '%'.$packageCode.'%'))
             ->when($status === 'unsigned', fn ($query) => $query
                 ->whereNull('signed_at')
                 ->where('expires_at', '>=', now()))
@@ -47,7 +50,10 @@ class ServiceWaiverController extends Controller
 
         return Inertia::render('waivers/index', [
             'waivers' => $waivers,
-            'filters' => ['status' => $status !== '' ? $status : null],
+            'filters' => [
+                'status' => $status !== '' ? $status : null,
+                'packageCode' => $packageCode !== '' ? $packageCode : null,
+            ],
             'statuses' => [
                 ['value' => 'unsigned', 'label' => 'Unsigned'],
                 ['value' => 'signed', 'label' => 'Signed'],
@@ -117,10 +123,15 @@ class ServiceWaiverController extends Controller
             return back();
         }
 
+        $serviceWaiver->ensurePackageCode();
+
         Notification::route('mail', $serviceWaiver->signer_email)
             ->notify(new ShippingInstructions($serviceWaiver));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Shipping instructions sent to :email.', ['email' => $serviceWaiver->signer_email])]);
+        Notification::route('mail', $serviceWaiver->signer_email)
+            ->notify(new PackageSlip($serviceWaiver));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Shipping instructions and a printable package slip sent to :email.', ['email' => $serviceWaiver->signer_email])]);
 
         return back();
     }

@@ -11,6 +11,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\PackageCodeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
@@ -66,6 +67,14 @@ Route::middleware('signed:relative')->group(function () {
 Route::get('portal/{submission:portal_token}', [CustomerPortalController::class, 'show'])
     ->middleware('throttle:60,1')
     ->name('portal.show');
+
+Route::get('packages/{code}/qr', [PackageCodeController::class, 'qr'])
+    ->middleware('throttle:60,1')
+    ->name('packages.qr');
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('packages/{code}', PackageCodeController::class)->name('packages.show');
+});
 
 /*
 |--------------------------------------------------------------------------
