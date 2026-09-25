@@ -20,6 +20,7 @@ use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\WaiverController;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\EnsureTeamSubscribed;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -94,6 +95,12 @@ Route::prefix('{current_team}')
 
         Route::get('shop', [BusinessSettingsController::class, 'edit'])->name('shop.edit');
         Route::patch('shop', [BusinessSettingsController::class, 'update'])->name('shop.update');
+        Route::get('shop/mailing-address', [BusinessSettingsController::class, 'editMailingAddress'])
+            ->middleware(RequirePassword::class)
+            ->name('shop.mailing-address.edit');
+        Route::patch('shop/mailing-address', [BusinessSettingsController::class, 'updateMailingAddress'])
+            ->middleware(RequirePassword::class)
+            ->name('shop.mailing-address.update');
 
         Route::resource('customers', CustomerController::class);
 

@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { ExternalLink } from 'lucide-react';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
@@ -10,6 +10,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
+import { edit as editMailingAddress } from '@/routes/shop/mailing-address';
 import { edit, update } from '@/routes/shop';
 import type { Option, ShopSettings } from '@/types';
 
@@ -278,24 +279,23 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
                                         />
                                     </FormField>
                                 </div>
-                                <FormField
-                                    id="mailing_address"
-                                    label="Mailing address"
-                                    error={errors.mailing_address}
-                                    hint="For incoming packages. Kept private and never shown publicly."
-                                >
-                                    <Textarea
-                                        id="mailing_address"
-                                        name="mailing_address"
-                                        rows={4}
-                                        defaultValue={
-                                            settings.mailing_address ?? ''
-                                        }
-                                        placeholder={
-                                            '123 Repair Lane\nToronto, ON M5V 1A1\nCanada'
-                                        }
-                                    />
-                                </FormField>
+                                <div className="space-y-2">
+                                    <Label>Mailing address</Label>
+                                    <p className="text-muted-foreground text-sm">
+                                        For incoming packages. Kept private and
+                                        never shown publicly. Changing it
+                                        requires your password.
+                                    </p>
+                                    <p className="text-sm whitespace-pre-wrap">
+                                        {settings.mailing_address ??
+                                            'No mailing address yet.'}
+                                    </p>
+                                    <Button variant="outline" asChild>
+                                        <Link href={editMailingAddress(slug)}>
+                                            Edit mailing address
+                                        </Link>
+                                    </Button>
+                                </div>
                             </section>
 
                             <Separator />

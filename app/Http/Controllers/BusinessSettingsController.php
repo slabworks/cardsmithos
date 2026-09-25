@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Currency;
 use App\Http\Requests\UpdateBusinessSettingsRequest;
+use App\Http\Requests\UpdateMailingAddressRequest;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -54,6 +55,36 @@ class BusinessSettingsController extends Controller
         $settings->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Shop settings saved.')]);
+
+        return to_route('shop.edit', ['current_team' => $current_team->slug]);
+    }
+
+    /**
+     * Show the mailing address form. Reached only after password confirmation.
+     */
+    public function editMailingAddress(Team $current_team): Response
+    {
+        $settings = $current_team->settings();
+
+        Gate::authorize('update', $settings);
+
+        return Inertia::render('shop/mailing-address', [
+            'mailingAddress' => $settings->mailing_address,
+        ]);
+    }
+
+    /**
+     * Save the private mailing address used for incoming packages.
+     */
+    public function updateMailingAddress(UpdateMailingAddressRequest $request, Team $current_team): RedirectResponse
+    {
+        $settings = $current_team->settings();
+
+        Gate::authorize('update', $settings);
+
+        $settings->update($request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Mailing address saved.')]);
 
         return to_route('shop.edit', ['current_team' => $current_team->slug]);
     }
