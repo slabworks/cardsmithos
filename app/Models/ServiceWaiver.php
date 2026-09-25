@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use chillerlan\QRCode\Output\QRGdImagePNG;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Writer;
 use Database\Factories\ServiceWaiverFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -91,10 +90,9 @@ class ServiceWaiver extends Model
      */
     public function packageQrPng(): string
     {
-        return (new QRCode(new QROptions([
-            'outputInterface' => QRGdImagePNG::class,
-            'scale' => 8,
-        ])))->render(route('packages.show', $this->packageCodeLabel()));
+        return (new Writer(new GDLibRenderer(360)))->writeString(
+            route('packages.show', $this->packageCodeLabel()),
+        );
     }
 
     public function packageCodeLabel(): ?string

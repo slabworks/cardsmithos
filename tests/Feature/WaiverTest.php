@@ -379,11 +379,11 @@ test('a teammate can email shipping instructions to the signer of a signed waive
             && str_contains($lines, 'Print this email and put it inside the package')
             && str_contains($lines, (string) $code)
             && str_contains($mail->render(), 'cid:package-qr@cardsmithos')
-            && tap(new Email, function ($email) use ($mail): void {
+            && str_starts_with((string) tap(new Email, function ($email) use ($mail): void {
                 foreach ($mail->callbacks as $callback) {
                     $callback($email);
                 }
-            })->getAttachments() !== [];
+            })->getAttachments()[0]->getBody(), "\x89PNG\r\n\x1a\n");
     });
 
     expect($waiver->fresh()->package_code)->toHaveLength(8);
@@ -404,9 +404,12 @@ test('scanning a package code opens the waiver it was sent from', function () {
         ->get(route('packages.show', 'K7M4-9PQ2'))
         ->assertRedirect(route('waivers.show', [$team, $waiver]));
 
-    $this->get(route('packages.qr', 'K7M4-9PQ2'))
+    $png = $this->get(route('packages.qr', 'K7M4-9PQ2'))
         ->assertOk()
-        ->assertHeader('content-type', 'image/png');
+        ->assertHeader('content-type', 'image/png')
+        ->getContent();
+
+    expect($png)->toStartWith("\x89PNG\r\n\x1a\n");
 });
 
 test('a package code from another shop is not found', function () {
