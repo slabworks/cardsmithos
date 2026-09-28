@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $signer_user_agent
  * @property string|null $agreement_text
  * @property string|null $package_code
+ * @property Carbon|null $shipping_instructions_sent_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
@@ -40,6 +41,7 @@ use Illuminate\Support\Facades\URL;
     'signer_user_agent',
     'agreement_text',
     'package_code',
+    'shipping_instructions_sent_at',
 ])]
 class ServiceWaiver extends Model
 {
@@ -182,6 +184,7 @@ class ServiceWaiver extends Model
         return [
             'expires_at' => 'datetime',
             'signed_at' => 'datetime',
+            'shipping_instructions_sent_at' => 'datetime',
         ];
     }
 }

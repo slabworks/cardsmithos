@@ -328,6 +328,7 @@ test('a teammate can renew an unsigned waiver link', function () {
 
 test('a teammate can email shipping instructions to the signer of a signed waiver', function () {
     Notification::fake();
+    $this->travelTo('2026-09-28 15:04:00');
 
     $user = User::factory()->create();
     $team = $user->currentTeam;
@@ -386,7 +387,49 @@ test('a teammate can email shipping instructions to the signer of a signed waive
             })->getAttachments()[0]->getBody(), "\x89PNG\r\n\x1a\n");
     });
 
-    expect($waiver->fresh()->package_code)->toHaveLength(8);
+    $waiver->refresh();
+
+    expect($waiver->package_code)->toHaveLength(8)
+        ->and($waiver->shipping_instructions_sent_at?->toISOString())->toBe('2026-09-28T15:04:00.000000Z');
+
+    $this->actingAs($user)
+        ->get(route('waivers.show', [$team, $waiver]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('waivers/show')
+            ->where('waiver.shippingInstructionsSentAt', '2026-09-28T15:04:00.000000Z'));
+});
+
+test('a signed waiver shows that shipping instructions have not been emailed', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->signed()->create(['team_id' => $team->id]);
+
+    $this->actingAs($user)
+        ->get(route('waivers.show', [$team, $waiver]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('waivers/show')
+            ->where('waiver.shippingInstructionsSentAt', null));
+});
+
+test('emailing shipping instructions again records the latest time', function () {
+    Notification::fake();
+    $this->travelTo('2026-09-28 15:04:00');
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update(['mailing_address' => '123 Repair Lane']);
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'shipping_instructions_sent_at' => '2026-09-01 12:00:00',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect();
+
+    expect($waiver->fresh()->shipping_instructions_sent_at?->toISOString())->toBe('2026-09-28T15:04:00.000000Z');
 });
 
 test('scanning a package code opens the waiver it was sent from', function () {
@@ -434,6 +477,8 @@ test('shipping instructions are not sent for an unsigned waiver', function () {
         ->assertRedirect();
 
     Notification::assertNothingSent();
+
+    expect($waiver->fresh()->shipping_instructions_sent_at)->toBeNull();
 });
 
 test('shipping instructions are not sent when the shop has no mailing address', function () {
@@ -448,6 +493,8 @@ test('shipping instructions are not sent when the shop has no mailing address', 
         ->assertRedirect();
 
     Notification::assertNothingSent();
+
+    expect($waiver->fresh()->shipping_instructions_sent_at)->toBeNull();
 });
 
 test('a signed waiver cannot be renewed', function () {
