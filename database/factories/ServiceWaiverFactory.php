@@ -30,6 +30,7 @@ class ServiceWaiverFactory extends Factory
             'signer_user_agent' => null,
             'agreement_text' => null,
             'package_code' => null,
+            'shipping_instructions_sent_at' => null,
         ];
     }
 

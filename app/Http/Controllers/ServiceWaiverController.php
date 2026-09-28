@@ -131,6 +131,10 @@ class ServiceWaiverController extends Controller
         Notification::route('mail', $serviceWaiver->signer_email)
             ->notify(new PackageSlip($serviceWaiver));
 
+        $serviceWaiver->update([
+            'shipping_instructions_sent_at' => now(),
+        ]);
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Shipping instructions and a printable package slip sent to :email.', ['email' => $serviceWaiver->signer_email])]);
 
         return back();

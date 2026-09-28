@@ -73,9 +73,24 @@ export default function WaiversShow({
                             title={`Waiver #${waiver.id}`}
                             description={`Created ${formatDate(waiver.createdAt)}`}
                         />
-                        <StatusBadge color={waiver.statusColor}>
-                            {waiver.statusLabel}
-                        </StatusBadge>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <StatusBadge color={waiver.statusColor}>
+                                {waiver.statusLabel}
+                            </StatusBadge>
+                            {waiver.isSigned ? (
+                                <StatusBadge
+                                    color={
+                                        waiver.shippingInstructionsSentAt
+                                            ? 'sky'
+                                            : 'amber'
+                                    }
+                                >
+                                    {waiver.shippingInstructionsSentAt
+                                        ? `Instructions emailed ${formatDate(waiver.shippingInstructionsSentAt)}`
+                                        : 'Instructions not emailed'}
+                                </StatusBadge>
+                            ) : null}
+                        </div>
                     </div>
                     {!waiver.isSigned ? (
                         <ConfirmDeleteDialog
@@ -170,8 +185,9 @@ export default function WaiversShow({
                                                         disabled={processing}
                                                     >
                                                         <Mail />
-                                                        Email shipping
-                                                        instructions
+                                                        {waiver.shippingInstructionsSentAt
+                                                            ? 'Resend shipping instructions'
+                                                            : 'Email shipping instructions'}
                                                     </Button>
                                                 )}
                                             </Form>
