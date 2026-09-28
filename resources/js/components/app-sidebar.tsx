@@ -4,6 +4,7 @@ import {
     CreditCard,
     FileSignature,
     LayoutGrid,
+    ListTodo,
     MessageCircle,
     Package,
     Receipt,
@@ -29,6 +30,7 @@ import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as directory } from '@/routes/directory';
 import { index as expenses } from '@/routes/expenses';
+import { index as todos } from '@/routes/todos';
 import { edit as shop } from '@/routes/shop';
 import { index as submissions } from '@/routes/submissions';
 import { index as waivers } from '@/routes/waivers';
@@ -46,6 +48,7 @@ export function AppSidebar() {
               { title: 'Customers', href: customers(slug), icon: Users },
               { title: 'Waivers', href: waivers(slug), icon: FileSignature },
               { title: 'Expenses', href: expenses(slug), icon: Receipt },
+              { title: 'To-dos', href: todos(slug), icon: ListTodo },
               { title: 'Shop profile', href: shop(slug), icon: Store },
               { title: 'Billing', href: billing(slug), icon: CreditCard },
           ]

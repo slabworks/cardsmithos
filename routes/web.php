@@ -18,6 +18,7 @@ use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPortalLinkController;
 use App\Http\Controllers\Teams\TeamInvitationController;
+use App\Http\Controllers\TodoController;
 use App\Http\Controllers\WaiverController;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\EnsureTeamSubscribed;
@@ -140,6 +141,7 @@ Route::prefix('{current_team}')
         Route::post('submissions/{submission}/invoice', [InvoiceController::class, 'store'])->name('submissions.invoice.store');
 
         Route::resource('expenses', ExpenseController::class)->except(['show']);
+        Route::resource('todos', TodoController::class)->only(['index', 'store', 'update', 'destroy']);
     });
 
 Route::middleware(['auth'])->group(function () {
