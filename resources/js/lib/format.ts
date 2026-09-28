@@ -10,6 +10,27 @@ export function formatDate(value: string | null | undefined): string {
     });
 }
 
+/**
+ * Format a calendar date (YYYY-MM-DD) in the viewer's local timezone.
+ */
+export function formatCalendarDate(value: string | null | undefined): string {
+    if (!value) {
+        return '—';
+    }
+
+    const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+
+    if (!year || !month || !day) {
+        return '—';
+    }
+
+    return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    });
+}
+
 export function formatMoney(
     amount: string | number | null | undefined,
     currency: string = 'USD',

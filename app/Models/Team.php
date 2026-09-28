@@ -36,6 +36,7 @@ use Laravel\Cashier\Billable;
  * @property-read Collection<int, Submission> $submissions
  * @property-read Collection<int, ServiceWaiver> $serviceWaivers
  * @property-read Collection<int, Expense> $expenses
+ * @property-read Collection<int, Todo> $todos
  */
 #[Fillable(['name', 'slug', 'is_personal', 'trial_ends_at'])]
 class Team extends Model
@@ -144,6 +145,14 @@ class Team extends Model
     public function expenses(): HasMany
     {
         return $this->hasMany(Expense::class);
+    }
+
+    /**
+     * @return HasMany<Todo, $this>
+     */
+    public function todos(): HasMany
+    {
+        return $this->hasMany(Todo::class);
     }
 
     /**

@@ -214,6 +214,18 @@ export type WorkflowOptions = {
     shipmentCarriers: Option[];
 };
 
+export type Todo = {
+    id: number;
+    body: string;
+    completed: boolean;
+    dueOn: string | null;
+    overdue: boolean;
+    dueToday: boolean;
+    remindOn: string | null;
+    remindDaysBefore: number | null;
+    reminderSent: boolean;
+};
+
 export type Expense = {
     id: number;
     description: string;
