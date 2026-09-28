@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateTodoRequest;
 use App\Models\Team;
 use App\Models\Todo;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -70,7 +71,7 @@ class TodoController extends Controller
 
         if (array_key_exists('completed', $validated)) {
             $todo->completed_at = $request->boolean('completed')
-                ? ($todo->completed_at ?? now())
+                ? ($todo->completed_at ?? Carbon::now())
                 : null;
         }
 

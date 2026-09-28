@@ -7,6 +7,7 @@ use App\Notifications\Todos\TodoReminder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 #[Signature('todos:send-reminders')]
@@ -32,7 +33,7 @@ class SendTodoReminders extends Command
                 }
 
                 DB::transaction(function () use ($todo, $recipient): void {
-                    $todo->reminder_sent_at = now();
+                    $todo->reminder_sent_at = Carbon::now();
                     $todo->save();
 
                     $recipient->notify((new TodoReminder($todo))->afterCommit());

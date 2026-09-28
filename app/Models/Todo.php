@@ -83,8 +83,8 @@ class Todo extends Model
             $this->reminder_sent_at = null;
         }
 
-        $this->due_on = $dueOn;
-        $this->remind_on = $nextRemindOn;
+        $this->due_on = $dueOn === null ? null : Carbon::parse($dueOn);
+        $this->remind_on = $nextRemindOn === null ? null : Carbon::parse($nextRemindOn);
         $this->remind_days_before = $mode === 'days_before' ? $daysBefore : null;
     }
 
