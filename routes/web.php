@@ -4,6 +4,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BusinessSettingsController;
 use App\Http\Controllers\CardController;
 use App\Http\Controllers\CardCustomerPhotoController;
+use App\Http\Controllers\CardIdentifierController;
 use App\Http\Controllers\CardPhotoController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPortalController;
@@ -136,6 +137,8 @@ Route::prefix('{current_team}')
         Route::resource('submissions.payments', PaymentController::class)->only(['store', 'update', 'destroy']);
         Route::resource('submissions.shipments', ShipmentController::class)->only(['store', 'update', 'destroy']);
 
+        Route::get('submissions/{submission}/identifiers', CardIdentifierController::class)
+            ->name('submissions.identifiers');
         Route::get('submissions/{submission}/invoice', [InvoiceController::class, 'create'])->name('submissions.invoice.create');
         Route::post('submissions/{submission}/invoice', [InvoiceController::class, 'store'])->name('submissions.invoice.store');
 
