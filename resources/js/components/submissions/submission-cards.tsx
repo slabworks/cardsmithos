@@ -1,4 +1,4 @@
-import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Layers, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDuration, formatMoney } from '@/lib/format';
+import { identifiers } from '@/routes/submissions';
 import {
     destroy as destroyCard,
     store as storeCard,
@@ -62,28 +63,42 @@ export default function SubmissionCards({
                     title="Cards"
                     description="Track the work on each card. Open Photos to manage images, or edit a card to update its details."
                 />
-                <FormDialog
-                    trigger={
-                        <Button size="sm">
-                            <Plus /> Add card
+                <div className="flex flex-wrap items-center gap-2">
+                    {cards.length > 0 ? (
+                        <Button variant="outline" size="sm" asChild>
+                            <a
+                                href={identifiers.url(ids)}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <Printer />
+                                Print card identifiers
+                            </a>
                         </Button>
-                    }
-                    form={storeCard.form(ids)}
-                    title="Add card"
-                    submitLabel="Add card"
-                    className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
-                    fields={({ errors }) => (
-                        <CardFormFields
-                            errors={errors}
-                            tcgs={tcgs}
-                            cardStatuses={cardStatuses}
-                            cardConditions={cardConditions}
-                            rateTypes={rateTypes}
-                            waiverSigned={waiverSigned}
-                            shop={shop}
-                        />
-                    )}
-                />
+                    ) : null}
+                    <FormDialog
+                        trigger={
+                            <Button size="sm">
+                                <Plus /> Add card
+                            </Button>
+                        }
+                        form={storeCard.form(ids)}
+                        title="Add card"
+                        submitLabel="Add card"
+                        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                        fields={({ errors }) => (
+                            <CardFormFields
+                                errors={errors}
+                                tcgs={tcgs}
+                                cardStatuses={cardStatuses}
+                                cardConditions={cardConditions}
+                                rateTypes={rateTypes}
+                                waiverSigned={waiverSigned}
+                                shop={shop}
+                            />
+                        )}
+                    />
+                </div>
             </div>
 
             {cards.length === 0 ? (
