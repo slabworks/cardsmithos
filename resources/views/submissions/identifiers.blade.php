@@ -38,17 +38,11 @@
         td.qr { width: 62px; vertical-align: middle; }
         td.qr img { width: 58px; height: 58px; }
         td.copy { vertical-align: middle; padding-left: 6px; }
-        .id {
-            font-size: 15px;
-            font-weight: bold;
-            line-height: 1.1;
-        }
         .name {
-            font-size: 9.5px;
+            font-size: 11px;
             font-weight: bold;
-            line-height: 1.15;
-            margin-top: 2px;
-            max-height: 33px;
+            line-height: 1.2;
+            max-height: 40px;
             overflow: hidden;
         }
         .client {
@@ -88,7 +82,6 @@
                                         <img src="{{ $qrDataUri }}" alt="{{ $submissionUrl }}" width="58" height="58">
                                     </td>
                                     <td class="copy">
-                                        <div class="id">#{{ $card->id }}</div>
                                         <div class="name">{{ $card->name }}</div>
                                         <div class="client">{{ $customerName }}</div>
                                     </td>

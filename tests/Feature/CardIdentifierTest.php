@@ -58,13 +58,13 @@ test('a teammate can print a sticker sheet for every card on a submission', func
     $submissionUrl = route('submissions.show', [$team, $submission]);
 
     expect($html)
-        ->toContain('#'.$charizard->id)
-        ->toContain('#'.$pikachu->id)
         ->toContain('Charizard ex 223')
         ->toContain('Pikachu VMAX')
         ->toContain('Ash Ketchum')
         ->toContain($submissionUrl)
-        ->toContain('data:image/png;base64,');
+        ->toContain('data:image/png;base64,')
+        ->not->toContain('>#'.$charizard->id.'<')
+        ->not->toContain('>#'.$pikachu->id.'<');
 });
 
 test('a submission with no cards still prints a sheet that says so', function () {
