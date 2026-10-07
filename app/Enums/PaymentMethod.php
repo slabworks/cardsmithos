@@ -32,4 +32,19 @@ enum PaymentMethod: string
             self::Other => 'Other',
         };
     }
+
+    public function color(): string
+    {
+        return match ($this) {
+            self::ETransfer => 'sky',
+            self::Venmo => 'blue',
+            self::CashApp => 'emerald',
+            self::Zelle => 'violet',
+            self::Cash => 'amber',
+            self::Card => 'slate',
+            self::BankTransfer => 'blue',
+            self::Check => 'gray',
+            self::Other => 'slate',
+        };
+    }
 }

@@ -143,6 +143,8 @@ Route::prefix('{current_team}')
         Route::get('submissions/{submission}/invoice', [InvoiceController::class, 'create'])->name('submissions.invoice.create');
         Route::post('submissions/{submission}/invoice', [InvoiceController::class, 'store'])->name('submissions.invoice.store');
 
+        Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+
         Route::resource('expenses', ExpenseController::class)->except(['show']);
         Route::resource('todos', TodoController::class)->only(['index', 'store', 'update', 'destroy']);
     });

@@ -41,6 +41,7 @@ import { dashboard } from '@/routes';
 import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as expenses } from '@/routes/expenses';
+import { index as payments } from '@/routes/payments';
 import { create, index, show } from '@/routes/submissions';
 import { index as waivers } from '@/routes/waivers';
 import type {
@@ -178,6 +179,7 @@ export default function Dashboard({
                         label="Revenue this month"
                         value={formatMoney(stats.revenueThisMonth, currency)}
                         icon={TrendingUp}
+                        href={payments(slug)}
                     />
                     <StatCard
                         label="Expenses this month"

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\SubmissionStatus;
 use App\Enums\TeamRole;
 use App\Models\BusinessSettings;
@@ -23,18 +24,22 @@ test('the database seeder stocks the demo shop with a full pipeline', function (
     expect($team->name)->toBe('Press & Restore')
         ->and($team->members()->count())->toBe(3)
         ->and($team->customers()->count())->toBe(8)
-        ->and($team->submissions()->count())->toBe(9)
+        ->and($team->submissions()->count())->toBe(21)
         ->and($team->submissions()->where('status', SubmissionStatus::Pending)->count())->toBe(2)
         ->and($team->submissions()->where('status', SubmissionStatus::InProgress)->count())->toBe(3)
-        ->and($team->submissions()->where('status', SubmissionStatus::Complete)->count())->toBe(3)
+        ->and($team->submissions()->where('status', SubmissionStatus::Complete)->count())->toBe(15)
         ->and($team->submissions()->where('status', SubmissionStatus::Cancelled)->count())->toBe(1)
         ->and($team->serviceWaivers()->whereNull('signed_at')->count())->toBe(2)
         ->and($team->serviceWaivers()->whereNotNull('signed_at')->count())->toBe(8)
         ->and($team->expenses()->count())->toBe(10)
         ->and($team->invitations()->where('email', 'jamie@example.com')->exists())->toBeTrue();
 
-    expect(Card::query()->whereIn('submission_id', $team->submissions()->select('id'))->count())->toBe(18)
-        ->and(Payment::query()->whereIn('submission_id', $team->submissions()->select('id'))->count())->toBe(3)
+    $payments = Payment::query()->whereIn('submission_id', $team->submissions()->select('id'));
+
+    expect(Card::query()->whereIn('submission_id', $team->submissions()->select('id'))->count())->toBe(30)
+        ->and($payments->count())->toBe(17)
+        ->and($payments->pluck('method')->unique()->count())->toBe(count(PaymentMethod::cases()))
+        ->and($payments->pluck('paid_at')->map(fn ($date) => $date->format('Y-m'))->unique()->count())->toBeGreaterThanOrEqual(12)
         ->and(Shipment::query()->whereIn('submission_id', $team->submissions()->select('id'))->count())->toBe(6)
         ->and(ServiceWaiver::query()->where('team_id', $team->id)->where('expires_at', '<', now())->whereNull('signed_at')->count())->toBe(1);
 

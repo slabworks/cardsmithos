@@ -196,6 +196,7 @@ class DatabaseSeeder extends Seeder
         $this->completedWithManualFee($team, $user, $customers['dawn'], $settings);
         $this->cancelled($team, $user, $customers['oak'], $settings);
         $this->repeatCustomerJob($team, $user, $customers['ash'], $settings);
+        $this->paymentHistory($team, $user, $customers, $settings);
     }
 
     /**
@@ -383,6 +384,8 @@ class DatabaseSeeder extends Seeder
         $this->publishCustomerUpdate($cards[0], CustomerCardStatus::InProgress, "Surface cleaned.\nPressing the center crease.", null);
         $this->publishCustomerUpdate($cards[1], CustomerCardStatus::Pending, null, null);
         $this->publishCustomerUpdate($cards[2], CustomerCardStatus::Completed, "Whitened edges.\nLight press and sleeve.", null);
+
+        $this->collectPayment($submission, PaymentMethod::Cash, now()->subDays(6)->toDateString(), null, '50.00');
     }
 
     private function inProgressWithInbound(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
@@ -420,6 +423,8 @@ class DatabaseSeeder extends Seeder
             'carrier' => ShipmentCarrier::CanadaPost,
             'tracking_number' => 'CP123456789CA',
         ]);
+
+        $this->collectPayment($submission, PaymentMethod::ETransfer, now()->subDays(8)->toDateString(), 'ET-DEP', '60.00');
     }
 
     private function completedThisMonth(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
@@ -586,9 +591,56 @@ class DatabaseSeeder extends Seeder
         });
     }
 
-    private function collectPayment(Submission $submission, PaymentMethod $method, string $paidAt, ?string $reference = null): void
+    /**
+     * Older paid jobs so the payments list and chart cover the year, not only this month.
+     *
+     * @param  array<string, Customer>  $customers
+     */
+    private function paymentHistory(Team $team, User $user, array $customers, BusinessSettings $settings): void
     {
-        $amount = number_format((float) $submission->cards()->sum('estimated_fee'), 2, '.', '');
+        $rows = [
+            ['misty', 'Starmie', Tcg::Pokemon, PaymentMethod::Venmo, '45.00', 2, 8, 'VENMO-104'],
+            ['brock', 'Onix', Tcg::Pokemon, PaymentMethod::Cash, '35.00', 3, 3, null],
+            ['serena', 'Elsa Spirit of Winter', Tcg::Lorcana, PaymentMethod::ETransfer, '90.00', 4, 14, 'ET-8841'],
+            ['gary', 'Jinx Alt Art', Tcg::Riftbound, PaymentMethod::Card, '120.00', 5, 2, 'VISA-2201'],
+            ['cynthia', 'Black Lotus', Tcg::Magic, PaymentMethod::BankTransfer, '250.00', 6, 19, 'WIRE-19'],
+            ['dawn', 'Shohei Ohtani Rookie', Tcg::Sports, PaymentMethod::CashApp, '40.00', 7, 11, 'CA-77'],
+            ['ash', 'Charizard Base', Tcg::Pokemon, PaymentMethod::Zelle, '75.00', 8, 5, 'ZELLE-5'],
+            ['misty', 'Boa Hancock SP', Tcg::OnePiece, PaymentMethod::Check, '60.00', 9, 21, '1044'],
+            ['oak', 'Custom Token', Tcg::Other, PaymentMethod::Other, '20.00', 10, 9, null],
+            ['brock', 'Dark Magician', Tcg::YuGiOh, PaymentMethod::Cash, '35.00', 11, 16, null],
+            ['gary', 'Shanks Parallel', Tcg::OnePiece, PaymentMethod::Card, '80.00', 14, 12, 'VISA-0612'],
+            ['dawn', 'Pikachu', Tcg::Pokemon, PaymentMethod::Venmo, '48.00', 16, 3, 'VENMO-1603'],
+        ];
+
+        foreach ($rows as [$customer, $card, $tcg, $method, $amount, $monthsAgo, $day, $reference]) {
+            $paidAt = now()->subMonthsNoOverflow($monthsAgo)->setDay($day)->startOfDay();
+
+            $submission = Submission::factory()
+                ->for($team)
+                ->for($customers[$customer])
+                ->create([
+                    'user_id' => $user->id,
+                    'status' => SubmissionStatus::Complete,
+                    'notes' => null,
+                    'created_at' => $paidAt->copy()->subDays(4),
+                    'updated_at' => $paidAt,
+                ]);
+
+            $this->addCards($submission, $settings, [
+                Card::factory()->for($submission)->completed()->manualFee((float) $amount)->create([
+                    'name' => $card,
+                    'tcg' => $tcg,
+                ]),
+            ]);
+
+            $this->collectPayment($submission, $method, $paidAt->toDateString(), $reference, $amount);
+        }
+    }
+
+    private function collectPayment(Submission $submission, PaymentMethod $method, string $paidAt, ?string $reference = null, ?string $amount = null): void
+    {
+        $amount ??= number_format((float) $submission->cards()->sum('estimated_fee'), 2, '.', '');
 
         Payment::factory()->for($submission)->create([
             'amount' => $amount === '0.00' ? '105.00' : $amount,

@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Banknote,
     Compass,
     CreditCard,
     FileSignature,
@@ -30,6 +31,7 @@ import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as directory } from '@/routes/directory';
 import { index as expenses } from '@/routes/expenses';
+import { index as payments } from '@/routes/payments';
 import { index as todos } from '@/routes/todos';
 import { edit as shop } from '@/routes/shop';
 import { index as submissions } from '@/routes/submissions';
@@ -47,6 +49,7 @@ export function AppSidebar() {
               { title: 'Submissions', href: submissions(slug), icon: Package },
               { title: 'Customers', href: customers(slug), icon: Users },
               { title: 'Waivers', href: waivers(slug), icon: FileSignature },
+              { title: 'Payments', href: payments(slug), icon: Banknote },
               { title: 'Expenses', href: expenses(slug), icon: Receipt },
               { title: 'To-dos', href: todos(slug), icon: ListTodo },
               { title: 'Shop profile', href: shop(slug), icon: Store },
