@@ -51,7 +51,10 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class Card extends Model implements HasMedia
 {
     /** @use HasFactory<CardFactory> */
-    use HasFactory, InteractsWithMedia;
+    use HasFactory;
+
+    /** @use InteractsWithMedia<Media> */
+    use InteractsWithMedia;
 
     public const string PHOTOS_COLLECTION = 'photos';
 

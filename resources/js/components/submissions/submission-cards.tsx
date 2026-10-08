@@ -61,7 +61,7 @@ export default function SubmissionCards({
                 <Heading
                     variant="small"
                     title="Cards"
-                    description="Track the work on each card. Open Photos to manage images, or edit a card to update its details."
+                    description="Track the work on each card. Open Photos to mark issues on an image, or edit a card to update its details."
                 />
                 <div className="flex flex-wrap items-center gap-2">
                     {cards.length > 0 ? (

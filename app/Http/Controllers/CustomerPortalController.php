@@ -20,7 +20,7 @@ class CustomerPortalController extends Controller
         $submission->load([
             'team.businessSettings',
             'customer',
-            'cards' => fn ($query) => $query->with(['media', 'customerUpdate'])->orderBy('id'),
+            'cards' => fn ($query) => $query->with(['media.marks', 'customerUpdate'])->orderBy('id'),
         ]);
 
         $settings = $submission->team->settings();

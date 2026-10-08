@@ -6,6 +6,7 @@ use App\Http\Controllers\CardController;
 use App\Http\Controllers\CardCustomerPhotoController;
 use App\Http\Controllers\CardIdentifierController;
 use App\Http\Controllers\CardPhotoController;
+use App\Http\Controllers\CardPhotoMarkController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
@@ -130,6 +131,12 @@ Route::prefix('{current_team}')
         Route::post('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'store'])->name('submissions.cards.photos.store');
         Route::delete('submissions/{submission}/cards/{card}/photos/{media}', [CardPhotoController::class, 'destroy'])
             ->name('submissions.cards.photos.destroy');
+        Route::post('submissions/{submission}/cards/{card}/photos/{media}/marks', [CardPhotoMarkController::class, 'store'])
+            ->name('submissions.cards.photos.marks.store');
+        Route::patch('submissions/{submission}/cards/{card}/photos/{media}/marks/{mark}', [CardPhotoMarkController::class, 'update'])
+            ->name('submissions.cards.photos.marks.update');
+        Route::delete('submissions/{submission}/cards/{card}/photos/{media}/marks/{mark}', [CardPhotoMarkController::class, 'destroy'])
+            ->name('submissions.cards.photos.marks.destroy');
         Route::post('submissions/{submission}/cards/{card}/customer-photos', [CardCustomerPhotoController::class, 'store'])
             ->name('submissions.cards.customer-photos.store');
         Route::delete('submissions/{submission}/cards/{card}/customer-photos/{media}', [CardCustomerPhotoController::class, 'destroy'])

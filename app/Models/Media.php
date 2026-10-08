@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
 
 /**
@@ -11,6 +12,16 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
  */
 class Media extends SpatieMedia
 {
+    /**
+     * Issue marks drawn on this photo.
+     *
+     * @return HasMany<CardPhotoMark, $this>
+     */
+    public function marks(): HasMany
+    {
+        return $this->hasMany(CardPhotoMark::class, 'media_id')->orderBy('id');
+    }
+
     /**
      * Disk name media should use. The private Cloud bucket is named "s3".
      */
