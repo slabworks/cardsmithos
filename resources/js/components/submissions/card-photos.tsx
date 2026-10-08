@@ -22,8 +22,8 @@ export default function CardPhotos({
     return (
         <div className="space-y-4">
             <p className="text-muted-foreground text-sm">
-                Internal reference photos. Click a photo to circle a dent,
-                point at it, or add a label. Customers cannot see these.
+                Internal reference photos. Click a photo to circle a dent, point
+                at it, or add a label. Customers cannot see these.
             </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {card.photos.map((photo) => (
