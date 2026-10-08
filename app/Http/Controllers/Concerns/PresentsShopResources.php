@@ -13,13 +13,14 @@ use App\Enums\ShipmentDirection;
 use App\Enums\SubmissionStatus;
 use App\Enums\Tcg;
 use App\Models\Card;
+use App\Models\CardPhotoMark;
 use App\Models\Customer;
+use App\Models\Media;
 use App\Models\Payment;
 use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
 use Illuminate\Support\Facades\Storage;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Shared Inertia payload shapes for the submission workflow.
@@ -122,8 +123,8 @@ trait PresentsShopResources
             'rateTypeLabel' => $card->rate_type->label(),
             'estimated_fee' => $card->estimated_fee,
             'fee_is_manual' => $card->fee_is_manual,
-            'photos' => $this->cardPhotos($card, Card::PHOTOS_COLLECTION),
-            'customerUpdate' => $this->customerUpdatePayload($card),
+            'photos' => $this->cardPhotos($card, Card::PHOTOS_COLLECTION, includeMarks: true),
+            'customerUpdate' => $this->customerUpdatePayload($card, includeMarks: true),
         ];
     }
 
@@ -140,14 +141,14 @@ trait PresentsShopResources
             'tcgLabel' => $card->tcg->label(),
             'conditionBeforeLabel' => $card->condition_before?->label(),
             'conditionAfterLabel' => $card->condition_after?->label(),
-            'customerUpdate' => $this->customerUpdatePayload($card),
+            'customerUpdate' => $this->customerUpdatePayload($card, includeMarks: true),
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    protected function customerUpdatePayload(Card $card): array
+    protected function customerUpdatePayload(Card $card, bool $includeMarks = false): array
     {
         $update = $card->customerUpdate;
         $status = $update->status;
@@ -159,20 +160,24 @@ trait PresentsShopResources
             'steps_taken' => $update->steps_taken,
             'steps' => $update->steps(),
             'discussion' => $update->discussion,
-            'photos' => $this->cardPhotos($card, Card::CUSTOMER_PHOTOS_COLLECTION, includeKind: true),
+            'photos' => $this->cardPhotos($card, Card::CUSTOMER_PHOTOS_COLLECTION, includeKind: true, includeMarks: $includeMarks),
         ];
     }
 
     /**
      * @return list<array<string, mixed>>
      */
-    protected function cardPhotos(Card $card, string $collection, bool $includeKind = false): array
+    protected function cardPhotos(Card $card, string $collection, bool $includeKind = false, bool $includeMarks = false): array
     {
         if (! $card->relationLoaded('media')) {
             return [];
         }
 
-        return array_values($card->getMedia($collection)->map(function (Media $media) use ($includeKind) {
+        if ($includeMarks) {
+            $card->loadMissing('media.marks');
+        }
+
+        return array_values($card->getMedia($collection)->map(function (Media $media) use ($includeKind, $includeMarks) {
             $payload = [
                 'id' => $media->id,
                 'name' => $media->name,
@@ -186,6 +191,19 @@ trait PresentsShopResources
 
                 $payload['kind'] = $kind->value;
                 $payload['kindLabel'] = $kind->label();
+            }
+
+            if ($includeMarks) {
+                $payload['marks'] = $media->marks
+                    ->map(fn (CardPhotoMark $mark): array => [
+                        'id' => $mark->id,
+                        'type' => $mark->type->value,
+                        'label' => $mark->label,
+                        'geometry' => $mark->geometry,
+                        'completed' => $mark->completed_at !== null,
+                    ])
+                    ->values()
+                    ->all();
             }
 
             return $payload;

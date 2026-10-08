@@ -128,11 +128,54 @@ export type Waiver = {
     createdAt: string | null;
 };
 
+export type CircleGeometry = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
+
+export type ArrowGeometry = {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+};
+
+export type TextGeometry = {
+    x: number;
+    y: number;
+};
+
+export type CardPhotoMark =
+    | {
+          id: number;
+          type: 'circle';
+          label: string;
+          geometry: CircleGeometry;
+          completed: boolean;
+      }
+    | {
+          id: number;
+          type: 'arrow';
+          label: string;
+          geometry: ArrowGeometry;
+          completed: boolean;
+      }
+    | {
+          id: number;
+          type: 'text';
+          label: string;
+          geometry: TextGeometry;
+          completed: boolean;
+      };
+
 export type CardPhoto = {
     id: number;
     name: string;
     url: string;
     size: number;
+    marks?: CardPhotoMark[];
 };
 
 export type CustomerPhoto = CardPhoto & {

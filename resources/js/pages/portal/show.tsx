@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Layers, MessageCircle } from 'lucide-react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
+import CardPhotoMarkOverlay from '@/components/submissions/card-photo-mark-overlay';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -12,6 +13,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { CustomerPhoto, StatusColor } from '@/types';
 
 type PortalCard = {
@@ -167,22 +169,29 @@ function PortalCardPanel({ card }: { card: PortalCard }) {
                                 <h3 className="text-sm font-medium">
                                     {group.label} photos
                                 </h3>
-                                <div className="flex flex-wrap gap-2">
-                                    {group.photos.map((photo) => (
-                                        <a
-                                            key={photo.id}
-                                            href={photo.url}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="size-24 overflow-hidden rounded-md border"
-                                        >
-                                            <img
-                                                src={photo.url}
-                                                alt={photo.name}
-                                                className="size-full object-cover"
+                                <div className="flex flex-wrap items-start gap-4">
+                                    {group.photos.map((photo) =>
+                                        (photo.marks?.length ?? 0) > 0 ? (
+                                            <PortalMarkedPhoto
+                                                key={photo.id}
+                                                photo={photo}
                                             />
-                                        </a>
-                                    ))}
+                                        ) : (
+                                            <a
+                                                key={photo.id}
+                                                href={photo.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="size-24 overflow-hidden rounded-md border"
+                                            >
+                                                <img
+                                                    src={photo.url}
+                                                    alt={photo.name}
+                                                    className="size-full object-cover"
+                                                />
+                                            </a>
+                                        ),
+                                    )}
                                 </div>
                             </div>
                         ))}
@@ -190,6 +199,45 @@ function PortalCardPanel({ card }: { card: PortalCard }) {
                 ) : null}
             </CardContent>
         </CardPanel>
+    );
+}
+
+function PortalMarkedPhoto({ photo }: { photo: CustomerPhoto }) {
+    const marks = photo.marks ?? [];
+
+    return (
+        <figure className="w-full space-y-2">
+            <div className="relative overflow-hidden rounded-md border">
+                <img
+                    src={photo.url}
+                    alt={photo.name}
+                    className="block w-full"
+                />
+                <CardPhotoMarkOverlay marks={marks} />
+            </div>
+            <figcaption>
+                <ul className="space-y-1 text-sm">
+                    {marks.map((mark) => (
+                        <li key={mark.id}>
+                            <span
+                                className={cn(
+                                    mark.completed &&
+                                        'text-muted-foreground line-through',
+                                )}
+                            >
+                                {mark.label}
+                            </span>
+                            {mark.completed ? (
+                                <span className="text-muted-foreground">
+                                    {' '}
+                                    · done
+                                </span>
+                            ) : null}
+                        </li>
+                    ))}
+                </ul>
+            </figcaption>
+        </figure>
     );
 }
 
