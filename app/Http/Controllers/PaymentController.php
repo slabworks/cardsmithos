@@ -20,9 +20,6 @@ use Inertia\Response;
 
 class PaymentController extends Controller
 {
-    /**
-     * @var list<string>
-     */
     private const DEFAULT_PERIOD = 'last_30_days';
 
     /**
@@ -165,7 +162,7 @@ class PaymentController extends Controller
      *     method: PaymentMethod|null,
      *     search: string,
      *     sort: string,
-     *     direction: string,
+     *     direction: 'asc'|'desc',
      * }
      */
     private function filters(Request $request): array
@@ -252,7 +249,7 @@ class PaymentController extends Controller
      *     method: PaymentMethod|null,
      *     search: string,
      *     sort: string,
-     *     direction: string,
+     *     direction: 'asc'|'desc',
      * }  $filters
      * @return Builder<Payment>
      */
@@ -284,6 +281,7 @@ class PaymentController extends Controller
 
     /**
      * @param  Builder<Payment>  $query
+     * @param  'asc'|'desc'  $direction
      */
     private function applySort(Builder $query, string $sort, string $direction): void
     {
@@ -303,25 +301,26 @@ class PaymentController extends Controller
      */
     private function totalsByMethod(Builder $query): array
     {
-        return $query
+        $totals = [];
+
+        foreach ($query
             ->toBase()
             ->selectRaw('payments.method as method, SUM(payments.amount) as total, COUNT(payments.id) as payment_count')
             ->groupBy('payments.method')
             ->orderByRaw('SUM(payments.amount) DESC')
-            ->get()
-            ->map(function (object $row): array {
-                $method = PaymentMethod::from($row->method);
+            ->get() as $row) {
+            $method = PaymentMethod::from($row->method);
 
-                return [
-                    'method' => $method->value,
-                    'label' => $method->label(),
-                    'color' => $method->color(),
-                    'total' => $this->money($row->total),
-                    'count' => (int) $row->payment_count,
-                ];
-            })
-            ->values()
-            ->all();
+            $totals[] = [
+                'method' => $method->value,
+                'label' => $method->label(),
+                'color' => $method->color(),
+                'total' => $this->money($row->total),
+                'count' => (int) $row->payment_count,
+            ];
+        }
+
+        return $totals;
     }
 
     /**
@@ -404,22 +403,37 @@ class PaymentController extends Controller
     /**
      * @return array{key: string, label: string, total: string, count: int, submissionTotal: string, submissionCount: int, oneOffTotal: string, oneOffCount: int}
      */
-    private function seriesPoint(string $key, string $label, ?object $row): array
+    private function seriesPoint(string $key, string $label, ?\stdClass $row): array
     {
+        if ($row === null) {
+            return [
+                'key' => $key,
+                'label' => $label,
+                'total' => $this->money(0),
+                'count' => 0,
+                'submissionTotal' => $this->money(0),
+                'submissionCount' => 0,
+                'oneOffTotal' => $this->money(0),
+                'oneOffCount' => 0,
+            ];
+        }
+
         return [
             'key' => $key,
             'label' => $label,
-            'total' => $this->money($row?->total ?? 0),
-            'count' => (int) ($row?->payment_count ?? 0),
-            'submissionTotal' => $this->money($row?->submission_total ?? 0),
-            'submissionCount' => (int) ($row?->submission_count ?? 0),
-            'oneOffTotal' => $this->money($row?->one_off_total ?? 0),
-            'oneOffCount' => (int) ($row?->one_off_count ?? 0),
+            'total' => $this->money($row->total),
+            'count' => (int) $row->payment_count,
+            'submissionTotal' => $this->money($row->submission_total),
+            'submissionCount' => (int) $row->submission_count,
+            'oneOffTotal' => $this->money($row->one_off_total),
+            'oneOffCount' => (int) $row->one_off_count,
         ];
     }
 
     /**
      * Day or month bucket expression for the current database.
+     *
+     * @return literal-string
      */
     private function periodSql(bool $daily): string
     {

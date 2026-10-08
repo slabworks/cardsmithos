@@ -393,10 +393,10 @@ function PaymentTableRow({
             <TableCell className="text-right tabular-nums">
                 {formatMoney(payment.amount, currency)}
             </TableCell>
-            <TableCell className="hidden text-muted-foreground xl:table-cell">
+            <TableCell className="text-muted-foreground hidden xl:table-cell">
                 {payment.submissionId ? `#${payment.submissionId}` : '—'}
             </TableCell>
-            <TableCell className="hidden text-muted-foreground xl:table-cell">
+            <TableCell className="text-muted-foreground hidden xl:table-cell">
                 {payment.reference ?? '—'}
             </TableCell>
         </>
@@ -486,7 +486,11 @@ function PaymentFilters({
         <Form
             {...index.form.get(slug)}
             className="flex flex-wrap items-center gap-2"
-            options={{ preserveScroll: true, preserveState: true, replace: true }}
+            options={{
+                preserveScroll: true,
+                preserveState: true,
+                replace: true,
+            }}
         >
             <input type="hidden" name="sort" value={filters.sort} />
             <input type="hidden" name="direction" value={filters.direction} />

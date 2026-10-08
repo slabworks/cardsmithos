@@ -33,11 +33,24 @@ class Payment extends Model
     protected static function booted(): void
     {
         static::creating(function (Payment $payment): void {
-            if ($payment->team_id !== null || $payment->submission_id === null) {
+            $attributes = $payment->getAttributes();
+            $submissionId = $attributes['submission_id'] ?? null;
+
+            if (($attributes['team_id'] ?? null) !== null || $submissionId === null) {
                 return;
             }
 
-            $payment->team_id = Submission::query()->whereKey($payment->submission_id)->value('team_id');
+            if (! is_int($submissionId) && ! (is_string($submissionId) && ctype_digit($submissionId))) {
+                return;
+            }
+
+            $submission = Submission::query()->find($submissionId);
+
+            if ($submission === null) {
+                return;
+            }
+
+            $payment->team_id = $submission->team_id;
         });
     }
 

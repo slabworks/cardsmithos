@@ -144,7 +144,8 @@ export default function PaymentsChart({
                         color: colors.tick,
                         maxTicksLimit: 5,
                         font: { size: 11 },
-                        callback: (value) => formatMoney(Number(value), currency),
+                        callback: (value) =>
+                            formatMoney(Number(value), currency),
                     },
                 },
             },
