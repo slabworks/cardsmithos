@@ -7,7 +7,6 @@ use App\Enums\SubmissionStatus;
 use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Models\Card;
 use App\Models\Expense;
-use App\Models\Payment;
 use App\Models\Submission;
 use App\Models\Team;
 use App\Models\TeamInvitation;
@@ -59,8 +58,7 @@ class DashboardController extends Controller
                 ->whereNull('signed_at')
                 ->where('expires_at', '>=', now())
                 ->count(),
-            'revenueThisMonth' => number_format((float) Payment::query()
-                ->whereIn('submission_id', $submissionIds)
+            'revenueThisMonth' => number_format((float) $current_team->payments()
                 ->whereBetween('paid_at', [$monthStart, $monthEnd])
                 ->sum('amount'), 2, '.', ''),
             'expensesThisMonth' => number_format((float) Expense::query()
