@@ -12,20 +12,42 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $submission_id
+ * @property int $team_id
+ * @property int|null $submission_id
  * @property string $amount
  * @property Carbon $paid_at
  * @property PaymentMethod $method
  * @property string|null $reference
+ * @property string|null $note
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Submission $submission
+ * @property-read Team $team
+ * @property-read Submission|null $submission
  */
-#[Fillable(['submission_id', 'amount', 'paid_at', 'method', 'reference'])]
+#[Fillable(['team_id', 'submission_id', 'amount', 'paid_at', 'method', 'reference', 'note'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (Payment $payment): void {
+            if ($payment->team_id !== null || $payment->submission_id === null) {
+                return;
+            }
+
+            $payment->team_id = Submission::query()->whereKey($payment->submission_id)->value('team_id');
+        });
+    }
+
+    /**
+     * @return BelongsTo<Team, $this>
+     */
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(Team::class);
+    }
 
     /**
      * @return BelongsTo<Submission, $this>

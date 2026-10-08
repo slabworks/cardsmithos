@@ -4,15 +4,22 @@ import {
     ChevronDown,
     ChevronUp,
     ChevronsUpDown,
+    Pencil,
+    Plus,
     Search,
+    Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
 import ClickableTableRow from '@/components/clickable-table-row';
+import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
+import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import PaymentsChart from '@/components/payments-chart';
 import { StatusBadge } from '@/components/status-badge';
+import FormDialog from '@/components/submissions/form-dialog';
+import PaymentFormFields from '@/components/submissions/payment-form-fields';
 import TableOpenCell from '@/components/table-open-cell';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,7 +42,7 @@ import {
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { index } from '@/routes/payments';
+import { destroy, index, store, update } from '@/routes/payments';
 import { show as showSubmission } from '@/routes/submissions';
 import type { Option, Paginated, StatusColor } from '@/types';
 
@@ -47,8 +54,9 @@ type PaymentRow = {
     methodLabel: string;
     methodColor: StatusColor;
     reference: string | null;
-    customerName: string;
-    submissionId: number;
+    note: string | null;
+    customerName: string | null;
+    submissionId: number | null;
 };
 
 type MethodTotal = {
@@ -76,6 +84,10 @@ type Series = {
         label: string;
         total: string;
         count: number;
+        submissionTotal: string;
+        submissionCount: number;
+        oneOffTotal: string;
+        oneOffCount: number;
     }[];
 };
 
@@ -119,10 +131,34 @@ export default function PaymentsIndex({
             <Head title="Payments" />
 
             <div className="flex flex-col gap-6 p-4 md:p-6">
-                <Heading
-                    title="Payments"
-                    description="Money collected from customers."
-                />
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="max-w-xl">
+                        <Heading
+                            title="Payments"
+                            description="Money collected from customers. If you’re collecting payment for a client submission, add it on that submission’s billing tab so it stays linked to the job."
+                        />
+                    </div>
+                    <FormDialog
+                        trigger={
+                            <Button>
+                                <Plus /> Add one-off payment
+                            </Button>
+                        }
+                        form={store.form(slug)}
+                        title="Add one-off payment"
+                        description="A one-off payment is not tied to a submission."
+                        submitLabel="Record"
+                        fields={({ errors }) => (
+                            <div className="space-y-4">
+                                <PaymentFormFields
+                                    errors={errors}
+                                    paymentMethods={methods}
+                                />
+                                <PaymentNoteField errors={errors} />
+                            </div>
+                        )}
+                    />
+                </div>
 
                 <div className="grid gap-4 lg:grid-cols-3">
                     <CardPanel className="lg:col-span-2">
@@ -291,45 +327,13 @@ export default function PaymentsIndex({
                             </TableHeader>
                             <TableBody>
                                 {payments.data.map((payment) => (
-                                    <ClickableTableRow
+                                    <PaymentTableRow
                                         key={payment.id}
-                                        href={showSubmission([
-                                            slug,
-                                            payment.submissionId,
-                                        ])}
-                                    >
-                                        <TableCell className="text-muted-foreground">
-                                            {formatDate(payment.paid_at)}
-                                        </TableCell>
-                                        <TableCell className="font-medium">
-                                            {payment.customerName}
-                                        </TableCell>
-                                        <TableCell>
-                                            <StatusBadge
-                                                color={payment.methodColor}
-                                            >
-                                                {payment.methodLabel}
-                                            </StatusBadge>
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {formatMoney(
-                                                payment.amount,
-                                                currency,
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="hidden text-muted-foreground xl:table-cell">
-                                            #{payment.submissionId}
-                                        </TableCell>
-                                        <TableCell className="hidden text-muted-foreground xl:table-cell">
-                                            {payment.reference ?? '—'}
-                                        </TableCell>
-                                        <TableOpenCell
-                                            href={showSubmission([
-                                                slug,
-                                                payment.submissionId,
-                                            ])}
-                                        />
-                                    </ClickableTableRow>
+                                        payment={payment}
+                                        slug={slug}
+                                        currency={currency}
+                                        methods={methods}
+                                    />
                                 ))}
                             </TableBody>
                         </Table>
@@ -339,6 +343,125 @@ export default function PaymentsIndex({
                 <Pagination paginator={payments} />
             </div>
         </>
+    );
+}
+
+function PaymentNoteField({
+    errors,
+    note,
+    id = 'payment-note',
+}: {
+    errors: Record<string, string>;
+    note?: string | null;
+    id?: string;
+}) {
+    return (
+        <FormField id={id} label="Note" error={errors.note}>
+            <Input
+                id={id}
+                name="note"
+                defaultValue={note ?? ''}
+                placeholder="What this payment was for"
+            />
+        </FormField>
+    );
+}
+
+function PaymentTableRow({
+    payment,
+    slug,
+    currency,
+    methods,
+}: {
+    payment: PaymentRow;
+    slug: string;
+    currency: string;
+    methods: Option[];
+}) {
+    const label = payment.customerName ?? payment.note ?? 'One-off';
+    const cells = (
+        <>
+            <TableCell className="text-muted-foreground">
+                {formatDate(payment.paid_at)}
+            </TableCell>
+            <TableCell className="font-medium">{label}</TableCell>
+            <TableCell>
+                <StatusBadge color={payment.methodColor}>
+                    {payment.methodLabel}
+                </StatusBadge>
+            </TableCell>
+            <TableCell className="text-right tabular-nums">
+                {formatMoney(payment.amount, currency)}
+            </TableCell>
+            <TableCell className="hidden text-muted-foreground xl:table-cell">
+                {payment.submissionId ? `#${payment.submissionId}` : '—'}
+            </TableCell>
+            <TableCell className="hidden text-muted-foreground xl:table-cell">
+                {payment.reference ?? '—'}
+            </TableCell>
+        </>
+    );
+
+    if (payment.submissionId) {
+        const href = showSubmission([slug, payment.submissionId]);
+
+        return (
+            <ClickableTableRow href={href}>
+                {cells}
+                <TableOpenCell href={href} />
+            </ClickableTableRow>
+        );
+    }
+
+    return (
+        <TableRow>
+            {cells}
+            <TableCell className="text-right">
+                <div className="flex justify-end gap-1">
+                    <FormDialog
+                        trigger={
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Edit payment"
+                            >
+                                <Pencil />
+                            </Button>
+                        }
+                        form={update.form([slug, payment.id])}
+                        title="Edit payment"
+                        submitLabel="Save"
+                        fields={({ errors }) => (
+                            <div className="space-y-4">
+                                <PaymentFormFields
+                                    payment={payment}
+                                    errors={errors}
+                                    paymentMethods={methods}
+                                />
+                                <PaymentNoteField
+                                    id={`payment-${payment.id}-note`}
+                                    errors={errors}
+                                    note={payment.note}
+                                />
+                            </div>
+                        )}
+                    />
+                    <ConfirmDeleteDialog
+                        form={destroy.form([slug, payment.id])}
+                        title="Delete payment?"
+                        description="This one-off payment will be removed."
+                    >
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Delete payment"
+                        >
+                            <Trash2 />
+                        </Button>
+                    </ConfirmDeleteDialog>
+                </div>
+            </TableCell>
+        </TableRow>
     );
 }
 
@@ -355,7 +478,7 @@ function PaymentFilters({
 }) {
     const [period, setPeriod] = useState(filters.period);
     const filtering =
-        filters.period !== 'this_month' ||
+        filters.period !== 'last_30_days' ||
         Boolean(filters.method) ||
         filters.search !== '';
 
@@ -416,7 +539,7 @@ function PaymentFilters({
                 <Input
                     name="search"
                     defaultValue={filters.search}
-                    placeholder="Customer, reference, or #"
+                    placeholder="Customer, note, reference, or #"
                     className="pl-9"
                     aria-label="Search payments"
                 />

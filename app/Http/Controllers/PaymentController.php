@@ -23,6 +23,11 @@ class PaymentController extends Controller
     /**
      * @var list<string>
      */
+    private const DEFAULT_PERIOD = 'last_30_days';
+
+    /**
+     * @var list<string>
+     */
     private const PERIODS = [
         'this_month',
         'last_month',
@@ -87,9 +92,45 @@ class PaymentController extends Controller
     {
         Gate::authorize('update', $submission);
 
-        $submission->payments()->create($request->validated());
+        $submission->payments()->create([
+            ...$request->validated(),
+            'team_id' => $current_team->id,
+        ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Payment recorded.')]);
+
+        return back();
+    }
+
+    public function storeOneOff(StorePaymentRequest $request, Team $current_team): RedirectResponse
+    {
+        Gate::authorize('create', Payment::class);
+
+        $current_team->payments()->create($request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Payment recorded.')]);
+
+        return back();
+    }
+
+    public function updateOneOff(UpdatePaymentRequest $request, Team $current_team, Payment $payment): RedirectResponse
+    {
+        Gate::authorize('update', $payment);
+
+        $payment->update($request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Payment updated.')]);
+
+        return back();
+    }
+
+    public function destroyOneOff(Team $current_team, Payment $payment): RedirectResponse
+    {
+        Gate::authorize('delete', $payment);
+
+        $payment->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Payment removed.')]);
 
         return back();
     }
@@ -130,7 +171,7 @@ class PaymentController extends Controller
     private function filters(Request $request): array
     {
         $period = $request->query('period');
-        $period = is_string($period) && in_array($period, self::PERIODS, true) ? $period : 'this_month';
+        $period = is_string($period) && in_array($period, self::PERIODS, true) ? $period : self::DEFAULT_PERIOD;
 
         $sort = $request->query('sort');
         $sort = is_string($sort) && in_array($sort, self::SORTS, true) ? $sort : 'paid_at';
@@ -220,9 +261,9 @@ class PaymentController extends Controller
         $search = $filters['search'];
 
         return Payment::query()
-            ->join('submissions', 'submissions.id', '=', 'payments.submission_id')
-            ->join('customers', 'customers.id', '=', 'submissions.customer_id')
-            ->where('submissions.team_id', $team->id)
+            ->leftJoin('submissions', 'submissions.id', '=', 'payments.submission_id')
+            ->leftJoin('customers', 'customers.id', '=', 'submissions.customer_id')
+            ->where('payments.team_id', $team->id)
             ->when($filters['from'] && $filters['to'], fn (Builder $query) => $query->whereBetween('payments.paid_at', [
                 $filters['from']->toDateString(),
                 $filters['to']->toDateString(),
@@ -231,6 +272,7 @@ class PaymentController extends Controller
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $inner) use ($search) {
                     $inner->where('payments.reference', 'like', "%{$search}%")
+                        ->orWhere('payments.note', 'like', "%{$search}%")
                         ->orWhere('customers.name', 'like', "%{$search}%");
 
                     if (ctype_digit($search)) {
@@ -286,7 +328,7 @@ class PaymentController extends Controller
      * Payments over the selected range, with empty days or months filled in.
      *
      * @param  Builder<Payment>  $query
-     * @return array{granularity: string, points: list<array{key: string, label: string, total: string, count: int}>}
+     * @return array{granularity: string, points: list<array{key: string, label: string, total: string, count: int, submissionTotal: string, submissionCount: int, oneOffTotal: string, oneOffCount: int}>}
      */
     private function series(Builder $query, ?CarbonInterface $from, ?CarbonInterface $to): array
     {
@@ -312,7 +354,7 @@ class PaymentController extends Controller
 
         $grouped = (clone $query)
             ->toBase()
-            ->selectRaw($expression.' as period, SUM(payments.amount) as total, COUNT(payments.id) as payment_count')
+            ->selectRaw($expression.' as period, SUM(payments.amount) as total, COUNT(payments.id) as payment_count, SUM(CASE WHEN payments.submission_id IS NULL THEN 0 ELSE payments.amount END) as submission_total, SUM(CASE WHEN payments.submission_id IS NULL THEN 0 ELSE 1 END) as submission_count, SUM(CASE WHEN payments.submission_id IS NULL THEN payments.amount ELSE 0 END) as one_off_total, SUM(CASE WHEN payments.submission_id IS NULL THEN 1 ELSE 0 END) as one_off_count')
             ->groupByRaw($expression)
             ->get()
             ->keyBy(fn (object $row): string => (string) $row->period);
@@ -327,12 +369,11 @@ class PaymentController extends Controller
                 $key = $cursor->toDateString();
                 $row = $grouped->get($key);
 
-                $points[] = [
-                    'key' => $key,
-                    'label' => $spansMonths ? $cursor->format('M j') : $cursor->format('j'),
-                    'total' => $this->money($row?->total ?? 0),
-                    'count' => (int) ($row?->payment_count ?? 0),
-                ];
+                $points[] = $this->seriesPoint(
+                    $key,
+                    $spansMonths ? $cursor->format('M j') : $cursor->format('j'),
+                    $row,
+                );
 
                 $cursor = $cursor->addDay();
             }
@@ -348,17 +389,33 @@ class PaymentController extends Controller
             $key = $cursor->format('Y-m');
             $row = $grouped->get($key);
 
-            $points[] = [
-                'key' => $key,
-                'label' => $spansYears ? $cursor->format('M Y') : $cursor->format('M'),
-                'total' => $this->money($row?->total ?? 0),
-                'count' => (int) ($row?->payment_count ?? 0),
-            ];
+            $points[] = $this->seriesPoint(
+                $key,
+                $spansYears ? $cursor->format('M Y') : $cursor->format('M'),
+                $row,
+            );
 
             $cursor = $cursor->addMonth();
         }
 
         return ['granularity' => 'month', 'points' => $points];
+    }
+
+    /**
+     * @return array{key: string, label: string, total: string, count: int, submissionTotal: string, submissionCount: int, oneOffTotal: string, oneOffCount: int}
+     */
+    private function seriesPoint(string $key, string $label, ?object $row): array
+    {
+        return [
+            'key' => $key,
+            'label' => $label,
+            'total' => $this->money($row?->total ?? 0),
+            'count' => (int) ($row?->payment_count ?? 0),
+            'submissionTotal' => $this->money($row?->submission_total ?? 0),
+            'submissionCount' => (int) ($row?->submission_count ?? 0),
+            'oneOffTotal' => $this->money($row?->one_off_total ?? 0),
+            'oneOffCount' => (int) ($row?->one_off_count ?? 0),
+        ];
     }
 
     /**
@@ -385,9 +442,7 @@ class PaymentController extends Controller
 
     private function teamHasPayments(Team $team): bool
     {
-        return Payment::query()
-            ->whereIn('submission_id', $team->submissions()->select('id'))
-            ->exists();
+        return $team->payments()->exists();
     }
 
     /**
@@ -403,7 +458,8 @@ class PaymentController extends Controller
             'methodLabel' => $payment->method->label(),
             'methodColor' => $payment->method->color(),
             'reference' => $payment->reference,
-            'customerName' => $payment->submission->customer->name,
+            'note' => $payment->note,
+            'customerName' => $payment->submission?->customer->name,
             'submissionId' => $payment->submission_id,
         ];
     }
@@ -414,9 +470,9 @@ class PaymentController extends Controller
     private function periodOptions(): array
     {
         return [
+            ['value' => 'last_30_days', 'label' => 'Last 30 days'],
             ['value' => 'this_month', 'label' => 'This month'],
             ['value' => 'last_month', 'label' => 'Last month'],
-            ['value' => 'last_30_days', 'label' => 'Last 30 days'],
             ['value' => 'this_year', 'label' => 'This year'],
             ['value' => 'last_year', 'label' => 'Last year'],
             ['value' => 'all', 'label' => 'All time'],

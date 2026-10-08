@@ -197,6 +197,7 @@ class DatabaseSeeder extends Seeder
         $this->cancelled($team, $user, $customers['oak'], $settings);
         $this->repeatCustomerJob($team, $user, $customers['ash'], $settings);
         $this->paymentHistory($team, $user, $customers, $settings);
+        $this->oneOffPayments($team);
     }
 
     /**
@@ -647,6 +648,25 @@ class DatabaseSeeder extends Seeder
             'paid_at' => $paidAt,
             'method' => $method,
             'reference' => $reference,
+        ]);
+    }
+
+    private function oneOffPayments(Team $team): void
+    {
+        Payment::factory()->oneOff()->for($team)->create([
+            'amount' => '12.00',
+            'paid_at' => now()->subDays(3)->toDateString(),
+            'method' => PaymentMethod::Cash,
+            'note' => 'Sleeve and toploader sale',
+            'reference' => null,
+        ]);
+
+        Payment::factory()->oneOff()->for($team)->create([
+            'amount' => '40.00',
+            'paid_at' => now()->subDays(20)->toDateString(),
+            'method' => PaymentMethod::ETransfer,
+            'note' => 'Rush fee paid before the job was opened',
+            'reference' => 'ET-ONE',
         ]);
     }
 

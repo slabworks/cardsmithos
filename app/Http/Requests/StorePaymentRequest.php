@@ -9,6 +9,13 @@ use Illuminate\Validation\Rules\Enum;
 
 class StorePaymentRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('note') === '') {
+            $this->merge(['note' => null]);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -21,6 +28,7 @@ class StorePaymentRequest extends FormRequest
             'paid_at' => ['required', 'date'],
             'method' => ['required', new Enum(PaymentMethod::class)],
             'reference' => ['nullable', 'string', 'max:255'],
+            'note' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

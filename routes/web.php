@@ -144,6 +144,9 @@ Route::prefix('{current_team}')
         Route::post('submissions/{submission}/invoice', [InvoiceController::class, 'store'])->name('submissions.invoice.store');
 
         Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+        Route::post('payments', [PaymentController::class, 'storeOneOff'])->name('payments.store');
+        Route::patch('payments/{payment}', [PaymentController::class, 'updateOneOff'])->name('payments.update');
+        Route::delete('payments/{payment}', [PaymentController::class, 'destroyOneOff'])->name('payments.destroy');
 
         Route::resource('expenses', ExpenseController::class)->except(['show']);
         Route::resource('todos', TodoController::class)->only(['index', 'store', 'update', 'destroy']);

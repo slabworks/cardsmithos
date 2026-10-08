@@ -38,6 +38,7 @@ test('the database seeder stocks the demo shop with a full pipeline', function (
 
     expect(Card::query()->whereIn('submission_id', $team->submissions()->select('id'))->count())->toBe(30)
         ->and($payments->count())->toBe(17)
+        ->and($team->payments()->whereNull('submission_id')->count())->toBe(2)
         ->and($payments->pluck('method')->unique()->count())->toBe(count(PaymentMethod::cases()))
         ->and($payments->pluck('paid_at')->map(fn ($date) => $date->format('Y-m'))->unique()->count())->toBeGreaterThanOrEqual(12)
         ->and(Shipment::query()->whereIn('submission_id', $team->submissions()->select('id'))->count())->toBe(6)
