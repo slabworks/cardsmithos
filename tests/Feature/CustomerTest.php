@@ -3,6 +3,8 @@
 use App\Models\Customer;
 use App\Models\Team;
 use App\Models\User;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('guests are redirected to login', function () {
@@ -69,6 +71,178 @@ test('a teammate can create a customer', function () {
         ->and($customer->platform->value)->toBe('instagram')
         ->and($customer->referral_source->value)->toBe('tiktok')
         ->and($customer->address_country)->toBe('JP');
+});
+
+test('customer phone and address are stored encrypted and still shown', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+
+    $this->actingAs($user)
+        ->post(route('customers.store', $team), [
+            'name' => 'Gary Oak',
+            'phone' => '555-0100',
+            'address_line' => '1 Route 1',
+            'address_city' => 'Pallet Town',
+            'address_region' => 'Kanto',
+            'address_postal_code' => '00001',
+            'address_country' => 'JP',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    $customer = Customer::query()->where('name', 'Gary Oak')->firstOrFail();
+    $stored = DB::table('customers')->where('id', $customer->id)->first();
+
+    expect($stored->phone)->not->toBe('555-0100')
+        ->and(Crypt::decryptString($stored->phone))->toBe('555-0100')
+        ->and($stored->address_line)->not->toBe('1 Route 1')
+        ->and(Crypt::decryptString($stored->address_line))->toBe('1 Route 1')
+        ->and($stored->address_city)->not->toBe('Pallet Town')
+        ->and(Crypt::decryptString($stored->address_city))->toBe('Pallet Town')
+        ->and($stored->address_region)->not->toBe('Kanto')
+        ->and(Crypt::decryptString($stored->address_region))->toBe('Kanto')
+        ->and($stored->address_postal_code)->not->toBe('00001')
+        ->and(Crypt::decryptString($stored->address_postal_code))->toBe('00001')
+        ->and($stored->address_country)->not->toBe('JP')
+        ->and(Crypt::decryptString($stored->address_country))->toBe('JP');
+
+    expect($customer->phone)->toBe('555-0100')
+        ->and($customer->address_line)->toBe('1 Route 1')
+        ->and($customer->address_city)->toBe('Pallet Town')
+        ->and($customer->address_region)->toBe('Kanto')
+        ->and($customer->address_postal_code)->toBe('00001')
+        ->and($customer->address_country)->toBe('JP');
+
+    expect($customer->toArray())
+        ->not->toHaveKey('phone')
+        ->not->toHaveKey('address_line')
+        ->not->toHaveKey('address_city')
+        ->not->toHaveKey('address_region')
+        ->not->toHaveKey('address_postal_code')
+        ->not->toHaveKey('address_country');
+
+    $this->actingAs($user)
+        ->get(route('customers.show', [$team, $customer]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('customer.phone', '555-0100')
+            ->where('customer.address_line', '1 Route 1')
+            ->where('customer.address_city', 'Pallet Town')
+            ->where('customer.address_region', 'Kanto')
+            ->where('customer.address_postal_code', '00001')
+            ->where('customer.address_country', 'JP'));
+});
+
+test('null customer phone and address stay null', function () {
+    $customer = Customer::factory()->create([
+        'phone' => null,
+        'address_line' => null,
+        'address_city' => null,
+        'address_region' => null,
+        'address_postal_code' => null,
+        'address_country' => null,
+    ]);
+
+    $stored = DB::table('customers')->where('id', $customer->id)->first();
+
+    expect($stored->phone)->toBeNull()
+        ->and($stored->address_line)->toBeNull()
+        ->and($stored->address_city)->toBeNull()
+        ->and($stored->address_region)->toBeNull()
+        ->and($stored->address_postal_code)->toBeNull()
+        ->and($stored->address_country)->toBeNull();
+
+    expect($customer->phone)->toBeNull()
+        ->and($customer->address_country)->toBeNull();
+});
+
+test('plaintext customer phone and address already stored are encrypted', function () {
+    $customer = Customer::factory()->create([
+        'phone' => null,
+        'address_line' => null,
+        'address_city' => null,
+        'address_region' => null,
+        'address_postal_code' => null,
+        'address_country' => null,
+    ]);
+
+    DB::table('customers')->where('id', $customer->id)->update([
+        'phone' => '555-0100',
+        'address_line' => '1 Route 1',
+        'address_city' => 'Pallet Town',
+        'address_region' => 'Kanto',
+        'address_postal_code' => '00001',
+        'address_country' => 'JP',
+    ]);
+
+    Customer::encryptPlaintextContactDetails();
+
+    $stored = DB::table('customers')->where('id', $customer->id)->first();
+
+    expect($stored->phone)->not->toBe('555-0100')
+        ->and(Crypt::decryptString($stored->phone))->toBe('555-0100')
+        ->and(Crypt::decryptString($stored->address_line))->toBe('1 Route 1')
+        ->and(Crypt::decryptString($stored->address_city))->toBe('Pallet Town')
+        ->and(Crypt::decryptString($stored->address_region))->toBe('Kanto')
+        ->and(Crypt::decryptString($stored->address_postal_code))->toBe('00001')
+        ->and(Crypt::decryptString($stored->address_country))->toBe('JP');
+
+    $customer->refresh();
+
+    expect($customer->phone)->toBe('555-0100')
+        ->and($customer->address_line)->toBe('1 Route 1')
+        ->and($customer->address_country)->toBe('JP');
+});
+
+test('encrypting customer contact details leaves existing ciphertext unchanged', function () {
+    $customer = Customer::factory()->create([
+        'phone' => '555-0100',
+        'address_line' => '1 Route 1',
+        'address_city' => 'Pallet Town',
+        'address_region' => 'Kanto',
+        'address_postal_code' => '00001',
+        'address_country' => 'JP',
+    ]);
+
+    $before = DB::table('customers')->where('id', $customer->id)->first();
+
+    Customer::encryptPlaintextContactDetails();
+
+    $after = DB::table('customers')->where('id', $customer->id)->first();
+
+    expect($after->phone)->toBe($before->phone)
+        ->and($after->address_line)->toBe($before->address_line)
+        ->and($after->address_city)->toBe($before->address_city)
+        ->and($after->address_region)->toBe($before->address_region)
+        ->and($after->address_postal_code)->toBe($before->address_postal_code)
+        ->and($after->address_country)->toBe($before->address_country);
+
+    $customer->refresh();
+
+    expect($customer->phone)->toBe('555-0100')
+        ->and($customer->address_country)->toBe('JP');
+});
+
+test('encrypted customer phone and address can be restored to plaintext', function () {
+    $customer = Customer::factory()->create([
+        'phone' => '555-0100',
+        'address_line' => '1 Route 1',
+        'address_city' => 'Pallet Town',
+        'address_region' => 'Kanto',
+        'address_postal_code' => '00001',
+        'address_country' => 'JP',
+    ]);
+
+    Customer::decryptStoredContactDetails();
+
+    $stored = DB::table('customers')->where('id', $customer->id)->first();
+
+    expect($stored->phone)->toBe('555-0100')
+        ->and($stored->address_line)->toBe('1 Route 1')
+        ->and($stored->address_city)->toBe('Pallet Town')
+        ->and($stored->address_region)->toBe('Kanto')
+        ->and($stored->address_postal_code)->toBe('00001')
+        ->and($stored->address_country)->toBe('JP');
 });
 
 test('a customer requires a name and valid enums', function () {
