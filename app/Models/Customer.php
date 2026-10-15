@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CustomerPlatform;
 use App\Enums\ReferralSource;
 use Database\Factories\CustomerFactory;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -58,6 +61,39 @@ class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
     use HasFactory;
+
+    /**
+     * Phone and address stay readable in PHP, and are omitted from JSON serialization.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'phone',
+        'address_line',
+        'address_city',
+        'address_region',
+        'address_postal_code',
+        'address_country',
+    ];
+
+    /**
+     * Encrypt contact columns that are still stored as plaintext.
+     *
+     * Reads and writes go through the query builder so the encrypted cast does not
+     * decrypt legacy values or encrypt them a second time.
+     */
+    public static function encryptPlaintextContactDetails(): void
+    {
+        self::transformStoredContactDetails(encrypt: true);
+    }
+
+    /**
+     * Restore plaintext contact columns. Used when rolling back the encryption migration.
+     */
+    public static function decryptStoredContactDetails(): void
+    {
+        self::transformStoredContactDetails(encrypt: false);
+    }
 
     /**
      * @return BelongsTo<Team, $this>
@@ -143,6 +179,76 @@ class Customer extends Model
         return [
             'platform' => CustomerPlatform::class,
             'referral_source' => ReferralSource::class,
+            'phone' => 'encrypted',
+            'address_line' => 'encrypted',
+            'address_city' => 'encrypted',
+            'address_region' => 'encrypted',
+            'address_postal_code' => 'encrypted',
+            'address_country' => 'encrypted',
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function contactAttributeNames(): array
+    {
+        return [
+            'phone',
+            'address_line',
+            'address_city',
+            'address_region',
+            'address_postal_code',
+            'address_country',
+        ];
+    }
+
+    private static function transformStoredContactDetails(bool $encrypt): void
+    {
+        $table = (new self)->getTable();
+        $columns = self::contactAttributeNames();
+
+        DB::table($table)
+            ->orderBy('id')
+            ->chunkById(100, function ($customers) use ($columns, $encrypt, $table): void {
+                foreach ($customers as $customer) {
+                    $updates = [];
+
+                    foreach ($columns as $column) {
+                        $value = $customer->{$column};
+
+                        if (! is_string($value)) {
+                            continue;
+                        }
+
+                        $encrypted = self::storedValueIsEncrypted($value);
+
+                        if ($encrypt && ! $encrypted) {
+                            $updates[$column] = Crypt::encryptString($value);
+                        }
+
+                        if (! $encrypt && $encrypted) {
+                            $updates[$column] = Crypt::decryptString($value);
+                        }
+                    }
+
+                    if ($updates === []) {
+                        continue;
+                    }
+
+                    DB::table($table)->where('id', $customer->id)->update($updates);
+                }
+            });
+    }
+
+    private static function storedValueIsEncrypted(string $value): bool
+    {
+        try {
+            Crypt::decryptString($value);
+
+            return true;
+        } catch (DecryptException) {
+            return false;
+        }
     }
 }
