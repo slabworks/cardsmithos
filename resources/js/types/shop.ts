@@ -195,6 +195,7 @@ export type CardCustomerUpdate = {
 
 export type Card = {
     id: number;
+    catalog_card_id: number | null;
     name: string;
     tcg: string;
     tcgLabel: string;
@@ -252,6 +253,7 @@ export type WorkflowOptions = {
     customerPhotoKinds: Option[];
     cardConditions: Option[];
     tcgs: Option[];
+    catalogGames: string[];
     rateTypes: Option[];
     paymentMethods: Option[];
     shipmentDirections: Option[];

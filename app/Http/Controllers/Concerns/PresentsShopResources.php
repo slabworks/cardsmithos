@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Catalog\CatalogGames;
 use App\Enums\CardCondition;
 use App\Enums\CardStatus;
 use App\Enums\CustomerCardStatus;
@@ -107,6 +108,7 @@ trait PresentsShopResources
     {
         return [
             'id' => $card->id,
+            'catalog_card_id' => $card->catalog_card_id,
             'name' => $card->name,
             'tcg' => $card->tcg->value,
             'tcgLabel' => $card->tcg->label(),
@@ -264,7 +266,7 @@ trait PresentsShopResources
     /**
      * Enum options the submission workflow forms need.
      *
-     * @return array<string, list<array{value: string, label: string}>>
+     * @return array<string, list<array{value: string, label: string}>|list<string>>
      */
     protected function workflowOptions(): array
     {
@@ -275,6 +277,7 @@ trait PresentsShopResources
             'customerPhotoKinds' => CustomerPhotoKind::options(),
             'cardConditions' => CardCondition::options(),
             'tcgs' => Tcg::options(),
+            'catalogGames' => CatalogGames::enabled(),
             'rateTypes' => RateType::options(),
             'paymentMethods' => PaymentMethod::options(),
             'shipmentDirections' => ShipmentDirection::options(),

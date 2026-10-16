@@ -6,6 +6,7 @@ use App\Enums\CardCondition;
 use App\Enums\CardStatus;
 use App\Enums\RateType;
 use App\Enums\Tcg;
+use App\Models\CatalogCard;
 use App\Models\Submission;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,6 +25,7 @@ class StoreCardRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'tcg' => ['required', new Enum(Tcg::class)],
+            'catalog_card_id' => ['nullable', 'integer', 'exists:catalog_cards,id'],
             'work_done' => ['nullable', 'string', 'max:10000'],
             'status' => ['sometimes', 'required', new Enum(CardStatus::class)],
             'condition_before' => ['nullable', new Enum(CardCondition::class)],
@@ -48,6 +50,18 @@ class StoreCardRequest extends FormRequest
                 $validator->errors()->add('status', 'The customer must sign the service waiver before work can start on this card.');
             }
         });
+    }
+
+    /**
+     * The catalog card chosen in the form, when the id is present and valid.
+     */
+    public function catalogCard(): ?CatalogCard
+    {
+        if (! $this->filled('catalog_card_id')) {
+            return null;
+        }
+
+        return CatalogCard::query()->find($this->integer('catalog_card_id'));
     }
 
     /**

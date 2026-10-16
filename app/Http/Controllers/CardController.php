@@ -22,11 +22,11 @@ class CardController extends Controller
         Gate::authorize('update', $submission);
 
         DB::transaction(function () use ($request, $current_team, $submission): void {
-            $card = $submission->cards()->make([
+            $card = $submission->cards()->make($this->applyCatalogCard([
                 ...$request->validated(),
                 'status' => $request->validated('status', CardStatus::Pending->value),
                 'fee_is_manual' => $request->feeIsManual(),
-            ]);
+            ], $request));
 
             $card->applyShopRate($current_team->businessSettings);
             $card->save();
@@ -44,10 +44,10 @@ class CardController extends Controller
         Gate::authorize('update', $card);
 
         DB::transaction(function () use ($request, $current_team, $submission, $card): void {
-            $card->fill([
+            $card->fill($this->applyCatalogCard([
                 ...$request->safe()->except(['customer_status', 'customer_steps_taken', 'customer_discussion']),
                 'fee_is_manual' => $request->feeIsManual(),
-            ]);
+            ], $request));
 
             $card->applyShopRate($current_team->businessSettings);
             $card->save();
@@ -88,6 +88,27 @@ class CardController extends Controller
                 'discussion' => $request->validated('customer_discussion'),
             ],
         );
+    }
+
+    /**
+     * A catalog pick stores that card's name and game, not whatever was typed beside it.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function applyCatalogCard(array $attributes, StoreCardRequest $request): array
+    {
+        $catalogCard = $request->catalogCard();
+
+        if ($catalogCard === null) {
+            return $attributes;
+        }
+
+        $attributes['name'] = $catalogCard->name;
+        $attributes['tcg'] = $catalogCard->game;
+        $attributes['catalog_card_id'] = $catalogCard->id;
+
+        return $attributes;
     }
 
     /**

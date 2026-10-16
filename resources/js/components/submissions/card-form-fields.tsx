@@ -1,15 +1,30 @@
-import { useState } from 'react';
+import { useHttp } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
 import FormField from '@/components/form-field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
+import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatMoney } from '@/lib/format';
+import { index as searchCatalogCards } from '@/routes/catalog/cards';
 import type { Card, Option } from '@/types';
+
+type CatalogHit = {
+    id: number;
+    name: string;
+    number: string | null;
+    language: string;
+    set: string;
+    releasedOn: string | null;
+    imageUrl: string | null;
+    tcg: string;
+};
 
 type Props = {
     card?: Card;
     errors: Record<string, string>;
     tcgs: Option[];
+    catalogGames: string[];
     cardStatuses: Option[];
     cardConditions: Option[];
     rateTypes: Option[];
@@ -25,16 +40,66 @@ function minutesFromSeconds(seconds: number | null | undefined): string {
     return seconds ? String(Math.round(seconds / 60)) : '';
 }
 
+function initialGame(card: Card | undefined, tcgs: Option[]): string {
+    if (card?.tcg) {
+        return card.tcg;
+    }
+
+    return (
+        tcgs.find((option) => option.value === 'pokemon')?.value ??
+        tcgs[0]?.value ??
+        ''
+    );
+}
+
+function isCatalogHit(value: unknown): value is CatalogHit {
+    if (value === null || typeof value !== 'object') {
+        return false;
+    }
+
+    return (
+        'id' in value &&
+        typeof value.id === 'number' &&
+        'name' in value &&
+        typeof value.name === 'string' &&
+        'tcg' in value &&
+        typeof value.tcg === 'string' &&
+        'set' in value &&
+        typeof value.set === 'string' &&
+        'language' in value &&
+        typeof value.language === 'string'
+    );
+}
+
+function resultMeta(hit: CatalogHit): string {
+    const year = hit.releasedOn?.slice(0, 4);
+
+    return [hit.set, hit.number, hit.language, year].filter(Boolean).join(' · ');
+}
+
 export default function CardFormFields({
     card,
     errors,
     tcgs,
+    catalogGames,
     cardStatuses,
     cardConditions,
     rateTypes,
     waiverSigned,
     shop,
 }: Props) {
+    const slug = useCurrentTeamSlug();
+    const { get, processing } = useHttp({});
+    const getRef = useRef(get);
+    const requestId = useRef(0);
+
+    const [name, setName] = useState(card?.name ?? '');
+    const [tcg, setTcg] = useState(initialGame(card, tcgs));
+    const [catalogCardId, setCatalogCardId] = useState<number | null>(
+        card?.catalog_card_id ?? null,
+    );
+    const [results, setResults] = useState<CatalogHit[]>([]);
+    const [searched, setSearched] = useState(false);
     const [rateType, setRateType] = useState(card?.rate_type ?? 'flat');
     const [minutes, setMinutes] = useState(
         minutesFromSeconds(card?.restoration_time),
@@ -42,6 +107,52 @@ export default function CardFormFields({
     const [manualFee, setManualFee] = useState(
         card?.fee_is_manual ? (card.estimated_fee ?? '') : '',
     );
+
+    const searchable = catalogGames.includes(tcg);
+    const gameLabel = tcgs.find((option) => option.value === tcg)?.label;
+
+    useEffect(() => {
+        getRef.current = get;
+    }, [get]);
+
+    useEffect(() => {
+        if (!searchable || catalogCardId !== null || name.trim() === '') {
+            setResults([]);
+            setSearched(false);
+
+            return;
+        }
+
+        const query = name.trim();
+        const current = ++requestId.current;
+        const handle = window.setTimeout(() => {
+            getRef.current(
+                searchCatalogCards.url(slug, {
+                    query: { q: query, tcg },
+                }),
+                {
+                    onSuccess: (response) => {
+                        if (current !== requestId.current) {
+                            return;
+                        }
+
+                        const cards =
+                            response !== null &&
+                            typeof response === 'object' &&
+                            'cards' in response &&
+                            Array.isArray(response.cards)
+                                ? response.cards.filter(isCatalogHit)
+                                : [];
+
+                        setResults(cards);
+                        setSearched(true);
+                    },
+                },
+            );
+        }, 250);
+
+        return () => window.clearTimeout(handle);
+    }, [name, tcg, searchable, catalogCardId, slug]);
 
     const hourly = Number(shop.hourlyRate ?? 0);
     const flat = Number(shop.defaultFixedRate ?? 0);
@@ -54,6 +165,11 @@ export default function CardFormFields({
                 id="card-name"
                 label="Card"
                 error={errors.name}
+                hint={
+                    searchable
+                        ? `Search ${gameLabel}, or type a name if it isn't listed.`
+                        : undefined
+                }
                 className="sm:col-span-2"
             >
                 <Input
@@ -61,9 +177,69 @@ export default function CardFormFields({
                     name="name"
                     required
                     autoFocus
-                    defaultValue={card?.name ?? ''}
+                    value={name}
+                    onChange={(event) => {
+                        setName(event.target.value);
+                        setCatalogCardId(null);
+                        setSearched(false);
+                    }}
                     placeholder="Charizard 4/102 Base Set"
+                    autoComplete="off"
                 />
+                <input
+                    type="hidden"
+                    name="catalog_card_id"
+                    value={catalogCardId ?? ''}
+                />
+                {searchable &&
+                catalogCardId === null &&
+                (results.length > 0 ||
+                    (searched && !processing && name.trim() !== '')) ? (
+                    <div className="overflow-hidden rounded-md border">
+                        {results.length > 0 ? (
+                            <ul>
+                                {results.map((hit) => (
+                                    <li key={hit.id}>
+                                        <button
+                                            type="button"
+                                            className="hover:bg-muted flex w-full items-center gap-3 px-2 py-2 text-left"
+                                            onClick={() => {
+                                                setName(hit.name);
+                                                setTcg(hit.tcg);
+                                                setCatalogCardId(hit.id);
+                                                setResults([]);
+                                                setSearched(false);
+                                            }}
+                                        >
+                                            {hit.imageUrl ? (
+                                                <img
+                                                    src={hit.imageUrl}
+                                                    alt=""
+                                                    className="h-12 w-9 rounded object-cover"
+                                                />
+                                            ) : (
+                                                <span className="bg-muted h-12 w-9 rounded" />
+                                            )}
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium">
+                                                    {hit.name}
+                                                </span>
+                                                <span className="text-muted-foreground block truncate text-xs">
+                                                    {resultMeta(hit)}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : searched && !processing ? (
+                            <p className="text-muted-foreground px-3 py-2 text-xs">
+                                No catalog cards match. You can still add this
+                                name.
+                            </p>
+                        ) : null}
+                    </div>
+                ) : null}
             </FormField>
 
             <FormField id="card-tcg" label="Game" error={errors.tcg}>
@@ -71,7 +247,12 @@ export default function CardFormFields({
                     id="card-tcg"
                     name="tcg"
                     required
-                    defaultValue={card?.tcg ?? tcgs[0]?.value}
+                    value={tcg}
+                    onChange={(event) => {
+                        setTcg(event.target.value);
+                        setCatalogCardId(null);
+                        setSearched(false);
+                    }}
                 >
                     {tcgs.map((option) => (
                         <option key={option.value} value={option.value}>

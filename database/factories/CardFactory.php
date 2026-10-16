@@ -108,6 +108,7 @@ class CardFactory extends Factory
             Tcg::Riftbound => ['Jinx Alt Art', 'Ahri Champion', 'Yasuo Rare'],
             Tcg::Magic => ['Black Lotus', 'Lightning Bolt', 'Ragavan, Nimble Pilferer', 'Sheoldred the Apocalypse'],
             Tcg::Lorcana => ['Elsa Spirit of Winter', 'Mickey Mouse Brave Little Tailor', 'Stitch Rock Star'],
+            Tcg::Gundam => ['RX-78-2 Gundam', 'Unicorn Gundam', 'Strike Freedom Gundam'],
             Tcg::YuGiOh => ['Blue-Eyes White Dragon', 'Dark Magician', 'Ash Blossom & Joyous Spring'],
             Tcg::Sports => ['Shohei Ohtani Rookie', 'Wayne Gretzky Upper Deck', 'Michael Jordan Fleer'],
             Tcg::Other => ['Promotional Prototype', 'Custom Artwork Card'],

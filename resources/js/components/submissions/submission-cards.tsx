@@ -32,6 +32,7 @@ type Props = Pick<
     | 'cards'
     | 'shop'
     | 'tcgs'
+    | 'catalogGames'
     | 'cardStatuses'
     | 'cardConditions'
     | 'rateTypes'
@@ -44,6 +45,7 @@ export default function SubmissionCards({
     cards,
     shop,
     tcgs,
+    catalogGames,
     cardStatuses,
     cardConditions,
     rateTypes,
@@ -90,6 +92,7 @@ export default function SubmissionCards({
                             <CardFormFields
                                 errors={errors}
                                 tcgs={tcgs}
+                                catalogGames={catalogGames}
                                 cardStatuses={cardStatuses}
                                 cardConditions={cardConditions}
                                 rateTypes={rateTypes}
@@ -199,6 +202,9 @@ export default function SubmissionCards({
                                                             card={card}
                                                             errors={errors}
                                                             tcgs={tcgs}
+                                                            catalogGames={
+                                                                catalogGames
+                                                            }
                                                             cardStatuses={
                                                                 cardStatuses
                                                             }

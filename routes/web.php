@@ -7,6 +7,7 @@ use App\Http\Controllers\CardCustomerPhotoController;
 use App\Http\Controllers\CardIdentifierController;
 use App\Http\Controllers\CardPhotoController;
 use App\Http\Controllers\CardPhotoMarkController;
+use App\Http\Controllers\CatalogCardController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
@@ -126,6 +127,8 @@ Route::prefix('{current_team}')
         Route::resource('submissions', SubmissionController::class)->except(['edit']);
         Route::post('submissions/{submission}/portal-link', [SubmissionPortalLinkController::class, 'store'])
             ->name('submissions.portal-link.store');
+
+        Route::get('catalog/cards', [CatalogCardController::class, 'index'])->name('catalog.cards.index');
 
         Route::resource('submissions.cards', CardController::class)->only(['store', 'update', 'destroy']);
         Route::post('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'store'])->name('submissions.cards.photos.store');

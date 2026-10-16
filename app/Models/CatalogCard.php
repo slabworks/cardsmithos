@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Tcg;
+use Database\Factories\CatalogCardFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $catalog_set_id
+ * @property Tcg $game
+ * @property string $external_id
+ * @property string $name
+ * @property string|null $number
+ * @property string|null $printed_number
+ * @property string|null $rarity
+ * @property string $language_code
+ * @property string|null $image_path
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read CatalogSet $catalogSet
+ */
+#[Fillable([
+    'catalog_set_id',
+    'game',
+    'external_id',
+    'name',
+    'number',
+    'printed_number',
+    'rarity',
+    'language_code',
+    'image_path',
+])]
+class CatalogCard extends Model
+{
+    /** @use HasFactory<CatalogCardFactory> */
+    use HasFactory;
+
+    /**
+     * @return BelongsTo<CatalogSet, $this>
+     */
+    public function catalogSet(): BelongsTo
+    {
+        return $this->belongsTo(CatalogSet::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'game' => Tcg::class,
+        ];
+    }
+}
