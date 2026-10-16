@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -47,6 +48,27 @@ class CatalogCard extends Model
     public function catalogSet(): BelongsTo
     {
         return $this->belongsTo(CatalogSet::class);
+    }
+
+    /**
+     * Short-lived URL for the stored front image, when the disk can sign one.
+     */
+    public function imageUrl(): ?string
+    {
+        if ($this->image_path === null) {
+            return null;
+        }
+
+        $disk = Storage::disk('s3');
+
+        if ($disk->providesTemporaryUrls()) {
+            return $disk->temporaryUrl(
+                $this->image_path,
+                now()->addMinutes((int) config('media-library.temporary_url_default_lifetime')),
+            );
+        }
+
+        return $disk->url($this->image_path);
     }
 
     /**

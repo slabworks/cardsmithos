@@ -130,20 +130,32 @@ export default function SubmissionCards({
                             {cards.map((card) => (
                                 <TableRow key={card.id}>
                                     <TableCell className="whitespace-normal">
-                                        <div className="font-medium">
-                                            {card.name}
-                                        </div>
-                                        <div className="text-muted-foreground text-xs">
-                                            {card.tcgLabel}
-                                            {card.work_done
-                                                ? ` · ${card.work_done}`
-                                                : ''}
-                                        </div>
-                                        {card.customerUpdate.discussion ? (
-                                            <div className="text-xs text-amber-700 dark:text-amber-300">
-                                                Portal: things to discuss
+                                        <div className="flex items-center gap-3">
+                                            {card.imageUrl ? (
+                                                <img
+                                                    src={card.imageUrl}
+                                                    alt=""
+                                                    className="h-12 w-9 shrink-0 rounded object-cover"
+                                                />
+                                            ) : null}
+                                            <div className="min-w-0">
+                                                <div className="font-medium">
+                                                    {card.name}
+                                                </div>
+                                                <div className="text-muted-foreground text-xs">
+                                                    {card.tcgLabel}
+                                                    {card.work_done
+                                                        ? ` · ${card.work_done}`
+                                                        : ''}
+                                                </div>
+                                                {card.customerUpdate.discussion ? (
+                                                    <div className="text-xs text-amber-700 dark:text-amber-300">
+                                                        Portal: things to
+                                                        discuss
+                                                    </div>
+                                                ) : null}
                                             </div>
-                                        ) : null}
+                                        </div>
                                     </TableCell>
                                     <TableCell>
                                         <StatusBadge color={card.statusColor}>

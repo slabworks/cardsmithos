@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\Tcg;
+use App\Models\Card;
 use App\Models\CatalogCard;
 use App\Models\CatalogSet;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('search returns cards for the selected game only', function () {
     Storage::fake('s3');
@@ -141,6 +143,30 @@ test('returns 403 when a member of another shop searches the catalog', function 
         'q' => 'Charizard',
         'tcg' => 'pokemon',
     ]))->assertForbidden();
+});
+
+test('the submission card list includes the stored catalog image', function () {
+    Storage::fake('s3');
+    Storage::disk('s3')->put('catalog/pokemon/base1-4', 'jpeg-bytes');
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+    $set = CatalogSet::factory()->create();
+    $catalogCard = CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'image_path' => 'catalog/pokemon/base1-4',
+    ]);
+    Card::factory()->for($submission)->create([
+        'catalog_card_id' => $catalogCard->id,
+        'name' => 'Charizard',
+    ]);
+    Card::factory()->for($submission)->create(['name' => 'Typed card']);
+
+    $this->actingAs($user)
+        ->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cards.0.imageUrl', fn (string $url) => str_contains($url, 'catalog/pokemon/base1-4'))
+            ->where('cards.1.imageUrl', null));
 });
 
 test('a catalog pick stores the catalog name on the submission card', function () {

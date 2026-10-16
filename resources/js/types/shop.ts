@@ -212,6 +212,7 @@ export type Card = {
     rateTypeLabel: string;
     estimated_fee: string | null;
     fee_is_manual: boolean;
+    imageUrl: string | null;
     photos: CardPhoto[];
     customerUpdate: CardCustomerUpdate;
 };

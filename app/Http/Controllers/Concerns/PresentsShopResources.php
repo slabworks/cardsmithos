@@ -125,6 +125,7 @@ trait PresentsShopResources
             'rateTypeLabel' => $card->rate_type->label(),
             'estimated_fee' => $card->estimated_fee,
             'fee_is_manual' => $card->fee_is_manual,
+            'imageUrl' => $card->catalogCard?->imageUrl(),
             'photos' => $this->cardPhotos($card, Card::PHOTOS_COLLECTION, includeMarks: true),
             'customerUpdate' => $this->customerUpdatePayload($card, includeMarks: true),
         ];
