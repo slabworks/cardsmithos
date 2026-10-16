@@ -6,6 +6,7 @@ namespace App\Catalog;
  * Scrydex games in sync order. Pokémon is first so a limited run fills it
  * before the other games. A null prefix is reserved until Scrydex publishes
  * that game: turning it on is a prefix here, plus a Tcg case for Digimon.
+ * Magic stays off because the catalog is too large to import.
  */
 final class CatalogGames
 {
@@ -18,6 +19,7 @@ final class CatalogGames
         'gundam' => 'gundam',
         'one_piece' => 'onepiece',
         'riftbound' => 'riftbound',
+        'magic' => null,
         'yugioh' => null,
         'digimon' => null,
     ];

@@ -4,6 +4,7 @@ use App\Enums\Tcg;
 use App\Models\CatalogCard;
 use App\Models\CatalogSet;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -197,6 +198,32 @@ test('pokemon is synced before the other games when the run is limited', functio
         ->and(catalogUrlCount($log, '/lorcana/'))->toBe(0);
 });
 
+test('the nightly import pulls every catalog game except magic', function () {
+    $event = collect(app(Schedule::class)->events())
+        ->first(fn ($event) => str_contains((string) $event->command, 'catalog:sync'));
+
+    expect($event)->not->toBeNull()
+        ->and($event->expression)->toBe('0 0 * * *')
+        ->and($event->command)->toContain('--exclude=magic');
+});
+
+test('excluding magic still imports the other games', function () {
+    $catalog = [
+        'pokemon' => [
+            'sets' => [catalogExpansion('base1', 'Base', 'EN', 1)],
+            'cards' => ['base1' => [catalogCard('base1-4', 'Charizard')]],
+        ],
+    ];
+
+    fakeCatalogSync($catalog);
+
+    $this->artisan('catalog:sync', [
+        '--exclude' => ['magic'],
+    ])->assertSuccessful();
+
+    expect(CatalogCard::query()->where('name', 'Charizard')->exists())->toBeTrue();
+});
+
 test('an unknown game fails the sync before any request', function () {
     config([
         'services.scrydex.key' => 'test-key',
@@ -206,8 +233,8 @@ test('an unknown game fails the sync before any request', function () {
     Http::preventStrayRequests();
     Http::fake();
 
-    $this->artisan('catalog:sync', ['--exclude' => ['magic']])
-        ->expectsOutputToContain('Unknown game [magic]')
+    $this->artisan('catalog:sync', ['--exclude' => ['sports']])
+        ->expectsOutputToContain('Unknown game [sports]')
         ->assertFailed();
 
     Http::assertNothingSent();
