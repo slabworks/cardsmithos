@@ -1,6 +1,11 @@
 <?php
 
 use App\Enums\TeamRole;
+use App\Models\BusinessSettings;
+use App\Models\Card;
+use App\Models\Payment;
+use App\Models\Shipment;
+use App\Models\Submission;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
@@ -132,4 +137,170 @@ test('dashboard does not include or delete other users invitations', function ()
     $this->assertDatabaseHas('team_invitations', [
         'id' => $invitation->id,
     ]);
+});
+
+test('revenue this month excludes shipping charged on the submission', function () {
+    $this->travelTo('2026-10-07');
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+
+    Card::factory()->for($submission)->manualFee(100)->create();
+    Shipment::factory()->for($submission)->create([
+        'amount' => '12.00',
+        'shipped_at' => '2026-09-15',
+    ]);
+    Shipment::factory()->for($submission)->inbound()->create([
+        'amount' => '8.00',
+        'shipped_at' => '2026-09-20',
+    ]);
+    Payment::factory()->for($submission)->create([
+        'amount' => '120.00',
+        'paid_at' => '2026-10-07',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $user->currentTeam))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.revenueThisMonth', '100.00'));
+});
+
+test('revenue this month includes payments that have no shipping', function () {
+    $this->travelTo('2026-10-07');
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+
+    Payment::factory()->for($submission)->create([
+        'amount' => '40.00',
+        'paid_at' => '2026-10-02',
+    ]);
+    Payment::factory()->oneOff()->for($team)->create([
+        'amount' => '15.00',
+        'paid_at' => '2026-10-03',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $team))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.revenueThisMonth', '55.00'));
+});
+
+test('revenue this month ignores payments outside the month and other teams', function () {
+    $this->travelTo('2026-10-07');
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+
+    Payment::factory()->for($submission)->create([
+        'amount' => '40.00',
+        'paid_at' => '2026-10-02',
+    ]);
+    Payment::factory()->for($submission)->create([
+        'amount' => '80.00',
+        'paid_at' => '2026-09-30',
+    ]);
+
+    $other = User::factory()->create();
+    $otherSubmission = Submission::factory()->for($other->currentTeam)->create();
+    Payment::factory()->for($otherSubmission)->create([
+        'amount' => '500.00',
+        'paid_at' => '2026-10-02',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $team))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.revenueThisMonth', '40.00'));
+});
+
+test('revenue this month removes only the shipping share of a partial payment', function () {
+    $this->travelTo('2026-10-07');
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+
+    Card::factory()->for($submission)->manualFee(100)->create();
+    Shipment::factory()->for($submission)->create(['amount' => '20.00']);
+    Payment::factory()->for($submission)->create([
+        'amount' => '60.00',
+        'paid_at' => '2026-10-07',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $user->currentTeam))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.revenueThisMonth', '50.00'));
+});
+
+test('revenue this month splits a shipping deduction across months a submission was paid', function () {
+    $this->travelTo('2026-10-07');
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+
+    Card::factory()->for($submission)->manualFee(100)->create();
+    Shipment::factory()->for($submission)->create(['amount' => '20.00']);
+    Payment::factory()->for($submission)->create([
+        'amount' => '60.00',
+        'paid_at' => '2026-09-15',
+    ]);
+    Payment::factory()->for($submission)->create([
+        'amount' => '60.00',
+        'paid_at' => '2026-10-07',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $user->currentTeam))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.revenueThisMonth', '50.00'));
+});
+
+test('revenue this month does not remove more shipping than was charged', function () {
+    $this->travelTo('2026-10-07');
+
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+
+    Card::factory()->for($submission)->manualFee(100)->create();
+    Shipment::factory()->for($submission)->create(['amount' => '20.00']);
+    Payment::factory()->for($submission)->create([
+        'amount' => '200.00',
+        'paid_at' => '2026-10-07',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $user->currentTeam))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.revenueThisMonth', '180.00'));
+});
+
+test('revenue this month keeps tax and drops the shipping share of the payment', function () {
+    $this->travelTo('2026-10-07');
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+
+    BusinessSettings::factory()->for($team)->withTax(13)->create();
+    Card::factory()->for($submission)->manualFee(100)->create();
+    Shipment::factory()->for($submission)->create(['amount' => '20.00']);
+    Payment::factory()->for($submission)->create([
+        'amount' => '67.80',
+        'paid_at' => '2026-10-07',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $team))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.revenueThisMonth', '57.80'));
 });
