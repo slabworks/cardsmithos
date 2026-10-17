@@ -1,26 +1,16 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { FileSignature, Package, Plus, Search } from 'lucide-react';
-import ClickableTableRow from '@/components/clickable-table-row';
+import { Head, Link } from '@inertiajs/react';
+import { Package, Plus, Search } from 'lucide-react';
+import { useState } from 'react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
-import { StatusBadge } from '@/components/status-badge';
-import TableOpenCell from '@/components/table-open-cell';
-import { Badge } from '@/components/ui/badge';
+import SubmissionsTable from '@/components/submissions/submissions-table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
-import { formatDate } from '@/lib/format';
-import { create, index, show } from '@/routes/submissions';
+import { useDebouncedVisit } from '@/hooks/use-debounced-visit';
+import { create, index } from '@/routes/submissions';
 import type { Option, Paginated, SubmissionSummary } from '@/types';
 
 type Props = {
@@ -29,13 +19,28 @@ type Props = {
     statuses: Option[];
 };
 
+function submissionsUrl(
+    slug: string,
+    next: { search?: string; status?: string },
+): string {
+    return index.url(slug, {
+        query: {
+            ...(next.search ? { search: next.search } : {}),
+            ...(next.status ? { status: next.status } : {}),
+        },
+    });
+}
+
 export default function SubmissionsIndex({
     submissions,
     filters,
     statuses,
 }: Props) {
     const slug = useCurrentTeamSlug();
-    const filtering = Boolean(filters.status || filters.search);
+    const { schedule, flush } = useDebouncedVisit();
+    const [search, setSearch] = useState(filters.search);
+    const [status, setStatus] = useState(filters.status ?? '');
+    const filtering = Boolean(status || search);
 
     return (
         <>
@@ -54,43 +59,56 @@ export default function SubmissionsIndex({
                     </Button>
                 </div>
 
-                <Form
-                    {...index.form.get(slug)}
-                    className="flex flex-wrap items-center gap-2"
-                    options={{ preserveState: true, replace: true }}
-                >
+                <div className="flex flex-wrap items-center gap-2">
                     <div className="relative w-full max-w-xs">
                         <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                         <Input
                             name="search"
-                            defaultValue={filters.search}
+                            value={search}
                             placeholder="Customer name"
                             className="pl-9"
+                            onChange={(event) => {
+                                const next = event.target.value;
+                                setSearch(next);
+                                schedule(
+                                    submissionsUrl(slug, {
+                                        search: next,
+                                        status,
+                                    }),
+                                );
+                            }}
                         />
                     </div>
                     <div className="w-44">
                         <NativeSelect
                             name="status"
-                            defaultValue={filters.status ?? ''}
+                            value={status}
                             aria-label="Status"
+                            onChange={(event) => {
+                                const next = event.target.value;
+                                setStatus(next);
+                                flush(
+                                    submissionsUrl(slug, {
+                                        search,
+                                        status: next,
+                                    }),
+                                );
+                            }}
                         >
                             <option value="">All statuses</option>
-                            {statuses.map((status) => (
-                                <option key={status.value} value={status.value}>
-                                    {status.label}
+                            {statuses.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {item.label}
                                 </option>
                             ))}
                         </NativeSelect>
                     </div>
-                    <Button type="submit" variant="outline">
-                        Filter
-                    </Button>
                     {filtering ? (
                         <Button variant="ghost" asChild>
                             <Link href={index(slug)}>Clear</Link>
                         </Button>
                     ) : null}
-                </Form>
+                </div>
 
                 {submissions.data.length === 0 ? (
                     <EmptyState
@@ -116,79 +134,10 @@ export default function SubmissionsIndex({
                         }
                     />
                 ) : (
-                    <div className="rounded-xl border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>#</TableHead>
-                                    <TableHead>Customer</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Waiver</TableHead>
-                                    <TableHead className="text-right">
-                                        Cards
-                                    </TableHead>
-                                    <TableHead>Created</TableHead>
-                                    <TableHead className="w-24">
-                                        <span className="sr-only">Actions</span>
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {submissions.data.map((submission) => (
-                                    <ClickableTableRow
-                                        key={submission.id}
-                                        href={show([slug, submission.id])}
-                                    >
-                                        <TableCell>
-                                            <Link
-                                                href={show([
-                                                    slug,
-                                                    submission.id,
-                                                ])}
-                                                className="font-medium hover:underline"
-                                            >
-                                                #{submission.id}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>
-                                            {submission.customer?.name ?? '—'}
-                                        </TableCell>
-                                        <TableCell>
-                                            <StatusBadge
-                                                color={submission.statusColor}
-                                            >
-                                                {submission.statusLabel}
-                                            </StatusBadge>
-                                        </TableCell>
-                                        <TableCell>
-                                            {submission.waiverSigned ? (
-                                                <Badge variant="secondary">
-                                                    Signed
-                                                </Badge>
-                                            ) : (
-                                                <Badge
-                                                    variant="outline"
-                                                    className="text-amber-700 dark:text-amber-300"
-                                                >
-                                                    <FileSignature />
-                                                    Awaiting signature
-                                                </Badge>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            {submission.cardsCount}
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground">
-                                            {formatDate(submission.createdAt)}
-                                        </TableCell>
-                                        <TableOpenCell
-                                            href={show([slug, submission.id])}
-                                        />
-                                    </ClickableTableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
+                    <SubmissionsTable
+                        submissions={submissions.data}
+                        slug={slug}
+                    />
                 )}
 
                 <Pagination paginator={submissions} />
