@@ -79,6 +79,40 @@ test('card photos are served with expiring temporary urls', function () {
             ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, 'expiration='.$expiresAt)));
 });
 
+test('a teammate can open the photo studio', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+    $card = Card::factory()->for($submission)->create();
+    $card->addMedia(UploadedFile::fake()->image('front.jpg'))->toMediaCollection(Card::PHOTOS_COLLECTION);
+
+    $this->actingAs($user)
+        ->get(route('submissions.cards.photos.index', [$user->currentTeam, $submission, $card]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('submissions/cards/photos')
+            ->where('card.id', $card->id)
+            ->has('card.photos', 1)
+            ->where('card.photos.0.thumbUrl', fn (string $url) => $url !== ''));
+});
+
+test('a guest cannot open the photo studio', function () {
+    $submission = Submission::factory()->create();
+    $card = Card::factory()->for($submission)->create();
+
+    $this->get(route('submissions.cards.photos.index', [$submission->team, $submission, $card]))
+        ->assertRedirect(route('login'));
+});
+
+test('a photo studio from another shop is not found', function () {
+    $user = User::factory()->create();
+    $foreign = Submission::factory()->withWaiver()->create();
+    $card = Card::factory()->for($foreign)->create();
+
+    $this->actingAs($user)
+        ->get(route('submissions.cards.photos.index', [$user->currentTeam, $foreign, $card]))
+        ->assertNotFound();
+});
+
 test('a teammate can upload photos to a card', function () {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();

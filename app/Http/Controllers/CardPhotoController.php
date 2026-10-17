@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CustomerPhotoKind;
+use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Http\Requests\StoreCardPhotoRequest;
 use App\Models\Card;
 use App\Models\Submission;
@@ -10,10 +12,26 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
+use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class CardPhotoController extends Controller
 {
+    use PresentsShopResources;
+
+    public function index(Team $current_team, Submission $submission, Card $card): Response
+    {
+        Gate::authorize('view', $card);
+
+        $card->load(['media.marks', 'customerUpdate', 'submission.customer.currentWaiver']);
+
+        return Inertia::render('submissions/cards/photos', [
+            'submission' => $this->submissionSummary($card->submission),
+            'card' => $this->cardPayload($card),
+            'customerPhotoKinds' => CustomerPhotoKind::options(),
+        ]);
+    }
+
     public function store(StoreCardPhotoRequest $request, Team $current_team, Submission $submission, Card $card): RedirectResponse
     {
         Gate::authorize('update', $card);
