@@ -32,6 +32,7 @@ return [
         'url' => env('SCRYDEX_URL', 'https://api.scrydex.com'),
         'key' => env('SCRYDEX_API_KEY'),
         'team_id' => env('SCRYDEX_TEAM_ID'),
+        'images' => env('SCRYDEX_IMAGES', true),
     ],
 
     'slack' => [

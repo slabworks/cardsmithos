@@ -87,6 +87,24 @@ test('search returns cards for the selected game only', function () {
     ]))->assertJson(['cards' => []]);
 });
 
+test('disabling scrydex images hides catalog images that are already stored', function () {
+    config(['services.scrydex.images' => false]);
+    Storage::fake('s3');
+
+    $user = User::factory()->create();
+    $set = CatalogSet::factory()->create();
+    CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'name' => 'Charizard',
+        'image_path' => 'catalog/pokemon/base1-4',
+    ]);
+
+    $this->actingAs($user)->getJson(route('catalog.cards.index', [
+        'current_team' => $user->currentTeam,
+        'q' => 'charizard',
+        'tcg' => 'pokemon',
+    ]))->assertOk()->assertJsonPath('cards.0.imageUrl', null);
+});
+
 test('search returns at most 20 cards', function () {
     $user = User::factory()->create();
     $set = CatalogSet::factory()->create(['game' => Tcg::Pokemon, 'name' => 'Base']);

@@ -63,7 +63,7 @@ class CatalogCard extends Model
      */
     public function imageUrl(): ?string
     {
-        if ($this->image_path === null) {
+        if ($this->image_path === null || ! config('services.scrydex.images')) {
             return null;
         }
 

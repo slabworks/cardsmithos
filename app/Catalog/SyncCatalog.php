@@ -192,7 +192,7 @@ class SyncCatalog
      */
     private function storeImage(CatalogCard $card, array $row): bool
     {
-        if ($card->image_path !== null) {
+        if (! config('services.scrydex.images') || $card->image_path !== null) {
             return false;
         }
 

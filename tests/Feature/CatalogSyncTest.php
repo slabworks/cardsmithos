@@ -64,6 +64,27 @@ test('the catalog import keeps english and japanese cards and stores each front 
     });
 });
 
+test('disabling scrydex images skips image downloads', function () {
+    config(['services.scrydex.images' => false]);
+
+    $catalog = [
+        'pokemon' => [
+            'sets' => [catalogExpansion('base1', 'Base', 'EN', 1)],
+            'cards' => ['base1' => [catalogCard('base1-4', 'Charizard')]],
+        ],
+    ];
+
+    $log = fakeCatalogSync($catalog);
+
+    $this->artisan('catalog:sync', [
+        '--exclude' => ['lorcana', 'gundam', 'one_piece', 'riftbound'],
+    ])->assertSuccessful();
+
+    expect(CatalogCard::query()->where('external_id', 'base1-4')->value('image_path'))->toBeNull()
+        ->and(catalogUrlCount($log, 'images.scrydex.com'))->toBe(0)
+        ->and(Storage::disk('s3')->exists('catalog/pokemon/base1-4'))->toBeFalse();
+});
+
 test('a later run skips an unchanged set and imports a new one', function () {
     $catalog = [
         'pokemon' => [
