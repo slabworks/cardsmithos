@@ -174,6 +174,7 @@ export type CardPhoto = {
     id: number;
     name: string;
     url: string;
+    thumbUrl?: string;
     size: number;
     marks?: CardPhotoMark[];
 };
@@ -322,5 +323,5 @@ export type SubmissionWorkspaceProps = WorkflowOptions & {
         hourlyRate: string | null;
         defaultFixedRate: string | null;
     };
-    customers: CustomerOption[];
+    customers?: CustomerOption[];
 };

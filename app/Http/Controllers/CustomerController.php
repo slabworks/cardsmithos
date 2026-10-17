@@ -77,9 +77,22 @@ class CustomerController extends Controller
 
         $customer->load([
             'currentWaiver',
-            'serviceWaivers' => fn ($query) => $query->latest(),
-            'submissions' => fn ($query) => $query->withCount('cards')->latest(),
+            'serviceWaivers' => fn ($query) => $query->latest()->limit(20),
         ]);
+
+        $submissions = $customer->submissions()
+            ->withCount('cards')
+            ->latest()
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (Submission $submission) => [
+                'id' => $submission->id,
+                'status' => $submission->status->value,
+                'statusLabel' => $submission->status->label(),
+                'statusColor' => $submission->status->color(),
+                'cardsCount' => $submission->cards_count,
+                'createdAt' => $submission->created_at?->toISOString(),
+            ]);
 
         return Inertia::render('customers/show', [
             'customer' => $this->customerPayload($customer),
@@ -94,14 +107,7 @@ class CustomerController extends Controller
                 'expiresAt' => $waiver->expires_at->toISOString(),
                 'createdAt' => $waiver->created_at?->toISOString(),
             ])->values(),
-            'submissions' => $customer->submissions->map(fn (Submission $submission) => [
-                'id' => $submission->id,
-                'status' => $submission->status->value,
-                'statusLabel' => $submission->status->label(),
-                'statusColor' => $submission->status->color(),
-                'cardsCount' => $submission->cards_count,
-                'createdAt' => $submission->created_at?->toISOString(),
-            ]),
+            'submissions' => $submissions,
         ]);
     }
 
