@@ -45,7 +45,40 @@ export default function SubmissionBilling({
     const currency = shop.currency;
 
     return (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex flex-col gap-6">
+            <CardPanel>
+                <CardHeader>
+                    <CardTitle>Balance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <dl className="space-y-1 text-sm">
+                        <div className="flex justify-between">
+                            <dt className="text-muted-foreground">Card fees</dt>
+                            <dd>{formatMoney(totals.fees, currency)}</dd>
+                        </div>
+                        <div className="flex justify-between">
+                            <dt className="text-muted-foreground">Shipping</dt>
+                            <dd>{formatMoney(totals.shipping, currency)}</dd>
+                        </div>
+                        {totals.taxRate > 0 && (
+                            <div className="flex justify-between">
+                                <dt className="text-muted-foreground">
+                                    Tax ({totals.taxRate}%)
+                                </dt>
+                                <dd>{formatMoney(totals.tax, currency)}</dd>
+                            </div>
+                        )}
+                        <div className="flex justify-between">
+                            <dt className="text-muted-foreground">Paid</dt>
+                            <dd>−{formatMoney(totals.paid, currency)}</dd>
+                        </div>
+                        <div className="flex justify-between border-t pt-1 font-medium">
+                            <dt>Balance due</dt>
+                            <dd>{formatMoney(totals.balance, currency)}</dd>
+                        </div>
+                    </dl>
+                </CardContent>
+            </CardPanel>
             <section className="space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <Heading variant="small" title="Payments" />
@@ -161,40 +194,7 @@ export default function SubmissionBilling({
                         </Table>
                     </div>
                 )}
-            </section>{' '}
-            <CardPanel>
-                <CardHeader>
-                    <CardTitle>Balance</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <dl className="space-y-1 text-sm">
-                        <div className="flex justify-between">
-                            <dt className="text-muted-foreground">Card fees</dt>
-                            <dd>{formatMoney(totals.fees, currency)}</dd>
-                        </div>
-                        <div className="flex justify-between">
-                            <dt className="text-muted-foreground">Shipping</dt>
-                            <dd>{formatMoney(totals.shipping, currency)}</dd>
-                        </div>
-                        {totals.taxRate > 0 && (
-                            <div className="flex justify-between">
-                                <dt className="text-muted-foreground">
-                                    Tax ({totals.taxRate}%)
-                                </dt>
-                                <dd>{formatMoney(totals.tax, currency)}</dd>
-                            </div>
-                        )}
-                        <div className="flex justify-between">
-                            <dt className="text-muted-foreground">Paid</dt>
-                            <dd>−{formatMoney(totals.paid, currency)}</dd>
-                        </div>
-                        <div className="flex justify-between border-t pt-1 font-medium">
-                            <dt>Balance due</dt>
-                            <dd>{formatMoney(totals.balance, currency)}</dd>
-                        </div>
-                    </dl>
-                </CardContent>
-            </CardPanel>
+            </section>
         </div>
     );
 }
