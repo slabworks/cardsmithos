@@ -113,7 +113,6 @@ class DashboardController extends Controller
             ->toBase()
             ->selectRaw('submission_id, SUM(amount) as total')
             ->groupBy('submission_id')
-            ->get()
             ->pluck('total', 'submission_id');
 
         $feesBySubmission = Card::query()
@@ -121,7 +120,6 @@ class DashboardController extends Controller
             ->toBase()
             ->selectRaw('submission_id, SUM(estimated_fee) as total')
             ->groupBy('submission_id')
-            ->get()
             ->pluck('total', 'submission_id');
 
         $paidBySubmission = Payment::query()
@@ -129,10 +127,9 @@ class DashboardController extends Controller
             ->toBase()
             ->selectRaw('submission_id, SUM(amount) as total')
             ->groupBy('submission_id')
-            ->get()
             ->pluck('total', 'submission_id');
 
-        $taxRate = (float) ($team->businessSettings?->tax_rate ?? 0);
+        $taxRate = (float) ($team->businessSettings->tax_rate ?? 0);
 
         foreach ($submissionPayments as $payment) {
             $fees = (float) ($feesBySubmission[$payment->submission_id] ?? 0);
