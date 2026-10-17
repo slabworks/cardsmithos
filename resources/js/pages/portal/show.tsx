@@ -20,6 +20,7 @@ type PortalCard = {
     id: number;
     name: string;
     tcgLabel: string;
+    collector_number: string | null;
     conditionBeforeLabel: string | null;
     conditionAfterLabel: string | null;
     customerUpdate: {
@@ -121,7 +122,12 @@ function PortalCardPanel({ card }: { card: PortalCard }) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                         <CardTitle>{card.name}</CardTitle>
-                        <CardDescription>{card.tcgLabel}</CardDescription>
+                        <CardDescription>
+                            {card.tcgLabel}
+                            {card.collector_number
+                                ? ` · ${card.collector_number}`
+                                : ''}
+                        </CardDescription>
                     </div>
                     <StatusBadge color={update.statusColor}>
                         {update.statusLabel}

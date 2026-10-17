@@ -9,6 +9,14 @@ import CardPhotoManager from '@/components/submissions/card-photo-manager';
 import FormDialog from '@/components/submissions/form-dialog';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import {
     Table,
     TableBody,
     TableCell,
@@ -87,7 +95,7 @@ export default function SubmissionCards({
                         form={storeCard.form(ids)}
                         title="Add card"
                         submitLabel="Add card"
-                        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                        className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
                         fields={({ errors }) => (
                             <CardFormFields
                                 errors={errors}
@@ -132,11 +140,38 @@ export default function SubmissionCards({
                                     <TableCell className="whitespace-normal">
                                         <div className="flex items-center gap-3">
                                             {card.imageUrl ? (
-                                                <img
-                                                    src={card.imageUrl}
-                                                    alt=""
-                                                    className="h-12 w-9 shrink-0 rounded object-cover"
-                                                />
+                                                <Dialog>
+                                                    <DialogTrigger asChild>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`View ${card.name}`}
+                                                            className="focus-visible:ring-ring shrink-0 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-hidden"
+                                                        >
+                                                            <img
+                                                                src={
+                                                                    card.imageUrl
+                                                                }
+                                                                alt=""
+                                                                className="h-12 w-9 rounded object-cover"
+                                                            />
+                                                        </button>
+                                                    </DialogTrigger>
+                                                    <DialogContent className="sm:max-w-md">
+                                                        <DialogHeader>
+                                                            <DialogTitle>
+                                                                {card.name}
+                                                            </DialogTitle>
+                                                            <DialogDescription>
+                                                                {card.tcgLabel}
+                                                            </DialogDescription>
+                                                        </DialogHeader>
+                                                        <img
+                                                            src={card.imageUrl}
+                                                            alt={card.name}
+                                                            className="mx-auto max-h-[70vh] w-auto rounded object-contain"
+                                                        />
+                                                    </DialogContent>
+                                                </Dialog>
                                             ) : null}
                                             <div className="min-w-0">
                                                 <div className="font-medium">
@@ -144,6 +179,9 @@ export default function SubmissionCards({
                                                 </div>
                                                 <div className="text-muted-foreground text-xs">
                                                     {card.tcgLabel}
+                                                    {card.collector_number
+                                                        ? ` · ${card.collector_number}`
+                                                        : ''}
                                                     {card.work_done
                                                         ? ` · ${card.work_done}`
                                                         : ''}
@@ -207,7 +245,7 @@ export default function SubmissionCards({
                                                 ])}
                                                 title="Edit card"
                                                 submitLabel="Save"
-                                                className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                                                className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
                                                 fields={({ errors }) => (
                                                     <>
                                                         <CardFormFields

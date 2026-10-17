@@ -51,6 +51,14 @@ class CatalogCard extends Model
     }
 
     /**
+     * The number printed on the card, falling back to the set index.
+     */
+    public function collectorNumber(): ?string
+    {
+        return $this->printed_number ?? $this->number;
+    }
+
+    /**
      * Short-lived URL for the stored front image, when the disk can sign one.
      */
     public function imageUrl(): ?string

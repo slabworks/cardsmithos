@@ -23,6 +23,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int|null $catalog_card_id
  * @property string $name
  * @property Tcg $tcg
+ * @property string|null $collector_number
  * @property string|null $work_done
  * @property CardStatus $status
  * @property CardCondition|null $condition_before
@@ -42,6 +43,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
     'catalog_card_id',
     'name',
     'tcg',
+    'collector_number',
     'work_done',
     'status',
     'condition_before',

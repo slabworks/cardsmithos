@@ -91,7 +91,7 @@ class CardController extends Controller
     }
 
     /**
-     * A catalog pick stores that card's name and game, not whatever was typed beside it.
+     * A catalog pick stores that card's name, game, and collector number.
      *
      * @param  array<string, mixed>  $attributes
      * @return array<string, mixed>
@@ -106,6 +106,7 @@ class CardController extends Controller
 
         $attributes['name'] = $catalogCard->name;
         $attributes['tcg'] = $catalogCard->game;
+        $attributes['collector_number'] = $catalogCard->collectorNumber();
         $attributes['catalog_card_id'] = $catalogCard->id;
 
         return $attributes;

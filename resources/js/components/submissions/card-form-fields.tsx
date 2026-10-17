@@ -13,6 +13,7 @@ type CatalogHit = {
     id: number;
     name: string;
     number: string | null;
+    printedNumber: string | null;
     language: string;
     set: string;
     releasedOn: string | null;
@@ -71,10 +72,16 @@ function isCatalogHit(value: unknown): value is CatalogHit {
     );
 }
 
+function collectorNumber(hit: CatalogHit): string {
+    return hit.printedNumber ?? hit.number ?? '';
+}
+
 function resultMeta(hit: CatalogHit): string {
     const year = hit.releasedOn?.slice(0, 4);
 
-    return [hit.set, hit.number, hit.language, year].filter(Boolean).join(' · ');
+    return [hit.set, hit.printedNumber ?? hit.number, hit.language, year]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 export default function CardFormFields({
@@ -95,8 +102,14 @@ export default function CardFormFields({
 
     const [name, setName] = useState(card?.name ?? '');
     const [tcg, setTcg] = useState(initialGame(card, tcgs));
+    const [collectorNumberValue, setCollectorNumberValue] = useState(
+        card?.collector_number ?? '',
+    );
     const [catalogCardId, setCatalogCardId] = useState<number | null>(
         card?.catalog_card_id ?? null,
+    );
+    const [catalogImageUrl, setCatalogImageUrl] = useState<string | null>(
+        card?.catalog_card_id ? (card.imageUrl ?? null) : null,
     );
     const [results, setResults] = useState<CatalogHit[]>([]);
     const [searched, setSearched] = useState(false);
@@ -160,7 +173,15 @@ export default function CardFormFields({
         rateType === 'hourly' ? (Number(minutes || 0) / 60) * hourly : flat;
 
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            {catalogImageUrl ? (
+                <img
+                    src={catalogImageUrl}
+                    alt={name}
+                    className="mx-auto w-40 shrink-0 rounded border object-contain sm:mx-0"
+                />
+            ) : null}
+            <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
             <FormField
                 id="card-name"
                 label="Card"
@@ -181,6 +202,7 @@ export default function CardFormFields({
                     onChange={(event) => {
                         setName(event.target.value);
                         setCatalogCardId(null);
+                        setCatalogImageUrl(null);
                         setSearched(false);
                     }}
                     placeholder="Charizard 4/102 Base Set"
@@ -206,7 +228,13 @@ export default function CardFormFields({
                                             onClick={() => {
                                                 setName(hit.name);
                                                 setTcg(hit.tcg);
+                                                setCollectorNumberValue(
+                                                    collectorNumber(hit),
+                                                );
                                                 setCatalogCardId(hit.id);
+                                                setCatalogImageUrl(
+                                                    hit.imageUrl,
+                                                );
                                                 setResults([]);
                                                 setSearched(false);
                                             }}
@@ -251,6 +279,7 @@ export default function CardFormFields({
                     onChange={(event) => {
                         setTcg(event.target.value);
                         setCatalogCardId(null);
+                        setCatalogImageUrl(null);
                         setSearched(false);
                     }}
                 >
@@ -260,6 +289,23 @@ export default function CardFormFields({
                         </option>
                     ))}
                 </NativeSelect>
+            </FormField>
+
+            <FormField
+                id="card-collector-number"
+                label="Collector number"
+                error={errors.collector_number}
+            >
+                <Input
+                    id="card-collector-number"
+                    name="collector_number"
+                    value={collectorNumberValue}
+                    onChange={(event) =>
+                        setCollectorNumberValue(event.target.value)
+                    }
+                    placeholder="4/102"
+                    autoComplete="off"
+                />
             </FormField>
 
             <FormField
@@ -408,6 +454,7 @@ export default function CardFormFields({
                     placeholder="Surface clean, corner press, edge whitening touch-up…"
                 />
             </FormField>
+            </div>
         </div>
     );
 }

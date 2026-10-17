@@ -199,6 +199,7 @@ export type Card = {
     name: string;
     tcg: string;
     tcgLabel: string;
+    collector_number: string | null;
     work_done: string | null;
     status: string;
     statusLabel: string;

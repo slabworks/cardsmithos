@@ -183,6 +183,7 @@ test('a catalog pick stores the catalog name on the submission card', function (
         ->post(route('submissions.cards.store', [$team, $submission]), [
             'name' => 'Wrong name',
             'tcg' => 'lorcana',
+            'collector_number' => '999',
             'catalog_card_id' => $charizard->id,
             'rate_type' => 'flat',
         ])
@@ -192,7 +193,46 @@ test('a catalog pick stores the catalog name on the submission card', function (
 
     expect($card->name)->toBe('Charizard')
         ->and($card->tcg)->toBe(Tcg::Pokemon)
+        ->and($card->collector_number)->toBe('4/102')
         ->and($card->catalog_card_id)->toBe($charizard->id);
+});
+
+test('a catalog pick uses the set index when the card has no printed number', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->withWaiver()->create();
+    $set = CatalogSet::factory()->create();
+    $card = CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'number' => '33',
+        'printed_number' => null,
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('submissions.cards.store', [$team, $submission]), [
+            'name' => 'Pikachu',
+            'tcg' => 'pokemon',
+            'catalog_card_id' => $card->id,
+            'rate_type' => 'flat',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($submission->cards()->firstOrFail()->collector_number)->toBe('33');
+});
+
+test('a typed collector number is stored when the card is not from the catalog', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+
+    $this->actingAs($user)
+        ->post(route('submissions.cards.store', [$user->currentTeam, $submission]), [
+            'name' => 'Charizard',
+            'tcg' => 'pokemon',
+            'collector_number' => '4/102',
+            'rate_type' => 'flat',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($submission->cards()->firstOrFail()->collector_number)->toBe('4/102');
 });
 
 test('a missing catalog card is rejected', function () {

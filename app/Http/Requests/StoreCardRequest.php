@@ -25,6 +25,7 @@ class StoreCardRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'tcg' => ['required', new Enum(Tcg::class)],
+            'collector_number' => ['nullable', 'string', 'max:255'],
             'catalog_card_id' => ['nullable', 'integer', 'exists:catalog_cards,id'],
             'work_done' => ['nullable', 'string', 'max:10000'],
             'status' => ['sometimes', 'required', new Enum(CardStatus::class)],
