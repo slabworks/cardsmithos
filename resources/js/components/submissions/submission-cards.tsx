@@ -13,6 +13,14 @@ import {
 } from '@/components/submissions/photo-counts';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import {
     Table,
     TableBody,
     TableCell,
@@ -37,6 +45,7 @@ type Props = Pick<
     | 'cards'
     | 'shop'
     | 'tcgs'
+    | 'catalogGames'
     | 'cardStatuses'
     | 'cardConditions'
     | 'rateTypes'
@@ -49,6 +58,7 @@ export default function SubmissionCards({
     cards,
     shop,
     tcgs,
+    catalogGames,
     cardStatuses,
     cardConditions,
     rateTypes,
@@ -89,11 +99,12 @@ export default function SubmissionCards({
                         form={storeCard.form(ids)}
                         title="Add card"
                         submitLabel="Add card"
-                        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                        className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
                         fields={({ errors }) => (
                             <CardFormFields
                                 errors={errors}
                                 tcgs={tcgs}
+                                catalogGames={catalogGames}
                                 cardStatuses={cardStatuses}
                                 cardConditions={cardConditions}
                                 rateTypes={rateTypes}
@@ -120,11 +131,12 @@ export default function SubmissionCards({
                             form={storeCard.form(ids)}
                             title="Add card"
                             submitLabel="Add card"
-                            className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                            className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
                             fields={({ errors }) => (
                                 <CardFormFields
                                     errors={errors}
                                     tcgs={tcgs}
+                                    catalogGames={catalogGames}
                                     cardStatuses={cardStatuses}
                                     cardConditions={cardConditions}
                                     rateTypes={rateTypes}
@@ -155,20 +167,63 @@ export default function SubmissionCards({
                             {cards.map((card) => (
                                 <TableRow key={card.id}>
                                     <TableCell className="whitespace-normal">
-                                        <div className="font-medium">
-                                            {card.name}
-                                        </div>
-                                        <div className="text-muted-foreground text-xs">
-                                            {card.tcgLabel}
-                                            {card.work_done
-                                                ? ` · ${card.work_done}`
-                                                : ''}
-                                        </div>
-                                        {card.customerUpdate.discussion ? (
-                                            <div className="text-xs text-amber-700 dark:text-amber-300">
-                                                Portal: things to discuss
+                                        <div className="flex items-center gap-3">
+                                            {card.imageUrl ? (
+                                                <Dialog>
+                                                    <DialogTrigger asChild>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`View ${card.name}`}
+                                                            className="focus-visible:ring-ring shrink-0 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-hidden"
+                                                        >
+                                                            <img
+                                                                src={
+                                                                    card.imageUrl
+                                                                }
+                                                                alt=""
+                                                                className="h-12 w-9 rounded object-cover"
+                                                            />
+                                                        </button>
+                                                    </DialogTrigger>
+                                                    <DialogContent className="sm:max-w-md">
+                                                        <DialogHeader>
+                                                            <DialogTitle>
+                                                                {card.name}
+                                                            </DialogTitle>
+                                                            <DialogDescription>
+                                                                {card.tcgLabel}
+                                                            </DialogDescription>
+                                                        </DialogHeader>
+                                                        <img
+                                                            src={card.imageUrl}
+                                                            alt={card.name}
+                                                            className="mx-auto max-h-[70vh] w-auto rounded object-contain"
+                                                        />
+                                                    </DialogContent>
+                                                </Dialog>
+                                            ) : null}
+                                            <div className="min-w-0">
+                                                <div className="font-medium">
+                                                    {card.name}
+                                                </div>
+                                                <div className="text-muted-foreground text-xs">
+                                                    {card.tcgLabel}
+                                                    {card.collector_number
+                                                        ? ` · ${card.collector_number}`
+                                                        : ''}
+                                                    {card.work_done
+                                                        ? ` · ${card.work_done}`
+                                                        : ''}
+                                                </div>
+                                                {card.customerUpdate
+                                                    .discussion ? (
+                                                    <div className="text-xs text-amber-700 dark:text-amber-300">
+                                                        Portal: things to
+                                                        discuss
+                                                    </div>
+                                                ) : null}
                                             </div>
-                                        ) : null}
+                                        </div>
                                     </TableCell>
                                     <TableCell>
                                         <StatusBadge color={card.statusColor}>
@@ -236,13 +291,16 @@ export default function SubmissionCards({
                                                 ])}
                                                 title="Edit card"
                                                 submitLabel="Save"
-                                                className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                                                className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
                                                 fields={({ errors }) => (
                                                     <>
                                                         <CardFormFields
                                                             card={card}
                                                             errors={errors}
                                                             tcgs={tcgs}
+                                                            catalogGames={
+                                                                catalogGames
+                                                            }
                                                             cardStatuses={
                                                                 cardStatuses
                                                             }

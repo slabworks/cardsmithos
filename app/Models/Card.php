@@ -20,8 +20,10 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 /**
  * @property int $id
  * @property int $submission_id
+ * @property int|null $catalog_card_id
  * @property string $name
  * @property Tcg $tcg
+ * @property string|null $collector_number
  * @property string|null $work_done
  * @property CardStatus $status
  * @property CardCondition|null $condition_before
@@ -33,12 +35,15 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Submission $submission
+ * @property-read CatalogCard|null $catalogCard
  * @property-read CardCustomerUpdate $customerUpdate
  */
 #[Fillable([
     'submission_id',
+    'catalog_card_id',
     'name',
     'tcg',
+    'collector_number',
     'work_done',
     'status',
     'condition_before',
@@ -76,6 +81,14 @@ class Card extends Model implements HasMedia
     public function submission(): BelongsTo
     {
         return $this->belongsTo(Submission::class);
+    }
+
+    /**
+     * @return BelongsTo<CatalogCard, $this>
+     */
+    public function catalogCard(): BelongsTo
+    {
+        return $this->belongsTo(CatalogCard::class);
     }
 
     /**

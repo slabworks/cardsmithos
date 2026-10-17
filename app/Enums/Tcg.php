@@ -13,6 +13,7 @@ enum Tcg: string
     case Riftbound = 'riftbound';
     case Magic = 'magic';
     case Lorcana = 'lorcana';
+    case Gundam = 'gundam';
     case YuGiOh = 'yugioh';
     case Sports = 'sports';
     case Other = 'other';
@@ -25,6 +26,7 @@ enum Tcg: string
             self::Riftbound => 'Riftbound',
             self::Magic => 'Magic: The Gathering',
             self::Lorcana => 'Disney Lorcana',
+            self::Gundam => 'Gundam',
             self::YuGiOh => 'Yu-Gi-Oh!',
             self::Sports => 'Sports',
             self::Other => 'Other',
