@@ -12,14 +12,11 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
-import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import PendingInvitationsModal from '@/components/pending-invitations-modal';
-import { StatusBadge } from '@/components/status-badge';
-import TableOpenCell from '@/components/table-open-cell';
+import SubmissionsTable from '@/components/submissions/submissions-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card as CardPanel,
@@ -27,22 +24,14 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 import { dashboard } from '@/routes';
 import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as expenses } from '@/routes/expenses';
 import { index as payments } from '@/routes/payments';
-import { create, index, show } from '@/routes/submissions';
+import { create, index } from '@/routes/submissions';
 import { index as waivers } from '@/routes/waivers';
 import type {
     DashboardInvitation,
@@ -218,85 +207,10 @@ export default function Dashboard({
                             }
                         />
                     ) : (
-                        <div className="rounded-xl border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>#</TableHead>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Waiver</TableHead>
-                                        <TableHead className="text-right">
-                                            Cards
-                                        </TableHead>
-                                        <TableHead>Created</TableHead>
-                                        <TableHead className="w-24">
-                                            <span className="sr-only">
-                                                Actions
-                                            </span>
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {recentSubmissions.map((submission) => (
-                                        <ClickableTableRow
-                                            key={submission.id}
-                                            href={show([slug, submission.id])}
-                                        >
-                                            <TableCell>
-                                                <Link
-                                                    href={show([
-                                                        slug,
-                                                        submission.id,
-                                                    ])}
-                                                    className="font-medium hover:underline"
-                                                >
-                                                    #{submission.id}
-                                                </Link>
-                                            </TableCell>
-                                            <TableCell>
-                                                {submission.customer?.name ??
-                                                    '—'}
-                                            </TableCell>
-                                            <TableCell>
-                                                <StatusBadge
-                                                    color={
-                                                        submission.statusColor
-                                                    }
-                                                >
-                                                    {submission.statusLabel}
-                                                </StatusBadge>
-                                            </TableCell>
-                                            <TableCell>
-                                                {submission.waiverSigned ? (
-                                                    <Badge variant="secondary">
-                                                        Signed
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant="outline">
-                                                        Unsigned
-                                                    </Badge>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {submission.cardsCount}
-                                            </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {formatDate(
-                                                    submission.createdAt,
-                                                )}
-                                            </TableCell>
-                                            <TableOpenCell
-                                                href={show([
-                                                    slug,
-                                                    submission.id,
-                                                ])}
-                                            />
-                                        </ClickableTableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                        <SubmissionsTable
+                            submissions={recentSubmissions}
+                            slug={slug}
+                        />
                     )}
                 </section>
             </div>

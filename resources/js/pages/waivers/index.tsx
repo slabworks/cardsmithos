@@ -1,5 +1,6 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { FileSignature, Plus, Search } from 'lucide-react';
+import { useState } from 'react';
 import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
@@ -18,6 +19,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
+import { useDebouncedVisit } from '@/hooks/use-debounced-visit';
 import { formatDate } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
 import { create, index, show } from '@/routes/waivers';
@@ -25,13 +27,28 @@ import type { Option, Paginated, Waiver } from '@/types';
 
 type Props = {
     waivers: Paginated<Waiver>;
-    filters: { status: string | null; packageCode: string | null };
+    filters: { status: string | null; search: string | null };
     statuses: Option[];
 };
 
+function waiversUrl(
+    slug: string,
+    next: { status?: string; search?: string },
+): string {
+    return index.url(slug, {
+        query: {
+            ...(next.status ? { status: next.status } : {}),
+            ...(next.search ? { search: next.search } : {}),
+        },
+    });
+}
+
 export default function WaiversIndex({ waivers, filters, statuses }: Props) {
     const slug = useCurrentTeamSlug();
-    const filtering = Boolean(filters.status || filters.packageCode);
+    const { schedule, flush } = useDebouncedVisit();
+    const [status, setStatus] = useState(filters.status ?? '');
+    const [search, setSearch] = useState(filters.search ?? '');
+    const filtering = Boolean(status || search);
 
     return (
         <>
@@ -50,39 +67,57 @@ export default function WaiversIndex({ waivers, filters, statuses }: Props) {
                     </Button>
                 </div>
 
-                <Form
-                    {...index.form.get(slug)}
-                    className="flex flex-wrap items-center gap-2"
-                    options={{ preserveState: true, replace: true }}
-                >
+                <div className="flex flex-wrap items-center gap-2">
                     <div className="w-44">
                         <NativeSelect
                             name="status"
-                            defaultValue={filters.status ?? ''}
+                            value={status}
                             aria-label="Status"
+                            onChange={(event) => {
+                                const next = event.target.value;
+                                setStatus(next);
+                                flush(
+                                    waiversUrl(slug, {
+                                        status: next,
+                                        search,
+                                    }),
+                                );
+                            }}
                         >
                             <option value="">All waivers</option>
-                            {statuses.map((status) => (
-                                <option key={status.value} value={status.value}>
-                                    {status.label}
+                            {statuses.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {item.label}
                                 </option>
                             ))}
                         </NativeSelect>
                     </div>
-                    <div className="relative w-56">
+                    <div className="relative w-72">
                         <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                         <Input
-                            name="package_code"
-                            defaultValue={filters.packageCode ?? ''}
-                            placeholder="Package code"
-                            aria-label="Package code"
-                            className="pl-9 font-mono uppercase"
+                            name="search"
+                            value={search}
+                            placeholder="Name or package code"
+                            aria-label="Search name or package code"
+                            className="pl-9"
+                            onChange={(event) => {
+                                const next = event.target.value;
+                                setSearch(next);
+                                schedule(
+                                    waiversUrl(slug, {
+                                        status,
+                                        search: next,
+                                    }),
+                                );
+                            }}
                         />
                     </div>
-                    <Button type="submit" variant="outline">
-                        Filter
-                    </Button>
-                </Form>
+                    {filtering ? (
+                        <Button variant="ghost" asChild>
+                            <Link href={index(slug)}>Clear</Link>
+                        </Button>
+                    ) : null}
+                </div>
 
                 {waivers.data.length === 0 ? (
                     <EmptyState

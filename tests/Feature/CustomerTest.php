@@ -270,7 +270,7 @@ test('a teammate can view a customer with their submissions', function () {
             ->component('customers/show')
             ->where('customer.id', $customer->id)
             ->has('waivers', 0)
-            ->has('submissions', 1));
+            ->has('submissions.data', 1));
 });
 
 test('a teammate can update a customer', function () {

@@ -1,12 +1,16 @@
-import { Layers, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { Images, Layers, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { StatusBadge } from '@/components/status-badge';
 import CardCustomerFacingFields from '@/components/submissions/card-customer-facing-fields';
 import CardFormFields from '@/components/submissions/card-form-fields';
-import CardPhotoManager from '@/components/submissions/card-photo-manager';
 import FormDialog from '@/components/submissions/form-dialog';
+import {
+    openIssueCount,
+    photoCount,
+} from '@/components/submissions/photo-counts';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -32,6 +36,7 @@ import {
     store as storeCard,
     update as updateCard,
 } from '@/routes/submissions/cards';
+import { index as photosIndex } from '@/routes/submissions/cards/photos';
 import type { SubmissionWorkspaceProps } from '@/types';
 
 type Props = Pick<
@@ -58,7 +63,6 @@ export default function SubmissionCards({
     cardConditions,
     rateTypes,
     customerCardStatuses,
-    customerPhotoKinds,
 }: Props) {
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
@@ -117,6 +121,31 @@ export default function SubmissionCards({
                     icon={Layers}
                     title="No cards yet"
                     description="Add each card the customer sent in."
+                    action={
+                        <FormDialog
+                            trigger={
+                                <Button size="sm">
+                                    <Plus /> Add card
+                                </Button>
+                            }
+                            form={storeCard.form(ids)}
+                            title="Add card"
+                            submitLabel="Add card"
+                            className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
+                            fields={({ errors }) => (
+                                <CardFormFields
+                                    errors={errors}
+                                    tcgs={tcgs}
+                                    catalogGames={catalogGames}
+                                    cardStatuses={cardStatuses}
+                                    cardConditions={cardConditions}
+                                    rateTypes={rateTypes}
+                                    waiverSigned={waiverSigned}
+                                    shop={shop}
+                                />
+                            )}
+                        />
+                    }
                 />
             ) : (
                 <div className="rounded-xl border">
@@ -219,12 +248,28 @@ export default function SubmissionCards({
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <CardPhotoManager
-                                            slug={slug}
-                                            submissionId={submission.id}
-                                            card={card}
-                                            kinds={customerPhotoKinds}
-                                        />
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            asChild
+                                        >
+                                            <Link
+                                                href={photosIndex.url([
+                                                    slug,
+                                                    submission.id,
+                                                    card.id,
+                                                ])}
+                                            >
+                                                <Images />
+                                                Photos
+                                                {photoCount(card) > 0
+                                                    ? ` (${photoCount(card)})`
+                                                    : ''}
+                                                {openIssueCount(card) > 0
+                                                    ? ` · ${openIssueCount(card)} open`
+                                                    : ''}
+                                            </Link>
+                                        </Button>
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end gap-1">

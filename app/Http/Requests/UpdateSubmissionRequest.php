@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\SubmissionStatus;
+use App\Models\Customer;
 use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -41,13 +42,44 @@ class UpdateSubmissionRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             /** @var Submission $submission */
             $submission = $this->route('submission');
-            $status = SubmissionStatus::tryFrom((string) $this->input('status'));
+            /** @var Team $team */
+            $team = $this->route('current_team');
 
-            if ($status?->requiresSignedWaiver() && ! $submission->hasSignedWaiver()) {
-                $validator->errors()->add('status', 'The customer must sign the service waiver before work can start.');
+            $status = $this->filled('status')
+                ? SubmissionStatus::tryFrom((string) $this->input('status'))
+                : $submission->status;
+
+            $customer = $submission->customer;
+            $customerIdChanged = false;
+
+            if ($this->filled('customer_id')) {
+                $incomingId = (int) $this->input('customer_id');
+                $customerIdChanged = $incomingId !== $submission->customer_id;
+                $customer = Customer::query()
+                    ->where('team_id', $team->id)
+                    ->find($incomingId) ?? $customer;
             }
+
+            if (! $status?->requiresSignedWaiver() || $customer->hasSignedWaiver()) {
+                return;
+            }
+
+            if ($customerIdChanged) {
+                $validator->errors()->add(
+                    'customer_id',
+                    'The new customer must sign the service waiver before they can take over a submission that is in progress or complete.',
+                );
+
+                return;
+            }
+
+            $validator->errors()->add('status', 'The customer must sign the service waiver before work can start.');
         });
     }
 }

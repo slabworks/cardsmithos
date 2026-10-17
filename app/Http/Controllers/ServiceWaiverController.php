@@ -29,11 +29,21 @@ class ServiceWaiverController extends Controller
         Gate::authorize('viewAny', ServiceWaiver::class);
 
         $status = (string) $request->query('status', '');
-        $packageCode = ServiceWaiver::normalizePackageCode((string) $request->query('package_code', ''));
+        $search = trim((string) $request->query('search', ''));
+        $packageCode = ServiceWaiver::normalizePackageCode($search);
 
         $waivers = $current_team->serviceWaivers()
             ->with('customer')
-            ->when($packageCode !== '', fn ($query) => $query->where('package_code', 'like', '%'.$packageCode.'%'))
+            ->when($search !== '', function ($query) use ($search, $packageCode) {
+                $query->where(function ($query) use ($search, $packageCode) {
+                    $query->where('signer_name', 'like', '%'.$search.'%')
+                        ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', '%'.$search.'%'));
+
+                    if ($packageCode !== '') {
+                        $query->orWhere('package_code', 'like', '%'.$packageCode.'%');
+                    }
+                });
+            })
             ->when($status === 'unsigned', fn ($query) => $query
                 ->whereNull('signed_at')
                 ->where('expires_at', '>=', now()))
@@ -52,7 +62,7 @@ class ServiceWaiverController extends Controller
             'waivers' => $waivers,
             'filters' => [
                 'status' => $status !== '' ? $status : null,
-                'packageCode' => $packageCode !== '' ? $packageCode : null,
+                'search' => $search !== '' ? $search : null,
             ],
             'statuses' => [
                 ['value' => 'unsigned', 'label' => 'Unsigned'],

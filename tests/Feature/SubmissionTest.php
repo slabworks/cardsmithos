@@ -149,6 +149,54 @@ test('a submission can move into progress once the waiver is signed', function (
         ->and($submission->notes)->toBe('Started.');
 });
 
+test('an in-progress submission cannot move to a customer without a signed waiver', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->withSignedWaiver()->status(SubmissionStatus::InProgress)->create();
+    $unsigned = Customer::factory()->for($team)->create();
+
+    $this->actingAs($user)
+        ->patch(route('submissions.update', [$team, $submission]), [
+            'customer_id' => $unsigned->id,
+        ])
+        ->assertSessionHasErrors('customer_id');
+
+    expect($submission->fresh())
+        ->customer_id->toBe($submission->customer_id)
+        ->status->toBe(SubmissionStatus::InProgress);
+});
+
+test('a pending submission can move to a customer without a signed waiver', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->withWaiver()->create();
+    $unsigned = Customer::factory()->for($team)->create();
+
+    $this->actingAs($user)
+        ->patch(route('submissions.update', [$team, $submission]), [
+            'customer_id' => $unsigned->id,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($submission->fresh()->customer_id)->toBe($unsigned->id);
+});
+
+test('an in-progress submission can move to another customer with a signed waiver', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->withSignedWaiver()->status(SubmissionStatus::InProgress)->create();
+    $signed = Customer::factory()->for($team)->create();
+    ServiceWaiver::factory()->forCustomer($signed)->signed()->create();
+
+    $this->actingAs($user)
+        ->patch(route('submissions.update', [$team, $submission]), [
+            'customer_id' => $signed->id,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($submission->fresh()->customer_id)->toBe($signed->id);
+});
+
 test('a submission can be cancelled without a signed waiver', function () {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();

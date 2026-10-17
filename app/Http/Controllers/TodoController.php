@@ -32,6 +32,7 @@ class TodoController extends Controller
             ->whereNotNull('completed_at')
             ->latest('completed_at')
             ->orderByDesc('id')
+            ->limit(50)
             ->get();
 
         return Inertia::render('todos/index', [

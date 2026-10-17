@@ -191,7 +191,10 @@ function PortalCardPanel({ card }: { card: PortalCard }) {
                                                 className="size-24 overflow-hidden rounded-md border"
                                             >
                                                 <img
-                                                    src={photo.url}
+                                                    src={
+                                                        photo.thumbUrl ??
+                                                        photo.url
+                                                    }
                                                     alt={photo.name}
                                                     className="size-full object-cover"
                                                 />

@@ -115,7 +115,7 @@ class SubmissionController extends Controller
                 'hourlyRate' => $settings?->hourly_rate,
                 'defaultFixedRate' => $settings?->default_fixed_rate,
             ],
-            'customers' => $this->customerOptions($current_team),
+            'customers' => Inertia::defer(fn () => $this->customerOptions($current_team)),
             ...$this->workflowOptions(),
         ]);
     }

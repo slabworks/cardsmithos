@@ -1,34 +1,54 @@
-import { Head, Link, useRemember } from '@inertiajs/react';
-import { Check, Copy, FileText, RefreshCw, Trash2 } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    Check,
+    ChevronDown,
+    Copy,
+    FileText,
+    Plus,
+    RefreshCw,
+    Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import Heading from '@/components/heading';
 import { StatusBadge } from '@/components/status-badge';
+import FormDialog from '@/components/submissions/form-dialog';
+import PaymentFormFields from '@/components/submissions/payment-form-fields';
 import SubmissionBilling from '@/components/submissions/submission-billing';
 import SubmissionCards from '@/components/submissions/submission-cards';
 import SubmissionDetails from '@/components/submissions/submission-details';
 import SubmissionShipping from '@/components/submissions/submission-shipping';
-import WorkspaceTabs from '@/components/submissions/workspace-tabs';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate, formatMoney } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
 import { destroy, index, show } from '@/routes/submissions';
 import { create as createInvoice } from '@/routes/submissions/invoice';
+import { store as storePayment } from '@/routes/submissions/payments';
 import { store as regeneratePortalLink } from '@/routes/submissions/portal-link';
 import { create as createWaiver } from '@/routes/waivers';
 import type { SubmissionSummary, SubmissionWorkspaceProps } from '@/types';
 
 export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
-    const { submission, customer, cards, shipments, totals, shop } = props;
+    const {
+        submission,
+        customer,
+        cards,
+        shipments,
+        totals,
+        shop,
+        paymentMethods,
+    } = props;
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
     const waiverSigned = submission.waiverSigned;
-    const [activeTab, setActiveTab] = useRemember(
-        'cards',
-        `submission:${submission.id}:tab`,
-    );
 
     return (
         <>
@@ -102,7 +122,7 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
                     </Alert>
                 ) : null}
 
-                <div className="bg-muted/30 flex flex-wrap gap-x-6 gap-y-2 rounded-xl border px-4 py-3 text-sm">
+                <div className="bg-muted/30 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border px-4 py-3 text-sm">
                     <span>
                         <strong>{cards.length}</strong> cards
                     </span>
@@ -115,54 +135,69 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
                     <span className="text-muted-foreground">
                         {waiverSigned ? 'Waiver signed' : 'Waiver needed'}
                     </span>
+                    <span className="text-muted-foreground">
+                        {shipments.length} shipment
+                        {shipments.length === 1 ? '' : 's'}
+                    </span>
+                    <FormDialog
+                        trigger={
+                            <Button size="sm" variant="outline">
+                                <Plus /> Record payment
+                            </Button>
+                        }
+                        form={storePayment.form(ids)}
+                        title="Record payment"
+                        submitLabel="Record"
+                        fields={({ errors }) => (
+                            <PaymentFormFields
+                                errors={errors}
+                                paymentMethods={paymentMethods}
+                                suggestedAmount={
+                                    Number(totals.balance) > 0
+                                        ? totals.balance
+                                        : undefined
+                                }
+                            />
+                        )}
+                    />
                 </div>
-                <WorkspaceTabs
-                    label="Submission sections"
-                    value={activeTab}
-                    onValueChange={setActiveTab}
-                    tabs={[
-                        {
-                            value: 'cards',
-                            label: `Cards (${cards.length})`,
-                            content: <SubmissionCards {...props} />,
-                        },
-                        {
-                            value: 'details',
-                            label: 'Details',
-                            content: (
-                                <div className="space-y-6">
-                                    <SubmissionDetails {...props} />
-                                    <div className="flex justify-end">
-                                        {' '}
-                                        <ConfirmDeleteDialog
-                                            form={destroy.form(ids)}
-                                            title="Delete this submission?"
-                                            description="Cards, photos, payments, and shipments in it will be deleted."
-                                        >
-                                            <Button variant="destructive">
-                                                <Trash2 /> Delete
-                                            </Button>
-                                        </ConfirmDeleteDialog>
-                                    </div>
-                                </div>
-                            ),
-                        },
-                        {
-                            value: 'billing',
-                            label: 'Billing',
-                            content: <SubmissionBilling {...props} />,
-                        },
-                        {
-                            value: 'shipping',
-                            label: `Shipping (${shipments.length})`,
-                            content: <SubmissionShipping {...props} />,
-                        },
-                    ]}
-                />
+
+                <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <SubmissionCards {...props} />
+
+                    <aside className="flex flex-col gap-6">
+                        <SubmissionBilling {...props} />
+                        <SubmissionShipping {...props} />
+                    </aside>
+                </div>
+
+                <Collapsible>
+                    <CollapsibleTrigger asChild>
+                        <Button variant="ghost" className="px-0">
+                            <ChevronDown />
+                            Details and danger zone
+                        </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="mt-4 space-y-6">
+                        <SubmissionDetails {...props} />
+                        <div className="flex justify-end">
+                            <ConfirmDeleteDialog
+                                form={destroy.form(ids)}
+                                title="Delete this submission?"
+                                description="Cards, photos, payments, and shipments in it will be deleted."
+                            >
+                                <Button variant="destructive">
+                                    <Trash2 /> Delete
+                                </Button>
+                            </ConfirmDeleteDialog>
+                        </div>
+                    </CollapsibleContent>
+                </Collapsible>
             </div>
         </>
     );
 }
+
 function CopyPortalLinkButton({ url }: { url: string }) {
     const [copied, setCopied] = useState(false);
 
@@ -171,9 +206,14 @@ function CopyPortalLinkButton({ url }: { url: string }) {
             type="button"
             variant="outline"
             onClick={async () => {
-                await navigator.clipboard.writeText(url);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
+                try {
+                    await navigator.clipboard.writeText(url);
+                    setCopied(true);
+                    toast.success('Portal link copied');
+                    setTimeout(() => setCopied(false), 1500);
+                } catch {
+                    toast.error('Could not copy link');
+                }
             }}
         >
             {copied ? <Check /> : <Copy />}
