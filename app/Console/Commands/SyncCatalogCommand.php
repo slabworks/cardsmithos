@@ -82,7 +82,7 @@ class SyncCatalogCommand extends Command
     {
         $limit = $this->option('limit');
 
-        if ($limit === null || $limit === false || $limit === '') {
+        if ($limit === null || $limit === '') {
             return null;
         }
 

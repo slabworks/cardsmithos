@@ -5,6 +5,7 @@ namespace App\Catalog;
 use App\Enums\Tcg;
 use App\Models\CatalogCard;
 use App\Models\CatalogSet;
+use Carbon\Exceptions\InvalidFormatException;
 use Closure;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -244,7 +245,7 @@ class SyncCatalog
     private function imageMime(Response $response): string
     {
         $header = $response->header('Content-Type');
-        $mime = strtolower(trim(explode(';', is_string($header) ? $header : '')[0]));
+        $mime = strtolower(trim(explode(';', $header)[0]));
 
         return in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)
             ? $mime
@@ -257,9 +258,11 @@ class SyncCatalog
             return null;
         }
 
-        $date = Carbon::createFromFormat('Y/m/d', $value);
-
-        return $date === false ? null : $date->toDateString();
+        try {
+            return Carbon::createFromFormat('Y/m/d', $value)?->toDateString();
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 
     private function nullableString(mixed $value): ?string

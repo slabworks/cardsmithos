@@ -215,7 +215,8 @@ export default function SubmissionCards({
                                                         ? ` · ${card.work_done}`
                                                         : ''}
                                                 </div>
-                                                {card.customerUpdate.discussion ? (
+                                                {card.customerUpdate
+                                                    .discussion ? (
                                                     <div className="text-xs text-amber-700 dark:text-amber-300">
                                                         Portal: things to
                                                         discuss
