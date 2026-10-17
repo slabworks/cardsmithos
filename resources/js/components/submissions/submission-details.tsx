@@ -25,7 +25,7 @@ export default function SubmissionDetails({
     submission,
     customer,
     waiver,
-    customers,
+    customers = [],
     submissionStatuses,
 }: Props) {
     const slug = useCurrentTeamSlug();
@@ -82,15 +82,27 @@ export default function SubmissionDetails({
                                         id="customer_id"
                                         name="customer_id"
                                         defaultValue={String(customer.id)}
+                                        disabled={customers.length === 0}
+                                        className={
+                                            customers.length === 0
+                                                ? 'animate-pulse'
+                                                : undefined
+                                        }
                                     >
-                                        {customers.map((option) => (
-                                            <option
-                                                key={option.id}
-                                                value={option.id}
-                                            >
-                                                {option.name}
+                                        {customers.length === 0 ? (
+                                            <option value={customer.id}>
+                                                {customer.name}
                                             </option>
-                                        ))}
+                                        ) : (
+                                            customers.map((option) => (
+                                                <option
+                                                    key={option.id}
+                                                    value={option.id}
+                                                >
+                                                    {option.name}
+                                                </option>
+                                            ))
+                                        )}
                                     </NativeSelect>
                                 </FormField>
                                 <FormField

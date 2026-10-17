@@ -3,6 +3,7 @@ import { FileSignature, Package, Pencil, Plus } from 'lucide-react';
 import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
+import { Pagination } from '@/components/pagination';
 import { StatusBadge } from '@/components/status-badge';
 import TableOpenCell from '@/components/table-open-cell';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,7 @@ import {
     show as showSubmission,
 } from '@/routes/submissions';
 import { create as createWaiver, show as showWaiver } from '@/routes/waivers';
-import type { Customer, StatusColor } from '@/types';
+import type { Customer, Paginated, StatusColor } from '@/types';
 
 type SubmissionRow = {
     id: number;
@@ -49,7 +50,7 @@ type WaiverRow = {
 type Props = {
     customer: Customer;
     waivers: WaiverRow[];
-    submissions: SubmissionRow[];
+    submissions: Paginated<SubmissionRow>;
 };
 
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
@@ -258,7 +259,7 @@ export default function CustomersShow({
 
                 <section className="space-y-3">
                     <Heading variant="small" title="Submissions" />
-                    {submissions.length === 0 ? (
+                    {submissions.total === 0 ? (
                         <EmptyState
                             icon={Package}
                             title="No submissions yet"
@@ -283,7 +284,7 @@ export default function CustomersShow({
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {submissions.map((submission) => (
+                                    {submissions.data.map((submission) => (
                                         <ClickableTableRow
                                             key={submission.id}
                                             href={showSubmission([
@@ -331,6 +332,7 @@ export default function CustomersShow({
                             </Table>
                         </div>
                     )}
+                    <Pagination paginator={submissions} />
                 </section>
             </div>
         </>

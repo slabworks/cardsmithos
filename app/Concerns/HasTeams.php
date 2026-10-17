@@ -122,6 +122,10 @@ trait HasTeams
      */
     public function teamRole(Team $team): ?TeamRole
     {
+        if ($this->relationLoaded('teamMemberships')) {
+            return $this->teamMemberships->firstWhere('team_id', $team->id)?->role;
+        }
+
         return $this->teamMemberships()
             ->where('team_id', $team->id)
             ->first()
@@ -135,6 +139,8 @@ trait HasTeams
      */
     public function toUserTeams(bool $includeCurrent = false): Collection
     {
+        $this->loadMissing('teamMemberships');
+
         return $this->teams()
             ->get()
             ->map(fn (Team $team) => ! $includeCurrent && $this->isCurrentTeam($team) ? null : $this->toUserTeam($team))

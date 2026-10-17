@@ -128,6 +128,8 @@ Route::prefix('{current_team}')
             ->name('submissions.portal-link.store');
 
         Route::resource('submissions.cards', CardController::class)->only(['store', 'update', 'destroy']);
+        Route::get('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'index'])
+            ->name('submissions.cards.photos.index');
         Route::post('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'store'])->name('submissions.cards.photos.store');
         Route::delete('submissions/{submission}/cards/{card}/photos/{media}', [CardPhotoController::class, 'destroy'])
             ->name('submissions.cards.photos.destroy');

@@ -101,6 +101,13 @@ class Card extends Model implements HasMedia
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
     }
 
+    public function registerMediaConversions(?\Spatie\MediaLibrary\MediaCollections\Models\Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')
+            ->nonQueued()
+            ->width(400);
+    }
+
     /**
      * Apply the shop's rate to this card unless the fee was entered by hand.
      */

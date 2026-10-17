@@ -255,7 +255,7 @@ test('a teammate sees only their shop waivers and can filter unsigned ones', fun
             ->has('waivers.data', 1)
             ->where('waivers.data.0.status', 'unsigned')
             ->where('filters.status', 'unsigned')
-            ->where('filters.packageCode', null));
+            ->where('filters.search', null));
 });
 
 test('a teammate can find a waiver by its package code', function () {
@@ -271,14 +271,71 @@ test('a teammate can find a waiver by its package code', function () {
     ]);
 
     $this->actingAs($user)
-        ->get(route('waivers.index', [$team, 'package_code' => 'yet7-kvfd']))
+        ->get(route('waivers.index', [$team, 'search' => 'yet7-kvfd']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('waivers/index')
             ->has('waivers.data', 1)
             ->where('waivers.data.0.id', $match->id)
             ->where('waivers.data.0.packageCode', 'YET7-KVFD')
-            ->where('filters.packageCode', 'YET7KVFD'));
+            ->where('filters.search', 'yet7-kvfd'));
+});
+
+test('a teammate can find a waiver by the customer name or the name on the signed waiver', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $customer = Customer::factory()->for($team)->create(['name' => 'Casey Ng']);
+    $byCustomer = ServiceWaiver::factory()->signed()->forCustomer($customer)->create([
+        'signer_name' => 'Alex Rivera',
+    ]);
+    $bySigner = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'signer_name' => 'Sam Patel',
+    ]);
+    ServiceWaiver::factory()->signed()->forCustomer(
+        Customer::factory()->for($team)->create(['name' => 'Jordan Blake']),
+    )->create([
+        'signer_name' => 'Riley Chen',
+    ]);
+    ServiceWaiver::factory()->signed()->create([
+        'signer_name' => 'Casey Ng',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('waivers.index', [$team, 'search' => 'casey']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('waivers.data', 1)
+            ->where('waivers.data.0.id', $byCustomer->id)
+            ->where('filters.search', 'casey'));
+
+    $this->actingAs($user)
+        ->get(route('waivers.index', [$team, 'search' => 'sam pat']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('waivers.data', 1)
+            ->where('waivers.data.0.id', $bySigner->id));
+});
+
+test('a name search stays inside the selected status and the current shop', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $customer = Customer::factory()->for($team)->create(['name' => 'Pat Lee']);
+    ServiceWaiver::factory()->forCustomer($customer)->create();
+    ServiceWaiver::factory()->signed()->forCustomer($customer)->create([
+        'signer_name' => 'Pat Lee',
+    ]);
+    ServiceWaiver::factory()->signed()->create([
+        'signer_name' => 'Pat Lee',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('waivers.index', [$team, 'status' => 'unsigned', 'search' => 'Pat']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('waivers.data', 1)
+            ->where('waivers.data.0.status', 'unsigned')
+            ->where('waivers.data.0.customer.name', 'Pat Lee'));
 });
 
 test('a teammate can assign an unassigned waiver to a customer', function () {
