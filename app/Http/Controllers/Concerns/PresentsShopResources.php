@@ -182,6 +182,7 @@ trait PresentsShopResources
                 'id' => $media->id,
                 'name' => $media->name,
                 'url' => $this->cardPhotoUrl($media),
+                'thumbUrl' => $this->cardPhotoConversionUrl($media, 'thumb') ?? $this->cardPhotoUrl($media),
                 'size' => $media->size,
             ];
 
@@ -210,17 +211,27 @@ trait PresentsShopResources
         })->all());
     }
 
-    protected function cardPhotoUrl(Media $media): string
+    protected function cardPhotoUrl(Media $media, string $conversion = ''): string
     {
         $disk = Storage::disk($media->disk);
 
         if ($disk->providesTemporaryUrls()) {
             return $media->getTemporaryUrl(
                 now()->addMinutes((int) config('media-library.temporary_url_default_lifetime')),
+                $conversion,
             );
         }
 
-        return $media->getUrl();
+        return $media->getUrl($conversion);
+    }
+
+    protected function cardPhotoConversionUrl(Media $media, string $conversion): ?string
+    {
+        if (! $media->hasGeneratedConversion($conversion)) {
+            return null;
+        }
+
+        return $this->cardPhotoUrl($media, $conversion);
     }
 
     /**

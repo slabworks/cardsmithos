@@ -38,7 +38,7 @@ export default function CardPhotos({
                             onClick={() => onAnnotate(photo)}
                         >
                             <img
-                                src={photo.url}
+                                src={photo.thumbUrl ?? photo.url}
                                 alt=""
                                 className="size-full object-contain"
                                 loading="lazy"
