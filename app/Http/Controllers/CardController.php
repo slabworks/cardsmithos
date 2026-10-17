@@ -95,7 +95,11 @@ class CardController extends Controller
      */
     private function startWorkIfNeeded(Submission $submission, Card $card): void
     {
-        if ($submission->status === SubmissionStatus::Pending && $card->status->requiresSignedWaiver()) {
+        if (
+            $submission->status === SubmissionStatus::Pending
+            && $card->status->requiresSignedWaiver()
+            && $submission->hasSignedWaiver()
+        ) {
             $submission->update(['status' => SubmissionStatus::InProgress]);
         }
     }
