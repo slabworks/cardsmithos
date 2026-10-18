@@ -20,19 +20,30 @@ class CatalogCardController extends Controller
             return response()->json(['cards' => []]);
         }
 
-        $like = '%'.addcslashes($term, '%_\\').'%';
+        $tokens = preg_split('/\s+/', $term, -1, PREG_SPLIT_NO_EMPTY);
+
+        if ($tokens === false || $tokens === []) {
+            return response()->json(['cards' => []]);
+        }
 
         $cards = CatalogCard::query()
             ->with('catalogSet')
-            ->where('game', $game)
-            ->where(function (Builder $query) use ($like): void {
-                $query->where('name', 'like', $like)
+            ->where('game', $game);
+
+        foreach ($tokens as $token) {
+            $like = '%'.addcslashes($token, '%_\\').'%';
+
+            $cards->where(function (Builder $match) use ($like): void {
+                $match->where('name', 'like', $like)
                     ->orWhere('number', 'like', $like)
                     ->orWhere('printed_number', 'like', $like)
                     ->orWhereHas('catalogSet', function (Builder $set) use ($like): void {
                         $set->where('name', 'like', $like);
                     });
-            })
+            });
+        }
+
+        $cards = $cards
             ->orderBy('name')
             ->limit(20)
             ->get();
