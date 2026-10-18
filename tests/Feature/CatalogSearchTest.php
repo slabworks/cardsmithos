@@ -105,6 +105,35 @@ test('disabling scrydex images hides catalog images that are already stored', fu
     ]))->assertOk()->assertJsonPath('cards.0.imageUrl', null);
 });
 
+test('a name and collector number together return the matching card', function () {
+    $user = User::factory()->create();
+    $set = CatalogSet::factory()->create(['game' => Tcg::Pokemon, 'name' => 'Base']);
+    CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'game' => Tcg::Pokemon,
+        'name' => 'Charizard',
+        'number' => '4',
+        'printed_number' => '4/102',
+    ]);
+    CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'game' => Tcg::Pokemon,
+        'name' => 'Charizard',
+        'number' => '6',
+        'printed_number' => '6/102',
+    ]);
+
+    $this->actingAs($user)->getJson(route('catalog.cards.index', [
+        'current_team' => $user->currentTeam,
+        'q' => 'Charizard 4/102',
+        'tcg' => 'pokemon',
+    ]))->assertOk()->assertJsonCount(1, 'cards')->assertJsonPath('cards.0.printedNumber', '4/102');
+
+    $this->actingAs($user)->getJson(route('catalog.cards.index', [
+        'current_team' => $user->currentTeam,
+        'q' => 'Charizard 6',
+        'tcg' => 'pokemon',
+    ]))->assertJsonCount(1, 'cards')->assertJsonPath('cards.0.number', '6');
+});
+
 test('search returns at most 20 cards', function () {
     $user = User::factory()->create();
     $set = CatalogSet::factory()->create(['game' => Tcg::Pokemon, 'name' => 'Base']);
