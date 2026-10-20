@@ -15,25 +15,24 @@ void createInertiaApp({
     layout: (name) => {
         switch (true) {
             case name === 'welcome':
-                return null;
+                return DocumentMeta;
             case name.startsWith('auth/'):
-                return AuthLayout;
+                return [DocumentMeta, AuthLayout];
             case name.startsWith('directory/'):
             case name.startsWith('waiver/'):
             case name.startsWith('portal/'):
-                return PublicLayout;
+                return [DocumentMeta, PublicLayout];
             case name.startsWith('settings/'):
             case name.startsWith('teams/'):
-                return [AppLayout, SettingsLayout];
+                return [DocumentMeta, AppLayout, SettingsLayout];
             default:
-                return AppLayout;
+                return [DocumentMeta, AppLayout];
         }
     },
     strictMode: true,
     withApp(app) {
         return (
             <TooltipProvider delayDuration={0}>
-                <DocumentMeta />
                 {app}
                 <Toaster />
             </TooltipProvider>
