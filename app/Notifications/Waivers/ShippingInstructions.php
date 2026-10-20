@@ -8,6 +8,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\HtmlString;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Part\DataPart;
 
 class ShippingInstructions extends Notification implements ShouldQueue
 {
@@ -41,6 +43,10 @@ class ShippingInstructions extends Notification implements ShouldQueue
         $waiver = $this->waiver->loadMissing('team.businessSettings');
         $shopName = $waiver->team->businessSettings->company_name ?? $waiver->team->name;
         $address = trim((string) $waiver->team->businessSettings->mailing_address);
+        $code = $waiver->packageCodeLabel();
+        $qr = (new DataPart($waiver->packageQrPng(), 'package-qr.png', 'image/png'))
+            ->asInline()
+            ->setContentId('package-qr@cardsmithos');
 
         $message = (new MailMessage)
             ->subject(__('Ship your cards to :shop', ['shop' => $shopName]))
@@ -66,8 +72,19 @@ class ShippingInstructions extends Notification implements ShouldQueue
             ->line(__('You choose the carrier, the service, and whether to add insurance. Shipping and insurance are supplied by you, at your discretion and your expense. :shop does not provide a label or coverage.', [
                 'shop' => $shopName,
             ]))
-            ->line(__('A second email has a slip to print and put inside the package. That slip is how the shop matches the cards to you. A name on the box is not enough.'))
-            ->action(__('How to ship trading cards'), self::GUIDE_URL);
+            ->line(__('Print this email and put it inside the package, on top of the cards. :shop uses this code to match the package to you. A name on the box is not enough.', [
+                'shop' => $shopName,
+            ]))
+            ->line(new HtmlString(
+                '<p style="text-align:center">'
+                .'<img src="cid:package-qr@cardsmithos" alt="'.e(__('Package code :code', ['code' => $code])).'" width="180" height="180">'
+                .'<br><strong style="font-size:20px;letter-spacing:2px">'.e($code).'</strong>'
+                .'</p>'
+            ))
+            ->action(__('How to ship trading cards'), self::GUIDE_URL)
+            ->withSymfonyMessage(function (Email $email) use ($qr): void {
+                $email->addPart($qr);
+            });
 
         $contactEmail = $waiver->team->businessSettings->contact_email;
 

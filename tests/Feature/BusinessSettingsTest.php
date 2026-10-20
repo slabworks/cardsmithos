@@ -23,6 +23,7 @@ test('a teammate can view shop settings and a row is created on first visit', fu
             ->component('shop/edit')
             ->where('settings.currency', 'USD')
             ->where('settings.mailing_address', null)
+            ->where('settings.sends_shipping_instructions_on_sign', true)
             ->has('currencies', 3));
 
     $this->assertDatabaseHas('business_settings', ['team_id' => $team->id]);
@@ -46,6 +47,7 @@ test('a teammate can update shop settings', function () {
             'country' => 'ca',
             'location_name' => 'Toronto',
             'is_listed_in_directory' => true,
+            'sends_shipping_instructions_on_sign' => true,
         ])
         ->assertRedirect(route('shop.edit', $team))
         ->assertSessionHasNoErrors();
@@ -58,7 +60,39 @@ test('a teammate can update shop settings', function () {
         ->and($settings->hourly_rate)->toBe('65.50')
         ->and($settings->instagram_handle)->toBe('slabworks')
         ->and($settings->country)->toBe('CA')
-        ->and($settings->is_listed_in_directory)->toBeTrue();
+        ->and($settings->is_listed_in_directory)->toBeTrue()
+        ->and($settings->sends_shipping_instructions_on_sign)->toBeTrue();
+});
+
+test('a teammate can turn off automatic shipping instructions', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update(['sends_shipping_instructions_on_sign' => true]);
+
+    $this->actingAs($user)
+        ->patch(route('shop.update', $team), [
+            'currency' => 'USD',
+        ])
+        ->assertRedirect(route('shop.edit', $team))
+        ->assertSessionHasNoErrors();
+
+    expect($team->businessSettings()->first()->sends_shipping_instructions_on_sign)->toBeFalse();
+});
+
+test('a teammate can turn automatic shipping instructions back on', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update(['sends_shipping_instructions_on_sign' => false]);
+
+    $this->actingAs($user)
+        ->patch(route('shop.update', $team), [
+            'currency' => 'USD',
+            'sends_shipping_instructions_on_sign' => '1',
+        ])
+        ->assertRedirect(route('shop.edit', $team))
+        ->assertSessionHasNoErrors();
+
+    expect($team->businessSettings()->first()->sends_shipping_instructions_on_sign)->toBeTrue();
 });
 
 test('the shop settings form cannot change the mailing address', function () {

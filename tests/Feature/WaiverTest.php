@@ -4,8 +4,8 @@ use App\Enums\TeamRole;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\User;
-use App\Notifications\Waivers\PackageSlip;
 use App\Notifications\Waivers\ShippingInstructions;
+use App\Notifications\Waivers\ShippingInstructionsSent;
 use App\Notifications\Waivers\WaiverSigned;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -25,6 +25,7 @@ test('a customer can open an unassigned waiver from its signed link without logg
         ->assertInertia(fn (Assert $page) => $page
             ->component('waiver/show')
             ->where('waiver.isSigned', false)
+            ->where('waiver.shippingInstructionsSent', false)
             ->where('shop.name', 'Slabworks')
             ->where('customer', null)
             ->where('signUrl', fn (string $url) => str_contains($url, '/sign?') && str_contains($url, 'signature=')));
@@ -105,6 +106,7 @@ test('signing a waiver emails the team owner with the signer details and a link'
             ]);
     });
     Notification::assertNotSentTo($member, WaiverSigned::class);
+    Notification::assertNotSentTo($owner, ShippingInstructionsSent::class);
 });
 
 test('signing an unassigned waiver still emails the team owner', function () {
@@ -140,6 +142,136 @@ test('signing a waiver does not email anyone when the team has no owner', functi
     ])->assertRedirect();
 
     Notification::assertNothingSent();
+});
+
+test('signing a waiver emails shipping instructions when the shop has a mailing address', function () {
+    Notification::fake();
+    $this->travelTo('2026-09-28 15:04:00');
+
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->create();
+    $waiver->team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    $waiver->team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    $waiver->team->businessSettings()->create([
+        'company_name' => 'Slabworks',
+        'mailing_address' => "123 Repair Lane\nToronto, ON M5V 1A1",
+    ]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class);
+    Notification::assertSentOnDemand(ShippingInstructions::class, function (ShippingInstructions $notification, array $channels, object $notifiable) use ($waiver): bool {
+        return $notifiable->routes['mail'] === 'ash@pallet.town'
+            && $channels === ['mail']
+            && $notification->waiver->is($waiver);
+    });
+    Notification::assertCount(3);
+    Notification::assertSentTo($owner, ShippingInstructionsSent::class, function (ShippingInstructionsSent $notification, array $channels) use ($waiver): bool {
+        $mail = $notification->toMail($waiver->team->owner());
+        $lines = implode(' ', $mail->introLines);
+
+        return $channels === ['mail']
+            && $mail->subject === 'Ash Ketchum has received their shipping instructions'
+            && str_contains($lines, 'Ash Ketchum (ash@pallet.town) was emailed shipping instructions and a printable package slip.')
+            && $mail->actionText === 'View waiver'
+            && $mail->actionUrl === route('waivers.show', [
+                'current_team' => $waiver->team,
+                'serviceWaiver' => $waiver,
+            ]);
+    });
+    Notification::assertNotSentTo($member, ShippingInstructionsSent::class);
+
+    $waiver->refresh();
+
+    expect($waiver->package_code)->toHaveLength(8)
+        ->and($waiver->shipping_instructions_sent_at?->toISOString())->toBe('2026-09-28T15:04:00.000000Z');
+
+    $this->get(signedWaiverUrl($waiver))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('waiver.shippingInstructionsSent', true));
+});
+
+test('signing a waiver does not email shipping instructions when the shop turned it off', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->create();
+    $waiver->team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    $waiver->team->businessSettings()->create([
+        'mailing_address' => '123 Repair Lane',
+        'sends_shipping_instructions_on_sign' => false,
+    ]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class);
+    Notification::assertNotSentTo($owner, ShippingInstructionsSent::class);
+    Notification::assertSentOnDemandTimes(ShippingInstructions::class, 0);
+
+    expect($waiver->fresh()->shipping_instructions_sent_at)->toBeNull();
+
+    $this->get(signedWaiverUrl($waiver))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('waiver.shippingInstructionsSent', false));
+});
+
+test('signing a waiver does not email shipping instructions when the shop has no mailing address', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->create();
+    $waiver->team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    $waiver->team->businessSettings()->create([
+        'sends_shipping_instructions_on_sign' => true,
+    ]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class);
+    Notification::assertNotSentTo($owner, ShippingInstructionsSent::class);
+    Notification::assertSentOnDemandTimes(ShippingInstructions::class, 0);
+
+    expect($waiver->fresh()->shipping_instructions_sent_at)->toBeNull();
+});
+
+test('signing a waiver still emails shipping instructions when the shop has no owner', function () {
+    Notification::fake();
+    $this->travelTo('2026-09-28 15:04:00');
+
+    $waiver = ServiceWaiver::factory()->create();
+    $waiver->team->businessSettings()->create([
+        'mailing_address' => '123 Repair Lane',
+    ]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Brock Harrison',
+        'signer_email' => 'brock@pewter.city',
+        'agreed' => true,
+    ])->assertRedirect();
+
+    Notification::assertSentTimes(WaiverSigned::class, 0);
+    Notification::assertSentTimes(ShippingInstructionsSent::class, 0);
+    Notification::assertSentOnDemand(ShippingInstructions::class, function (ShippingInstructions $notification, array $channels, object $notifiable): bool {
+        return $notifiable->routes['mail'] === 'brock@pewter.city' && $channels === ['mail'];
+    });
+    Notification::assertCount(1);
+
+    expect($waiver->fresh()->shipping_instructions_sent_at?->toISOString())->toBe('2026-09-28T15:04:00.000000Z');
 });
 
 test('a waiver that is not newly signed does not send an email', function () {
@@ -515,29 +647,19 @@ test('a teammate can email shipping instructions to the signer of a signed waive
             && str_contains($lines, 'Shipping and insurance are supplied by you')
             && str_contains($lines, 'If you need help, contact us at hello@slabworks.ca.')
             && str_contains($lines, 'Please do not reply to this email. Replies are not monitored.')
-            && str_contains($lines, 'A second email has a slip to print')
-            && ! str_contains($html, route('packages.qr', $waiver->fresh()->packageCodeLabel()))
-            && $mail->actionUrl === ShippingInstructions::GUIDE_URL
-            && $notification->waiver->is($waiver);
-    });
-
-    Notification::assertSentOnDemand(PackageSlip::class, function (PackageSlip $notification, array $channels, object $notifiable) use ($waiver): bool {
-        $mail = $notification->toMail($notifiable);
-        $lines = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
-        $code = $waiver->fresh()->packageCodeLabel();
-
-        return $notifiable->routes['mail'] === 'ash@pallet.town'
-            && $channels === ['mail']
-            && $mail->subject === 'Print this slip for your package to Slabworks'
             && str_contains($lines, 'Print this email and put it inside the package')
-            && str_contains($lines, (string) $code)
-            && str_contains($mail->render(), 'cid:package-qr@cardsmithos')
+            && str_contains($lines, (string) $waiver->fresh()->packageCodeLabel())
+            && str_contains($html, 'cid:package-qr@cardsmithos')
+            && ! str_contains($html, route('packages.qr', $waiver->fresh()->packageCodeLabel()))
             && str_starts_with((string) tap(new Email, function ($email) use ($mail): void {
                 foreach ($mail->callbacks as $callback) {
                     $callback($email);
                 }
-            })->getAttachments()[0]->getBody(), "\x89PNG\r\n\x1a\n");
+            })->getAttachments()[0]->getBody(), "\x89PNG\r\n\x1a\n")
+            && $mail->actionUrl === ShippingInstructions::GUIDE_URL
+            && $notification->waiver->is($waiver);
     });
+    Notification::assertCount(2);
 
     $waiver->refresh();
 
@@ -631,6 +753,37 @@ test('shipping instructions are not sent for an unsigned waiver', function () {
     Notification::assertNothingSent();
 
     expect($waiver->fresh()->shipping_instructions_sent_at)->toBeNull();
+});
+
+test('a teammate can still email shipping instructions when automatic sending is off', function () {
+    Notification::fake();
+    $this->travelTo('2026-09-28 15:04:00');
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update([
+        'mailing_address' => '123 Repair Lane',
+        'sends_shipping_instructions_on_sign' => false,
+    ]);
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('waivers.shipping-instructions', [$team, $waiver]))
+        ->assertRedirect();
+
+    Notification::assertSentOnDemand(ShippingInstructions::class, function (ShippingInstructions $notification, array $channels, object $notifiable): bool {
+        return $notifiable->routes['mail'] === 'ash@pallet.town' && $channels === ['mail'];
+    });
+    Notification::assertCount(2);
+    Notification::assertSentTo($user, ShippingInstructionsSent::class, function (ShippingInstructionsSent $notification) use ($waiver): bool {
+        return $notification->toMail($waiver->team->owner())->subject === 'Ash Ketchum has received their shipping instructions';
+    });
+
+    expect($waiver->fresh()->shipping_instructions_sent_at?->toISOString())->toBe('2026-09-28T15:04:00.000000Z');
 });
 
 test('shipping instructions are not sent when the shop has no mailing address', function () {

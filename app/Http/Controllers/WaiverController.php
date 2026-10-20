@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Waivers\EmailShippingInstructions;
 use App\Http\Requests\SignWaiverRequest;
 use App\Models\ServiceWaiver;
 use App\Notifications\Waivers\WaiverSigned;
@@ -27,6 +28,7 @@ class WaiverController extends Controller
                 'expiresAt' => $serviceWaiver->expires_at->toISOString(),
                 'signedAt' => $serviceWaiver->signed_at?->toISOString(),
                 'signerName' => $serviceWaiver->signer_name,
+                'shippingInstructionsSent' => $serviceWaiver->shipping_instructions_sent_at !== null,
                 'agreementText' => $serviceWaiver->agreement_text ?? config('cardsmithos.waiver.agreement_text'),
             ],
             'shop' => [
@@ -43,7 +45,7 @@ class WaiverController extends Controller
         ]);
     }
 
-    public function sign(SignWaiverRequest $request, ServiceWaiver $serviceWaiver): RedirectResponse
+    public function sign(SignWaiverRequest $request, ServiceWaiver $serviceWaiver, EmailShippingInstructions $emailShippingInstructions): RedirectResponse
     {
         abort_if($serviceWaiver->isSigned(), 410, 'This waiver has already been signed.');
         abort_if($serviceWaiver->isExpired(), 410, 'This waiver link has expired.');
@@ -58,6 +60,12 @@ class WaiverController extends Controller
         ]);
 
         $serviceWaiver->team->owner()?->notify(new WaiverSigned($serviceWaiver));
+
+        $serviceWaiver->load('team.businessSettings');
+
+        if ($serviceWaiver->team->businessSettings->sends_shipping_instructions_on_sign ?? true) {
+            $emailShippingInstructions->handle($serviceWaiver);
+        }
 
         return redirect($serviceWaiver->signedUrlFor('waiver.show'));
     }

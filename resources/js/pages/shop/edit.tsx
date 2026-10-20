@@ -296,6 +296,35 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
                                         </Link>
                                     </Button>
                                 </div>
+                                <div className="flex items-start gap-3">
+                                    <Checkbox
+                                        id="sends_shipping_instructions_on_sign"
+                                        name="sends_shipping_instructions_on_sign"
+                                        defaultChecked={
+                                            settings.sends_shipping_instructions_on_sign
+                                        }
+                                        value="1"
+                                    />
+                                    <div className="grid gap-1">
+                                        <Label htmlFor="sends_shipping_instructions_on_sign">
+                                            Email shipping instructions when a
+                                            waiver is signed
+                                        </Label>
+                                        <p className="text-muted-foreground text-sm">
+                                            The signer gets your mailing address
+                                            and a printable package slip. You
+                                            can still send those emails from the
+                                            waiver.
+                                        </p>
+                                        {settings.mailing_address ? null : (
+                                            <p className="text-muted-foreground text-sm">
+                                                Add a mailing address first.
+                                                Nothing is sent until one is
+                                                saved.
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
                             </section>
 
                             <Separator />

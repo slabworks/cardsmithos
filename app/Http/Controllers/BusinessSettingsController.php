@@ -37,6 +37,7 @@ class BusinessSettingsController extends Controller
                 'location_name',
                 'mailing_address',
                 'is_listed_in_directory',
+                'sends_shipping_instructions_on_sign',
             ]),
             'publicUrl' => $settings->store_slug ? route('directory.show', $settings->store_slug) : null,
             'currencies' => Currency::options(),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Waivers\AssignServiceWaiver;
 use App\Actions\Waivers\CreateCustomerFromWaiver;
+use App\Actions\Waivers\EmailShippingInstructions;
 use App\Actions\Waivers\IssueServiceWaiver;
 use App\Actions\Waivers\RenewServiceWaiver;
 use App\Http\Controllers\Concerns\PresentsShopResources;
@@ -13,12 +14,9 @@ use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\Team;
 use App\Models\User;
-use App\Notifications\Waivers\PackageSlip;
-use App\Notifications\Waivers\ShippingInstructions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 use LogicException;
@@ -118,7 +116,7 @@ class ServiceWaiverController extends Controller
     /**
      * Email the signer the shop's mailing address and how to ship their cards.
      */
-    public function shippingInstructions(Team $current_team, ServiceWaiver $serviceWaiver): RedirectResponse
+    public function shippingInstructions(Team $current_team, ServiceWaiver $serviceWaiver, EmailShippingInstructions $emailShippingInstructions): RedirectResponse
     {
         Gate::authorize('update', $serviceWaiver);
 
@@ -128,25 +126,13 @@ class ServiceWaiverController extends Controller
             return back();
         }
 
-        $mailingAddress = $current_team->businessSettings?->mailing_address;
-
-        if (blank($mailingAddress)) {
+        if (blank($current_team->businessSettings?->mailing_address)) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Add a mailing address in shop settings before emailing shipping instructions.')]);
 
             return back();
         }
 
-        $serviceWaiver->ensurePackageCode();
-
-        Notification::route('mail', $serviceWaiver->signer_email)
-            ->notify(new ShippingInstructions($serviceWaiver));
-
-        Notification::route('mail', $serviceWaiver->signer_email)
-            ->notify(new PackageSlip($serviceWaiver));
-
-        $serviceWaiver->update([
-            'shipping_instructions_sent_at' => now(),
-        ]);
+        $emailShippingInstructions->handle($serviceWaiver);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Shipping instructions and a printable package slip sent to :email.', ['email' => $serviceWaiver->signer_email])]);
 
