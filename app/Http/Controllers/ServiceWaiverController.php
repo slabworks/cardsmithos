@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Waivers\AssignServiceWaiver;
+use App\Actions\Waivers\CreateCustomerFromWaiver;
 use App\Actions\Waivers\EmailShippingInstructions;
 use App\Actions\Waivers\IssueServiceWaiver;
 use App\Actions\Waivers\RenewServiceWaiver;
@@ -12,11 +13,13 @@ use App\Http\Requests\StoreServiceWaiverRequest;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\Team;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use LogicException;
 
 class ServiceWaiverController extends Controller
 {
@@ -145,6 +148,33 @@ class ServiceWaiverController extends Controller
         $assignServiceWaiver->handle($serviceWaiver, $customer);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Waiver assigned to :name.', ['name' => $customer->name])]);
+
+        return back();
+    }
+
+    /**
+     * Create a customer from the signature on an unassigned waiver and assign it.
+     */
+    public function createCustomer(Request $request, Team $current_team, ServiceWaiver $serviceWaiver, CreateCustomerFromWaiver $createCustomerFromWaiver): RedirectResponse
+    {
+        Gate::authorize('update', $serviceWaiver);
+        Gate::authorize('create', Customer::class);
+
+        $creator = $request->user();
+
+        if (! $creator instanceof User) {
+            abort(403);
+        }
+
+        try {
+            $customer = $createCustomerFromWaiver->handle($serviceWaiver, $creator);
+        } catch (LogicException $exception) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __($exception->getMessage())]);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Customer :name created from this waiver.', ['name' => $customer->name])]);
 
         return back();
     }

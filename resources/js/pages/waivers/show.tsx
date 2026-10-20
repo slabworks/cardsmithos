@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Check, Copy, Mail, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Copy, Mail, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import FormField from '@/components/form-field';
@@ -14,11 +14,13 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { NativeSelect } from '@/components/ui/native-select';
+import { Separator } from '@/components/ui/separator';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
 import { edit as editShop } from '@/routes/shop';
 import {
+    createCustomer,
     destroy,
     index,
     renew,
@@ -239,10 +241,12 @@ export default function WaiversShow({
                             <CardDescription>
                                 {waiver.customer
                                     ? 'This waiver covers every future intake for this customer.'
-                                    : 'Assign this waiver when you know who signed it.'}
+                                    : waiver.signerName
+                                      ? 'Create a customer from the signature, or assign someone already in the shop.'
+                                      : 'Assign this waiver when you know who signed it.'}
                             </CardDescription>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="space-y-6">
                             {waiver.customer ? (
                                 <Link
                                     href={showCustomer([
@@ -254,55 +258,107 @@ export default function WaiversShow({
                                     {waiver.customer.name}
                                 </Link>
                             ) : (
-                                <Form
-                                    {...update.form.patch(ids)}
-                                    className="space-y-4"
-                                    options={{ preserveScroll: true }}
-                                >
-                                    {({ errors, processing }) => (
-                                        <>
-                                            <FormField
-                                                id="customer_id"
-                                                label="Assign to"
-                                                error={errors.customer_id}
-                                            >
-                                                <NativeSelect
+                                <>
+                                    {waiver.signerName ? (
+                                        <Form
+                                            {...createCustomer.form(ids)}
+                                            className="space-y-3"
+                                            options={{
+                                                preserveScroll: true,
+                                            }}
+                                        >
+                                            {({ processing }) => (
+                                                <>
+                                                    <p className="text-sm">
+                                                        <span className="font-medium">
+                                                            {waiver.signerName}
+                                                        </span>
+                                                        {waiver.signerEmail ? (
+                                                            <span className="text-muted-foreground">
+                                                                {' '}
+                                                                ·{' '}
+                                                                {
+                                                                    waiver.signerEmail
+                                                                }
+                                                            </span>
+                                                        ) : null}
+                                                    </p>
+                                                    <Button
+                                                        type="submit"
+                                                        disabled={processing}
+                                                    >
+                                                        <UserPlus /> Create
+                                                        customer from waiver
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </Form>
+                                    ) : null}
+                                    {waiver.signerName ? <Separator /> : null}
+                                    <Form
+                                        {...update.form.patch(ids)}
+                                        className="space-y-4"
+                                        options={{ preserveScroll: true }}
+                                    >
+                                        {({ errors, processing }) => (
+                                            <>
+                                                <FormField
                                                     id="customer_id"
-                                                    name="customer_id"
-                                                    required
-                                                    defaultValue=""
+                                                    label={
+                                                        waiver.signerName
+                                                            ? 'Assign an existing customer'
+                                                            : 'Assign to'
+                                                    }
+                                                    error={errors.customer_id}
                                                 >
-                                                    <option value="" disabled>
-                                                        Choose a customer
-                                                    </option>
-                                                    {customers.map(
-                                                        (customer) => (
-                                                            <option
-                                                                key={
-                                                                    customer.id
-                                                                }
-                                                                value={
-                                                                    customer.id
-                                                                }
-                                                            >
-                                                                {customer.name}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </NativeSelect>
-                                            </FormField>
-                                            <Button
-                                                type="submit"
-                                                disabled={
-                                                    processing ||
-                                                    customers.length === 0
-                                                }
-                                            >
-                                                Assign customer
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
+                                                    <NativeSelect
+                                                        id="customer_id"
+                                                        name="customer_id"
+                                                        required
+                                                        defaultValue=""
+                                                    >
+                                                        <option
+                                                            value=""
+                                                            disabled
+                                                        >
+                                                            Choose a customer
+                                                        </option>
+                                                        {customers.map(
+                                                            (customer) => (
+                                                                <option
+                                                                    key={
+                                                                        customer.id
+                                                                    }
+                                                                    value={
+                                                                        customer.id
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        customer.name
+                                                                    }
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </NativeSelect>
+                                                </FormField>
+                                                <Button
+                                                    type="submit"
+                                                    variant={
+                                                        waiver.signerName
+                                                            ? 'outline'
+                                                            : 'default'
+                                                    }
+                                                    disabled={
+                                                        processing ||
+                                                        customers.length === 0
+                                                    }
+                                                >
+                                                    Assign customer
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Form>
+                                </>
                             )}
                         </CardContent>
                     </CardPanel>

@@ -120,6 +120,7 @@ Route::prefix('{current_team}')
         Route::resource('waivers', ServiceWaiverController::class)
             ->parameters(['waivers' => 'serviceWaiver'])
             ->except(['edit']);
+        Route::post('waivers/{serviceWaiver}/customer', [ServiceWaiverController::class, 'createCustomer'])->name('waivers.create-customer');
         Route::post('waivers/{serviceWaiver}/renew', [ServiceWaiverController::class, 'renew'])->name('waivers.renew');
         Route::post('waivers/{serviceWaiver}/shipping-instructions', [ServiceWaiverController::class, 'shippingInstructions'])
             ->name('waivers.shipping-instructions');

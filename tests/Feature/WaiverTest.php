@@ -485,6 +485,101 @@ test('a teammate can assign an unassigned waiver to a customer', function () {
         ->and($customer->fresh()->hasSignedWaiver())->toBeTrue();
 });
 
+test('a teammate can create a customer from a signed unassigned waiver', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'team_id' => $team->id,
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->from(route('waivers.show', [$team, $waiver]))
+        ->post(route('waivers.create-customer', [$team, $waiver]));
+
+    $response->assertRedirect(route('waivers.show', [$team, $waiver]));
+    $response->assertInertiaFlash('toast', [
+        'type' => 'success',
+        'message' => 'Customer Ash Ketchum created from this waiver.',
+    ]);
+
+    $this->assertDatabaseHas('customers', [
+        'team_id' => $team->id,
+        'user_id' => $user->id,
+        'name' => 'Ash Ketchum',
+        'email' => 'ash@pallet.town',
+    ]);
+
+    $customer = Customer::query()->sole();
+
+    expect($waiver->fresh()->customer_id)->toBe($customer->id);
+    expect($customer->hasSignedWaiver())->toBeTrue();
+});
+
+test('a signed waiver that already has a customer is not copied into a new customer', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $customer = Customer::factory()->for($team)->create();
+    $waiver = ServiceWaiver::factory()->signed()->forCustomer($customer)->create([
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@pallet.town',
+    ]);
+
+    $this->actingAs($user)
+        ->from(route('waivers.show', [$team, $waiver]))
+        ->post(route('waivers.create-customer', [$team, $waiver]))
+        ->assertRedirect(route('waivers.show', [$team, $waiver]))
+        ->assertInertiaFlash('toast', [
+            'type' => 'error',
+            'message' => 'This waiver is already assigned to a customer.',
+        ]);
+
+    $this->assertDatabaseCount('customers', 1);
+    $this->assertDatabaseMissing('customers', ['email' => 'ash@pallet.town']);
+    expect($waiver->fresh()->customer_id)->toBe($customer->id);
+});
+
+test('an unsigned waiver cannot be turned into a customer', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->create(['team_id' => $team->id]);
+
+    $this->actingAs($user)
+        ->from(route('waivers.show', [$team, $waiver]))
+        ->post(route('waivers.create-customer', [$team, $waiver]))
+        ->assertRedirect(route('waivers.show', [$team, $waiver]))
+        ->assertInertiaFlash('toast', [
+            'type' => 'error',
+            'message' => 'This waiver has no signer name to create a customer from.',
+        ]);
+
+    $this->assertDatabaseCount('customers', 0);
+    expect($waiver->fresh()->customer_id)->toBeNull();
+});
+
+test('a waiver from another shop cannot be turned into a customer', function () {
+    $user = User::factory()->create();
+    $foreign = ServiceWaiver::factory()->signed()->create();
+
+    $this->actingAs($user)
+        ->post(route('waivers.create-customer', [$user->currentTeam, $foreign]))
+        ->assertNotFound();
+
+    $this->assertDatabaseCount('customers', 0);
+    expect($foreign->fresh()->customer_id)->toBeNull();
+});
+
+test('guests cannot create a customer from a waiver', function () {
+    $waiver = ServiceWaiver::factory()->signed()->create();
+
+    $this->post(route('waivers.create-customer', [$waiver->team, $waiver]))
+        ->assertRedirect(route('login'));
+
+    $this->assertDatabaseCount('customers', 0);
+    expect($waiver->fresh()->customer_id)->toBeNull();
+});
+
 test('an assigned waiver cannot be reassigned', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;
