@@ -60,9 +60,7 @@ export default function PortalShow({
 }: Props) {
     return (
         <>
-            <Head title={`Your cards — ${shop.name}`}>
-                <meta head-key="robots" name="robots" content="noindex" />
-            </Head>
+            <Head title={`Your cards — ${shop.name}`} />
 
             <div className="flex flex-col gap-8">
                 <div className="space-y-3">

@@ -7,6 +7,22 @@ declare module 'react' {
     }
 }
 
+export type SeoMeta = {
+    title: string;
+    siteName: string;
+    description: string;
+    canonical: string;
+    robots: string;
+    ogType: string;
+    image: string;
+    imageType: string;
+    imageWidth: number;
+    imageHeight: number;
+    imageAlt: string;
+    keywords: string | null;
+    jsonLd: string | null;
+};
+
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
@@ -17,6 +33,7 @@ declare module '@inertiajs/core' {
             currentTeam: Team | null;
             teams: Team[];
             billing: BillingSummary | null;
+            seo: SeoMeta;
             [key: string]: unknown;
         };
     }
