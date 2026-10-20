@@ -72,12 +72,14 @@ export default function ShopProfileCard({ shop }: { shop: DirectoryShop }) {
         <CardPanel className="h-full">
             <CardHeader>
                 <CardTitle>
-                    <Link
-                        href={show(shop.slug)}
-                        className="underline-offset-4 hover:underline"
-                    >
-                        {shop.name}
-                    </Link>
+                    <h2 className="text-base leading-none font-semibold">
+                        <Link
+                            href={show(shop.slug)}
+                            className="underline-offset-4 hover:underline"
+                        >
+                            {shop.name}
+                        </Link>
+                    </h2>
                 </CardTitle>
                 {location ? (
                     <CardDescription className="flex items-center gap-1">

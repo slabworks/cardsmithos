@@ -106,13 +106,7 @@ export default function Welcome() {
 
     return (
         <>
-            <Head title="Trading Card Repair CRM & Management">
-                <meta
-                    head-key="description"
-                    name="description"
-                    content="Trading card repair CRM and management software. Track submissions, manage repair jobs, waivers, invoices, and run your trading card repair shop."
-                />
-            </Head>
+            <Head title="Trading Card Repair CRM & Management" />
 
             <div className="bg-background text-foreground flex min-h-screen flex-col">
                 <header className="border-b">

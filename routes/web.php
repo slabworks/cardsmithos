@@ -18,6 +18,7 @@ use App\Http\Controllers\PackageCodeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPortalLinkController;
 use App\Http\Controllers\Teams\TeamInvitationController;
@@ -30,27 +31,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
-Route::get('sitemap.xml', function () {
-    $urls = [
-        ['loc' => route('home'), 'changefreq' => 'weekly', 'priority' => '1.0'],
-        ['loc' => route('directory.index'), 'changefreq' => 'weekly', 'priority' => '0.8'],
-    ];
-
-    $entries = collect($urls)
-        ->map(fn (array $entry): string => sprintf(
-            '<url><loc>%s</loc><changefreq>%s</changefreq><priority>%s</priority></url>',
-            e($entry['loc']),
-            e($entry['changefreq']),
-            e($entry['priority']),
-        ))
-        ->implode('');
-
-    return response(
-        '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.$entries.'</urlset>',
-        200,
-        ['Content-Type' => 'application/xml'],
-    );
-})->name('sitemap');
+Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 
 /*
 |--------------------------------------------------------------------------

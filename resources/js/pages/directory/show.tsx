@@ -21,16 +21,7 @@ export default function DirectoryShow({ shop }: Props) {
 
     return (
         <>
-            <Head title={shop.name}>
-                <meta
-                    head-key="description"
-                    name="description"
-                    content={
-                        shop.bio ??
-                        `${shop.name} — trading card repair and restoration shop.`
-                    }
-                />
-            </Head>
+            <Head title={shop.name} />
 
             <div className="flex flex-col gap-8">
                 <Button variant="ghost" size="sm" asChild className="w-fit">
@@ -40,7 +31,7 @@ export default function DirectoryShow({ shop }: Props) {
                 </Button>
 
                 <div className="space-y-2">
-                    <Heading title={shop.name} />
+                    <Heading as="h1" title={shop.name} />
                     {location ? (
                         <p className="text-muted-foreground flex items-center gap-1 text-sm">
                             <MapPin className="size-4" /> {location}
