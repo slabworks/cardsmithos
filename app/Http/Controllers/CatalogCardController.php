@@ -22,7 +22,7 @@ class CatalogCardController extends Controller
 
         $tokens = preg_split('/\s+/', $term, -1, PREG_SPLIT_NO_EMPTY);
 
-        if ($tokens === false || $tokens === []) {
+        if ($tokens === false) {
             return response()->json(['cards' => []]);
         }
 
