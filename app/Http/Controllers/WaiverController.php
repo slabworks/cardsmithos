@@ -63,7 +63,7 @@ class WaiverController extends Controller
 
         $serviceWaiver->load('team.businessSettings');
 
-        if ($serviceWaiver->team->businessSettings?->sends_shipping_instructions_on_sign ?? true) {
+        if ($serviceWaiver->team->businessSettings->sends_shipping_instructions_on_sign ?? true) {
             $emailShippingInstructions->handle($serviceWaiver);
         }
 
