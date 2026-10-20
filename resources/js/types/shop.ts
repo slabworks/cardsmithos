@@ -45,6 +45,7 @@ export type ShopSettings = {
     location_name: string | null;
     mailing_address: string | null;
     is_listed_in_directory: boolean;
+    sends_shipping_instructions_on_sign: boolean;
 };
 
 export type Address = {

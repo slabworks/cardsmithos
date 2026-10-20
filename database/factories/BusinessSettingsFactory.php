@@ -39,6 +39,7 @@ class BusinessSettingsFactory extends Factory
             'location_name' => fake()->city(),
             'mailing_address' => null,
             'is_listed_in_directory' => false,
+            'sends_shipping_instructions_on_sign' => true,
         ];
     }
 

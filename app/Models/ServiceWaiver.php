@@ -88,7 +88,7 @@ class ServiceWaiver extends Model
     }
 
     /**
-     * PNG of the QR code that opens this waiver. Embedded in the package slip email.
+     * PNG of the QR code that opens this waiver. Embedded in the shipping instructions email.
      */
     public function packageQrPng(): string
     {

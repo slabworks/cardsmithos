@@ -23,6 +23,7 @@ type Props = {
         expiresAt: string;
         signedAt: string | null;
         signerName: string | null;
+        shippingInstructionsSent: boolean;
         agreementText: string;
     };
     shop: { name: string; contactEmail: string | null };
@@ -47,8 +48,10 @@ export default function WaiverShow({ waiver, shop, customer, signUrl }: Props) {
                         <AlertTitle>Signed</AlertTitle>
                         <AlertDescription>
                             Signed by {waiver.signerName} on{' '}
-                            {formatDate(waiver.signedAt)}. You're all set —{' '}
-                            {shop.name} can begin work.
+                            {formatDate(waiver.signedAt)}.{' '}
+                            {waiver.shippingInstructionsSent
+                                ? 'Shipping instructions and a package slip were emailed to you.'
+                                : `You're all set — ${shop.name} can begin work.`}
                         </AlertDescription>
                     </Alert>
                 ) : waiver.isExpired ? (

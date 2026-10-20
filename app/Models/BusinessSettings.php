@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $location_name
  * @property string|null $mailing_address
  * @property bool $is_listed_in_directory
+ * @property bool $sends_shipping_instructions_on_sign
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
@@ -49,6 +50,7 @@ use Illuminate\Support\Carbon;
     'location_name',
     'mailing_address',
     'is_listed_in_directory',
+    'sends_shipping_instructions_on_sign',
 ])]
 class BusinessSettings extends Model
 {
@@ -63,6 +65,7 @@ class BusinessSettings extends Model
     protected $attributes = [
         'currency' => 'USD',
         'is_listed_in_directory' => false,
+        'sends_shipping_instructions_on_sign' => true,
     ];
 
     /**
@@ -105,6 +108,7 @@ class BusinessSettings extends Model
             'tax_rate' => 'decimal:2',
             'currency' => Currency::class,
             'is_listed_in_directory' => 'boolean',
+            'sends_shipping_instructions_on_sign' => 'boolean',
         ];
     }
 }

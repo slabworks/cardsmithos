@@ -192,9 +192,8 @@ export default function WaiversShow({
                                                 )}
                                             </Form>
                                             <p className="text-muted-foreground text-sm">
-                                                Also sends a second email with a
-                                                slip to print and put in the
-                                                package.
+                                                Includes a slip to print and put
+                                                in the package.
                                             </p>
                                         </>
                                     ) : waiver.signerEmail ? (

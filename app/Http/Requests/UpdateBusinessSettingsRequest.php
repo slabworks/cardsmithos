@@ -44,6 +44,7 @@ class UpdateBusinessSettingsRequest extends FormRequest
             'country' => ['nullable', 'string', 'size:2', 'alpha'],
             'location_name' => ['nullable', 'string', 'max:100'],
             'is_listed_in_directory' => ['boolean'],
+            'sends_shipping_instructions_on_sign' => ['boolean'],
         ];
     }
 
@@ -67,6 +68,7 @@ class UpdateBusinessSettingsRequest extends FormRequest
             'tiktok_handle' => $this->filled('tiktok_handle') ? ltrim((string) $this->input('tiktok_handle'), '@') : null,
             'country' => $this->filled('country') ? strtoupper((string) $this->input('country')) : null,
             'is_listed_in_directory' => $this->boolean('is_listed_in_directory'),
+            'sends_shipping_instructions_on_sign' => $this->boolean('sends_shipping_instructions_on_sign'),
         ]);
     }
 
