@@ -31,6 +31,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int|null $restoration_time
  * @property RateType $rate_type
  * @property string|null $estimated_fee
+ * @property string|null $declared_value
  * @property bool $fee_is_manual
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -51,6 +52,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
     'restoration_time',
     'rate_type',
     'estimated_fee',
+    'declared_value',
     'fee_is_manual',
 ])]
 class Card extends Model implements HasMedia
@@ -158,6 +160,7 @@ class Card extends Model implements HasMedia
             'restoration_time' => 'integer',
             'rate_type' => RateType::class,
             'estimated_fee' => 'decimal:2',
+            'declared_value' => 'decimal:2',
             'fee_is_manual' => 'boolean',
         ];
     }

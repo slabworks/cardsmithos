@@ -376,26 +376,6 @@ export default function CardFormFields({
                 </FormField>
 
                 <FormField
-                    id="card-rate-type"
-                    label="Billing"
-                    error={errors.rate_type}
-                >
-                    <NativeSelect
-                        id="card-rate-type"
-                        name="rate_type"
-                        required
-                        value={rateType}
-                        onChange={(event) => setRateType(event.target.value)}
-                    >
-                        {rateTypes.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </FormField>
-
-                <FormField
                     id="card-minutes"
                     label="Time spent (minutes)"
                     error={errors.restoration_time}
@@ -417,6 +397,26 @@ export default function CardFormFields({
                 </FormField>
 
                 <FormField
+                    id="card-rate-type"
+                    label="Billing"
+                    error={errors.rate_type}
+                >
+                    <NativeSelect
+                        id="card-rate-type"
+                        name="rate_type"
+                        required
+                        value={rateType}
+                        onChange={(event) => setRateType(event.target.value)}
+                    >
+                        {rateTypes.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </NativeSelect>
+                </FormField>
+
+                <FormField
                     id="card-fee"
                     label="Fee"
                     error={errors.estimated_fee}
@@ -425,7 +425,6 @@ export default function CardFormFields({
                             ? `Leave blank to use the shop rate: ${formatMoney(computedFee, shop.currency)}`
                             : 'Manual fee — the shop rate is ignored.'
                     }
-                    className="sm:col-span-2"
                 >
                     <Input
                         id="card-fee"
@@ -441,10 +440,27 @@ export default function CardFormFields({
                 </FormField>
 
                 <FormField
+                    id="card-declared-value"
+                    label="Declared value"
+                    error={errors.declared_value}
+                    hint="What the customer says the card is worth. Stays off the bill."
+                >
+                    <Input
+                        id="card-declared-value"
+                        name="declared_value"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        defaultValue={card?.declared_value ?? ''}
+                        placeholder="0.00"
+                    />
+                </FormField>
+
+                <FormField
                     id="card-work"
                     label="Work done"
                     error={errors.work_done}
-                    className="sm:col-span-2"
                 >
                     <Textarea
                         id="card-work"

@@ -125,6 +125,7 @@ trait PresentsShopResources
             'rate_type' => $card->rate_type->value,
             'rateTypeLabel' => $card->rate_type->label(),
             'estimated_fee' => $card->estimated_fee,
+            'declared_value' => $card->declared_value,
             'fee_is_manual' => $card->fee_is_manual,
             'imageUrl' => $card->catalogCard?->imageUrl(),
             'photos' => $this->cardPhotos($card, Card::PHOTOS_COLLECTION, includeMarks: true),

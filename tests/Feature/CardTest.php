@@ -6,6 +6,7 @@ use App\Models\BusinessSettings;
 use App\Models\Card;
 use App\Models\Submission;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('a teammate can add a card and the flat rate fee is applied from shop settings', function () {
     $user = User::factory()->create();
@@ -68,6 +69,47 @@ test('a typed fee overrides the computed one', function () {
 
     expect($card->estimated_fee)->toBe('150.00')
         ->and($card->fee_is_manual)->toBeTrue();
+});
+
+test('a declared value is stored separately from the fee', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    BusinessSettings::factory()->for($team)->flat(25)->create();
+    $submission = Submission::factory()->for($team)->withWaiver()->create();
+
+    $this->actingAs($user)
+        ->post(route('submissions.cards.store', [$team, $submission]), [
+            'name' => 'Charizard',
+            'tcg' => 'pokemon',
+            'rate_type' => 'flat',
+            'declared_value' => '1200',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $card = $submission->cards()->firstOrFail();
+
+    expect($card->declared_value)->toBe('1200.00')
+        ->and($card->estimated_fee)->toBe('25.00')
+        ->and($card->fee_is_manual)->toBeFalse();
+
+    $this->actingAs($user)
+        ->get(route('submissions.show', [$team, $submission]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cards.0.declared_value', '1200.00')
+            ->where('totals.fees', '25.00'));
+
+    $this->actingAs($user)
+        ->patch(route('submissions.cards.update', [$team, $submission, $card]), [
+            'name' => $card->name,
+            'tcg' => $card->tcg->value,
+            'rate_type' => 'flat',
+            'declared_value' => '',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($card->fresh()->declared_value)->toBeNull()
+        ->and($card->fresh()->estimated_fee)->toBe('25.00');
 });
 
 test('clearing a manual fee recomputes it from the shop rate', function () {
@@ -139,8 +181,9 @@ test('card fields are validated', function () {
             'rate_type' => 'per_card',
             'restoration_time' => -1,
             'condition_before' => 'mint',
+            'declared_value' => '-5',
         ])
-        ->assertSessionHasErrors(['name', 'tcg', 'rate_type', 'restoration_time', 'condition_before']);
+        ->assertSessionHasErrors(['name', 'tcg', 'rate_type', 'restoration_time', 'condition_before', 'declared_value']);
 });
 
 test('a teammate can delete a card', function () {

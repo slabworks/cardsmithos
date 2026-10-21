@@ -21,6 +21,7 @@ test('a guest can open the customer portal with a valid token', function () {
         'name' => 'Charizard',
         'work_done' => 'Internal shop note',
         'estimated_fee' => '40.00',
+        'declared_value' => '2500.00',
         'fee_is_manual' => true,
     ]);
     $card->customerUpdate->update([
@@ -44,6 +45,7 @@ test('a guest can open the customer portal with a valid token', function () {
             ->where('cards.0.customerUpdate.discussion', 'Want us to continue the corner work?')
             ->missing('cards.0.work_done')
             ->missing('cards.0.estimated_fee')
+            ->missing('cards.0.declared_value')
             ->missing('cards.0.photos'));
 });
 
