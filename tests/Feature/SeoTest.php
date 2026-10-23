@@ -63,7 +63,7 @@ test('a listed shop publishes its own indexable metadata', function () {
         ->assertSee('https://instagram.com/slabworks', false)
         ->assertDontSee('name="description" content="We restore vintage holos and press creases. Careful work on every card. Careful work on every card. Careful work on every card. Careful work on every card. Ca', false)
         ->assertDontSee('123 Secret Lane')
-        ->assertDontSee('</script><script>');
+        ->assertDontSee('</script><script>', false);
 });
 
 test('a shop without a bio describes its location', function () {

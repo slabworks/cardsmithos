@@ -108,6 +108,7 @@ class ServiceWaiverController extends Controller
 
         return Inertia::render('waivers/show', [
             'waiver' => $this->waiverPayload($serviceWaiver),
+            'cards' => $serviceWaiver->card_roster ?? [],
             'customers' => $this->customerOptions($current_team),
             'canEmailShippingInstructions' => $this->canEmailShippingInstructions($current_team, $serviceWaiver),
         ]);

@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Tcg;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SignWaiverRequest extends FormRequest
 {
@@ -18,6 +20,14 @@ class SignWaiverRequest extends FormRequest
             'signer_name' => ['required', 'string', 'max:255'],
             'signer_email' => ['required', 'email', 'max:255'],
             'agreed' => ['accepted'],
+            'cards' => ['sometimes', 'array', 'list', 'max:100'],
+            'cards.*' => ['array:catalog_card_id,name,tcg,collector_number,set_name,notes'],
+            'cards.*.catalog_card_id' => ['nullable', 'integer', 'exists:catalog_cards,id'],
+            'cards.*.name' => ['required', 'string', 'max:255'],
+            'cards.*.tcg' => ['required', Rule::enum(Tcg::class)],
+            'cards.*.collector_number' => ['nullable', 'string', 'max:255'],
+            'cards.*.set_name' => ['nullable', 'string', 'max:255'],
+            'cards.*.notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
 

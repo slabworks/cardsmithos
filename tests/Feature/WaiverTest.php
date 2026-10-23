@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\TeamRole;
+use App\Models\CatalogCard;
 use App\Models\Customer;
 use App\Models\ServiceWaiver;
 use App\Models\User;
@@ -63,6 +64,7 @@ test('a customer can sign the waiver and the signature details are stored', func
     $waiver->refresh();
 
     expect($waiver->isSigned())->toBeTrue()
+        ->and($waiver->card_roster)->toBe([])
         ->and($waiver->signer_name)->toBe('Ash Ketchum')
         ->and($waiver->signer_email)->toBe('ash@pallet.town')
         ->and($waiver->signer_ip)->not->toBeNull()
@@ -859,3 +861,112 @@ test('guests are redirected to login', function () {
 
     $this->get(route('waivers.index', $user->currentTeam))->assertRedirect(route('login'));
 });
+
+test('customers can sign with multiple copies and manual cards and the shop can see their notes', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->create(['team_id' => $user->currentTeam->id]);
+    $catalogCard = CatalogCard::factory()->create();
+    $cards = [
+        ['catalog_card_id' => $catalogCard->id, 'name' => 'Charizard', 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Crease at top edge'],
+        ['catalog_card_id' => $catalogCard->id, 'name' => 'Charizard', 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Whitening on back'],
+        ['catalog_card_id' => null, 'name' => 'Unlisted promo', 'tcg' => 'other', 'collector_number' => null, 'set_name' => null, 'notes' => null],
+    ];
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum', 'signer_email' => 'ash@example.com', 'agreed' => '1', 'cards' => $cards,
+    ])->assertRedirect(signedWaiverUrl($waiver));
+
+    expect($waiver->fresh()->card_roster)->toBe($cards);
+    Notification::assertSentTo($user, WaiverSigned::class);
+    $this->get(signedWaiverUrl($waiver))->assertInertia(fn (Assert $page) => $page->where('waiver.cards', $cards)->where('searchUrl', null));
+    $this->actingAs($user)->get(route('waivers.show', [$user->currentTeam, $waiver]))
+        ->assertInertia(fn (Assert $page) => $page->where('cards', $cards));
+});
+
+test('invalid card rosters do not sign the waiver', function (array $cards, string $error) {
+    Notification::fake();
+    $waiver = ServiceWaiver::factory()->create();
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum', 'signer_email' => 'ash@example.com', 'agreed' => '1', 'cards' => $cards,
+    ])->assertSessionHasErrors($error);
+
+    expect($waiver->fresh()->signed_at)->toBeNull()
+        ->and($waiver->fresh()->card_roster)->toBeNull();
+    Notification::assertNothingSent();
+})->with([
+    'missing name' => [[['tcg' => 'pokemon']], 'cards.0.name'],
+    'invalid game' => [[['name' => 'Card', 'tcg' => 'invalid']], 'cards.0.tcg'],
+    'missing catalog card' => [[['name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 999999]], 'cards.0.catalog_card_id'],
+    'long notes' => [[['name' => 'Card', 'tcg' => 'pokemon', 'notes' => str_repeat('x', 2001)]], 'cards.0.notes'],
+    'unexpected field' => [[['name' => 'Card', 'tcg' => 'pokemon', 'team_id' => 1]], 'cards.0'],
+    'too many cards' => [array_fill(0, 101, ['name' => 'Card', 'tcg' => 'pokemon']), 'cards'],
+]);
+
+test('waiver customers can search the same catalog without signing in', function () {
+    $waiver = ServiceWaiver::factory()->create();
+    $card = CatalogCard::factory()->create();
+
+    $this->postJson(signedWaiverUrl($waiver, 'waiver.cards.search'), ['q' => 'Charizard 4/102', 'tcg' => 'pokemon'])
+        ->assertOk()->assertJsonCount(1, 'cards')->assertJsonPath('cards.0.id', $card->id);
+});
+
+test('waiver catalog search requires a valid signature and active unsigned waiver', function () {
+    $waiver = ServiceWaiver::factory()->create();
+    $payload = ['q' => 'Charizard', 'tcg' => 'pokemon'];
+    $url = signedWaiverUrl($waiver, 'waiver.cards.search');
+
+    $this->postJson(route('waiver.cards.search', $waiver), $payload)->assertForbidden();
+    $other = ServiceWaiver::factory()->create();
+    $this->postJson(str_replace('/waiver/'.$waiver->id.'/', '/waiver/'.$other->id.'/', $url), $payload)->assertForbidden();
+    $waiver->update(['signed_at' => now()]);
+    $this->postJson($url, $payload)->assertGone();
+    $expired = ServiceWaiver::factory()->expired()->create();
+    $this->postJson(signedWaiverUrl($expired, 'waiver.cards.search'), $payload)->assertForbidden();
+});
+
+test('signing again cannot replace the card roster', function () {
+    $cards = [['name' => 'Original card', 'tcg' => 'pokemon', 'notes' => 'Original damage']];
+    $waiver = ServiceWaiver::factory()->signed()->create(['card_roster' => $cards]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash', 'signer_email' => 'ash@example.com', 'agreed' => '1', 'cards' => [],
+    ])->assertGone();
+
+    expect($waiver->fresh()->card_roster)->toBe($cards);
+});
+
+test('the printable shipping email lists each card and its escaped condition notes without card photos', function () {
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'package_code' => 'K7M49PQ2',
+        'card_roster' => [
+            ['name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => "Crease near top\n<script>alert(1)</script>"],
+            ['name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => 'Back corner whitening'],
+            ['name' => 'Unlisted promo', 'tcg' => 'other'],
+        ],
+    ]);
+    $waiver->team->businessSettings()->create(['mailing_address' => '123 Repair Lane']);
+
+    $html = (string) (new ShippingInstructions($waiver))->toMail(new stdClass)->render();
+
+    expect($html)->toContain('Cards in this package', '1. Charizard &lt;Holo&gt;', '2. Charizard &lt;Holo&gt;', '3. Unlisted promo')
+        ->toContain('Pokémon · Base Set · 4/102', 'Condition notes:', 'Crease near top', '&lt;script&gt;alert(1)&lt;/script&gt;', 'Back corner whitening')
+        ->toContain('cid:package-qr@cardsmithos')
+        ->not->toContain('<script>', 'Charizard <Holo>');
+    preg_match_all('/<img\b[^>]*>/i', $html, $images);
+    expect(array_filter($images[0], fn (string $image): bool => ! str_contains($image, 'cid:package-qr@cardsmithos')))->toBe([]);
+});
+
+test('shipping emails without a card roster omit the roster section', function (?array $cards) {
+    $waiver = ServiceWaiver::factory()->signed()->create([
+        'package_code' => 'K7M49PQ2',
+        'card_roster' => $cards,
+    ]);
+    $waiver->team->businessSettings()->create(['mailing_address' => '123 Repair Lane']);
+
+    $html = (string) (new ShippingInstructions($waiver))->toMail(new stdClass)->render();
+
+    expect($html)->not->toContain('Cards in this package')
+        ->toContain('cid:package-qr@cardsmithos');
+})->with(['older waiver' => [null], 'empty roster' => [[]]]);

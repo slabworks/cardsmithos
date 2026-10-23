@@ -188,7 +188,7 @@ export default function CardFormFields({
                     error={errors.name}
                     hint={
                         searchable
-                            ? `Search ${gameLabel} by name, number, or set. Combine them for a tighter match.`
+                            ? `Search ${gameLabel} by name, number, or set. To search another game, change the Game selection below.`
                             : undefined
                     }
                     className="sm:col-span-2"
