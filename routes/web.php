@@ -44,6 +44,9 @@ Route::get('c/{slug}', [DirectoryController::class, 'show'])->name('directory.sh
 
 Route::middleware('signed:relative')->group(function () {
     Route::get('waiver/{serviceWaiver}', [WaiverController::class, 'show'])->name('waiver.show');
+    Route::post('waiver/{serviceWaiver}/cards/search', [WaiverController::class, 'searchCards'])
+        ->middleware('throttle:60,1')
+        ->name('waiver.cards.search');
     Route::post('waiver/{serviceWaiver}/sign', [WaiverController::class, 'sign'])
         ->middleware('throttle:10,1')
         ->name('waiver.sign');

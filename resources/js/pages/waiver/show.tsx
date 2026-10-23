@@ -1,5 +1,10 @@
 import { Form, Head } from '@inertiajs/react';
 import { CheckCircle2, Clock } from 'lucide-react';
+import WaiverCardRoster, {
+    WaiverCardList,
+} from '@/components/waiver-card-roster';
+import type { WaiverCard } from '@/components/waiver-card-roster';
+import type { Option } from '@/types';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -18,6 +23,7 @@ import { formatDate } from '@/lib/format';
 
 type Props = {
     waiver: {
+        cards: WaiverCard[];
         isSigned: boolean;
         isExpired: boolean;
         expiresAt: string;
@@ -29,9 +35,20 @@ type Props = {
     shop: { name: string; contactEmail: string | null };
     customer: { name: string; email: string | null } | null;
     signUrl: string | null;
+    searchUrl: string | null;
+    tcgs: Option[];
+    catalogGames: string[];
 };
 
-export default function WaiverShow({ waiver, shop, customer, signUrl }: Props) {
+export default function WaiverShow({
+    waiver,
+    shop,
+    customer,
+    signUrl,
+    searchUrl,
+    tcgs,
+    catalogGames,
+}: Props) {
     return (
         <>
             <Head title={`Service waiver — ${shop.name}`} />
@@ -87,10 +104,21 @@ export default function WaiverShow({ waiver, shop, customer, signUrl }: Props) {
                     </CardContent>
                 </CardPanel>
 
+                {waiver.isSigned && waiver.cards.length > 0 ? (
+                    <CardPanel>
+                        <CardHeader>
+                            <CardTitle>Cards you’re sending</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <WaiverCardList cards={waiver.cards} />
+                        </CardContent>
+                    </CardPanel>
+                ) : null}
+
                 {signUrl ? (
                     <CardPanel>
                         <CardHeader>
-                            <CardTitle>Sign</CardTitle>
+                            <CardTitle>Your cards and signature</CardTitle>
                             <CardDescription>
                                 Type your full name as your signature.
                             </CardDescription>
@@ -103,6 +131,18 @@ export default function WaiverShow({ waiver, shop, customer, signUrl }: Props) {
                             >
                                 {({ errors, processing }) => (
                                     <>
+                                        {searchUrl ? (
+                                            <WaiverCardRoster
+                                                searchUrl={searchUrl}
+                                                tcgs={tcgs}
+                                                catalogGames={catalogGames}
+                                                errors={errors}
+                                                disabled={processing}
+                                            />
+                                        ) : null}
+                                        <h2 className="border-t pt-5 text-lg font-semibold">
+                                            Sign
+                                        </h2>
                                         <div className="grid gap-4 sm:grid-cols-2">
                                             <FormField
                                                 id="signer_name"

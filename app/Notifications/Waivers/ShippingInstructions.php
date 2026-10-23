@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Waivers;
 
+use App\Enums\Tcg;
 use App\Models\ServiceWaiver;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -80,7 +81,32 @@ class ShippingInstructions extends Notification implements ShouldQueue
                 .'<img src="cid:package-qr@cardsmithos" alt="'.e(__('Package code :code', ['code' => $code])).'" width="180" height="180">'
                 .'<br><strong style="font-size:20px;letter-spacing:2px">'.e($code).'</strong>'
                 .'</p>'
-            ))
+            ));
+
+        if ($waiver->card_roster !== null && $waiver->card_roster !== []) {
+            $message->line(new HtmlString('<h2>'.e(__('Cards in this package')).'</h2>'));
+
+            foreach ($waiver->card_roster as $index => $card) {
+                $details = array_filter([
+                    Tcg::tryFrom($card['tcg'])?->label() ?? $card['tcg'],
+                    $card['set_name'] ?? null,
+                    $card['collector_number'] ?? null,
+                ]);
+
+                $cardHtml = '<p style="page-break-inside:avoid"><strong>'
+                    .e(($index + 1).'. '.$card['name']).'</strong><br>'
+                    .e(implode(' · ', $details));
+
+                if (filled($card['notes'] ?? null)) {
+                    $cardHtml .= '<br><strong>'.e(__('Condition notes:')).'</strong> '
+                        .nl2br(e($card['notes']));
+                }
+
+                $message->line(new HtmlString($cardHtml.'</p>'));
+            }
+        }
+
+        $message
             ->action(__('How to ship trading cards'), self::GUIDE_URL)
             ->withSymfonyMessage(function (Email $email) use ($qr): void {
                 $email->addPart($qr);

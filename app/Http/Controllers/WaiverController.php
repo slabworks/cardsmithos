@@ -3,10 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Waivers\EmailShippingInstructions;
+use App\Catalog\CatalogGames;
+use App\Catalog\SearchCatalogCards;
+use App\Enums\Tcg;
 use App\Http\Requests\SignWaiverRequest;
 use App\Models\ServiceWaiver;
 use App\Notifications\Waivers\WaiverSigned;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,6 +28,7 @@ class WaiverController extends Controller
 
         return Inertia::render('waiver/show', [
             'waiver' => [
+                'cards' => $serviceWaiver->card_roster ?? [],
                 'isSigned' => $serviceWaiver->isSigned(),
                 'isExpired' => $serviceWaiver->isExpired(),
                 'expiresAt' => $serviceWaiver->expires_at->toISOString(),
@@ -39,10 +45,27 @@ class WaiverController extends Controller
                 'name' => $serviceWaiver->customer->name,
                 'email' => $serviceWaiver->customer->email,
             ] : null,
+            'tcgs' => Tcg::options(),
+            'catalogGames' => CatalogGames::enabled(),
+            'searchUrl' => $serviceWaiver->isSigned() || $serviceWaiver->isExpired()
+                ? null
+                : $serviceWaiver->signedUrlFor('waiver.cards.search'),
             'signUrl' => $serviceWaiver->isSigned() || $serviceWaiver->isExpired()
                 ? null
                 : $serviceWaiver->signedUrlFor('waiver.sign'),
         ]);
+    }
+
+    public function searchCards(Request $request, ServiceWaiver $serviceWaiver, SearchCatalogCards $search): JsonResponse
+    {
+        abort_if($serviceWaiver->isSigned() || $serviceWaiver->isExpired(), 410);
+
+        $data = $request->validate([
+            'q' => ['required', 'string', 'max:255'],
+            'tcg' => ['required', 'string', 'max:50'],
+        ]);
+
+        return response()->json(['cards' => $search->handle($data['tcg'], $data['q'])]);
     }
 
     public function sign(SignWaiverRequest $request, ServiceWaiver $serviceWaiver, EmailShippingInstructions $emailShippingInstructions): RedirectResponse
@@ -51,6 +74,7 @@ class WaiverController extends Controller
         abort_if($serviceWaiver->isExpired(), 410, 'This waiver link has expired.');
 
         $serviceWaiver->update([
+            'card_roster' => $request->validated('cards', []),
             'signed_at' => now(),
             'signer_name' => $request->validated('signer_name'),
             'signer_email' => $request->validated('signer_email'),

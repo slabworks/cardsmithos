@@ -1,6 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Check, Copy, Mail, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import { WaiverCardList } from '@/components/waiver-card-roster';
+import type { WaiverCard } from '@/components/waiver-card-roster';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
@@ -32,6 +34,7 @@ import type { CustomerOption, Waiver } from '@/types';
 
 type Props = {
     waiver: Waiver;
+    cards: WaiverCard[];
     customers: CustomerOption[];
     canEmailShippingInstructions: boolean;
 };
@@ -58,6 +61,7 @@ function CopyButton({ value }: { value: string }) {
 
 export default function WaiversShow({
     waiver,
+    cards,
     customers,
     canEmailShippingInstructions,
 }: Props) {
@@ -106,6 +110,19 @@ export default function WaiversShow({
                         </ConfirmDeleteDialog>
                     ) : null}
                 </div>
+
+                <CardPanel>
+                    <CardHeader>
+                        <CardTitle>Expected cards ({cards.length})</CardTitle>
+                        <CardDescription>
+                            Cards and condition notes supplied by the customer
+                            when signing this waiver.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <WaiverCardList cards={cards} />
+                    </CardContent>
+                </CardPanel>
 
                 <div className="grid gap-6 lg:grid-cols-2">
                     <CardPanel>
