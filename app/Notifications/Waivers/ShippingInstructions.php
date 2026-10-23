@@ -2,7 +2,6 @@
 
 namespace App\Notifications\Waivers;
 
-use App\Enums\Tcg;
 use App\Models\ServiceWaiver;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,6 +13,7 @@ use Symfony\Component\Mime\Part\DataPart;
 
 class ShippingInstructions extends Notification implements ShouldQueue
 {
+    use IncludesCardRoster;
     use Queueable;
 
     public const GUIDE_URL = 'https://slabworks.ca/how-to-ship-trading-cards';
@@ -83,28 +83,7 @@ class ShippingInstructions extends Notification implements ShouldQueue
                 .'</p>'
             ));
 
-        if ($waiver->card_roster !== null && $waiver->card_roster !== []) {
-            $message->line(new HtmlString('<h2>'.e(__('Cards in this package')).'</h2>'));
-
-            foreach ($waiver->card_roster as $index => $card) {
-                $details = array_filter([
-                    Tcg::tryFrom($card['tcg'])?->label() ?? $card['tcg'],
-                    $card['set_name'] ?? null,
-                    $card['collector_number'] ?? null,
-                ]);
-
-                $cardHtml = '<p style="page-break-inside:avoid"><strong>'
-                    .e(($index + 1).'. '.$card['name']).'</strong><br>'
-                    .e(implode(' · ', $details));
-
-                if (filled($card['notes'] ?? null)) {
-                    $cardHtml .= '<br><strong>'.e(__('Condition notes:')).'</strong> '
-                        .nl2br(e($card['notes']));
-                }
-
-                $message->line(new HtmlString($cardHtml.'</p>'));
-            }
-        }
+        $this->appendCardRoster($message, $waiver, __('Cards in this package'));
 
         $message
             ->action(__('How to ship trading cards'), self::GUIDE_URL)

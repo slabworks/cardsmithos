@@ -10,6 +10,7 @@ use Illuminate\Notifications\Notification;
 
 class WaiverSigned extends Notification implements ShouldQueue
 {
+    use IncludesCardRoster;
     use Queueable;
 
     /**
@@ -57,6 +58,8 @@ class WaiverSigned extends Notification implements ShouldQueue
         } else {
             $message->line(__('This waiver is not assigned to a customer yet.'));
         }
+
+        $this->appendCardRoster($message, $waiver, __('Cards the customer added'));
 
         return $message->action(
             __('View waiver'),

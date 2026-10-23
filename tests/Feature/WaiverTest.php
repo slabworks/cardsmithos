@@ -970,3 +970,41 @@ test('shipping emails without a card roster omit the roster section', function (
     expect($html)->not->toContain('Cards in this package')
         ->toContain('cid:package-qr@cardsmithos');
 })->with(['older waiver' => [null], 'empty roster' => [[]]]);
+
+test('the waiver signed email lists the submitted cards and condition notes for the owner', function () {
+    Notification::fake();
+    $owner = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->create(['team_id' => $owner->currentTeam->id]);
+
+    $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
+        'signer_name' => 'Ash Ketchum',
+        'signer_email' => 'ash@example.com',
+        'agreed' => true,
+        'cards' => [
+            ['name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => "Crease at top\n<script>alert(1)</script>"],
+            ['name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => 'Back corner whitening'],
+            ['name' => 'Unlisted promo', 'tcg' => 'other'],
+        ],
+    ])->assertRedirect();
+
+    Notification::assertSentTo($owner, WaiverSigned::class, function (WaiverSigned $notification) use ($owner, $waiver): bool {
+        $mail = $notification->toMail($owner);
+        $html = (string) $mail->render();
+
+        expect($html)->toContain('Cards the customer added', '1. Charizard &lt;Holo&gt;', '2. Charizard &lt;Holo&gt;', '3. Unlisted promo')
+            ->toContain('Pokémon · Base Set · 4/102', 'Condition notes:', 'Crease at top', '&lt;script&gt;alert(1)&lt;/script&gt;', 'Back corner whitening')
+            ->not->toContain('<script>', '<img');
+        expect($mail->actionUrl)->toBe(route('waivers.show', [$owner->currentTeam, $waiver]));
+
+        return true;
+    });
+});
+
+test('the waiver signed email omits the roster when no cards were added', function (?array $cards) {
+    $waiver = ServiceWaiver::factory()->signed()->create(['card_roster' => $cards]);
+
+    $mail = (new WaiverSigned($waiver))->toMail(new stdClass);
+
+    expect((string) $mail->render())->not->toContain('Cards the customer added')
+        ->toContain('View waiver');
+})->with(['older waiver' => [null], 'empty roster' => [[]]]);
