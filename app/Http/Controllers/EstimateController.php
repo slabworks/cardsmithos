@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
@@ -304,23 +305,134 @@ class EstimateController extends Controller
     private function copyRoster(Estimate $estimate, ServiceWaiver $waiver): void
     {
         $roster = $waiver->card_roster ?? [];
-        $catalogIds = CatalogCard::query()
-            ->whereKey(array_filter(array_column($roster, 'catalog_card_id')))
-            ->pluck('id');
+        $catalogCards = $this->catalogCardsFor($roster);
         $position = (int) $estimate->items()->max('position');
 
-        foreach ($roster as $card) {
+        foreach ($roster as $index => $card) {
             $position++;
-            $catalogId = $card['catalog_card_id'];
+            $catalog = $catalogCards[$index];
             $estimate->items()->create([
-                'catalog_card_id' => $catalogId !== null && $catalogIds->contains($catalogId) ? $catalogId : null,
+                'catalog_card_id' => $catalog?->id,
                 'position' => $position,
-                'name' => $card['name'],
-                'tcg' => $card['tcg'],
-                'collector_number' => filled($card['collector_number'] ?? null) ? $card['collector_number'] : null,
-                'set_name' => filled($card['set_name'] ?? null) ? $card['set_name'] : null,
+                'name' => $catalog instanceof CatalogCard ? $catalog->name : $card['name'],
+                'tcg' => $catalog instanceof CatalogCard ? $catalog->game->value : $card['tcg'],
+                'collector_number' => $catalog instanceof CatalogCard
+                    ? $catalog->collectorNumber()
+                    : (filled($card['collector_number'] ?? null) ? $card['collector_number'] : null),
+                'set_name' => $catalog instanceof CatalogCard
+                    ? $catalog->catalogSet->name
+                    : (filled($card['set_name'] ?? null) ? $card['set_name'] : null),
                 'fee_cents' => 0,
             ]);
         }
+    }
+
+    /**
+     * The catalog card the customer selected, or the single printing that matches the name and number they wrote down.
+     *
+     * @param  list<array{catalog_card_id: ?int, name: string, tcg: string, collector_number: ?string, set_name: ?string, notes: ?string}>  $roster
+     * @return list<CatalogCard|null>
+     */
+    private function catalogCardsFor(array $roster): array
+    {
+        $ids = [];
+        foreach ($roster as $card) {
+            if ($card['catalog_card_id'] !== null) {
+                $ids[] = $card['catalog_card_id'];
+            }
+        }
+
+        $byId = $ids === []
+            ? new Collection
+            : CatalogCard::query()->with('catalogSet')->whereKey($ids)->get()->keyBy('id');
+
+        $names = [];
+        $games = [];
+        foreach ($roster as $card) {
+            $id = $card['catalog_card_id'];
+            if ($id !== null && $byId->has($id)) {
+                continue;
+            }
+
+            $names[] = $card['name'];
+            $games[] = $card['tcg'];
+        }
+
+        $candidates = $names === []
+            ? new Collection
+            : CatalogCard::query()
+                ->with('catalogSet')
+                ->whereIn('name', array_values(array_unique($names)))
+                ->whereIn('game', array_values(array_unique($games)))
+                ->get();
+
+        $matches = [];
+        foreach ($roster as $card) {
+            $id = $card['catalog_card_id'];
+            if ($id !== null && $byId->has($id)) {
+                $matched = $byId->get($id);
+                $matches[] = $matched instanceof CatalogCard ? $matched : null;
+
+                continue;
+            }
+
+            $matches[] = $this->matchCatalogCard($card, $candidates);
+        }
+
+        return $matches;
+    }
+
+    /**
+     * @param  array{catalog_card_id: ?int, name: string, tcg: string, collector_number: ?string, set_name: ?string, notes: ?string}  $card
+     * @param  Collection<int, CatalogCard>  $candidates
+     */
+    private function matchCatalogCard(array $card, Collection $candidates): ?CatalogCard
+    {
+        $pool = $candidates->filter(function (CatalogCard $catalog) use ($card): bool {
+            return $catalog->game->value === $card['tcg']
+                && strcasecmp($catalog->name, $card['name']) === 0;
+        })->values();
+
+        if ($pool->isEmpty()) {
+            return null;
+        }
+
+        $number = $card['collector_number'] ?? null;
+        if (filled($number)) {
+            $numbered = $pool->filter(fn (CatalogCard $catalog): bool => $this->sameCollectorNumber($number, $catalog))->values();
+            if ($numbered->isEmpty()) {
+                return null;
+            }
+
+            $pool = $numbered;
+        }
+
+        $setName = $card['set_name'] ?? null;
+        if (filled($setName)) {
+            $bySet = $pool->filter(fn (CatalogCard $catalog): bool => strcasecmp($catalog->catalogSet->name, $setName) === 0)->values();
+            if ($bySet->isNotEmpty()) {
+                $pool = $bySet;
+            }
+        }
+
+        return $pool->count() === 1 ? $pool->first() : null;
+    }
+
+    private function sameCollectorNumber(string $rosterNumber, CatalogCard $catalog): bool
+    {
+        $wanted = mb_strtolower(trim($rosterNumber));
+
+        foreach ([$catalog->number, $catalog->printed_number] as $printed) {
+            if ($printed === null || $printed === '') {
+                continue;
+            }
+
+            $printed = mb_strtolower(trim($printed));
+            if ($printed === $wanted || str_starts_with($printed, $wanted.'/') || str_starts_with($wanted, $printed.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

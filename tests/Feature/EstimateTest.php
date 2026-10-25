@@ -67,6 +67,108 @@ test('creating an estimate can copy the cards the customer listed on the waiver'
         ->and($item->fee_cents)->toBe(0);
 });
 
+test('cards added from a waiver keep the catalog printing and its photo', function () {
+    Storage::fake('s3');
+    Storage::disk('s3')->put('catalog/pokemon/base1-4', 'jpeg-bytes');
+    Storage::disk('s3')->put('catalog/pokemon/base1-6', 'jpeg-bytes');
+
+    $user = User::factory()->create();
+    $set = CatalogSet::factory()->create(['game' => Tcg::Pokemon, 'name' => 'Base']);
+    $selected = CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'game' => Tcg::Pokemon,
+        'name' => 'Charizard',
+        'number' => '4',
+        'printed_number' => '4/102',
+        'image_path' => 'catalog/pokemon/base1-4',
+    ]);
+    CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'game' => Tcg::Pokemon,
+        'name' => 'Charizard',
+        'number' => '6',
+        'printed_number' => '6/102',
+        'image_path' => 'catalog/pokemon/base1-6',
+    ]);
+    $waiver = signedWaiver($user, [
+        [
+            'catalog_card_id' => null,
+            'name' => 'Charizard',
+            'tcg' => 'pokemon',
+            'collector_number' => '4',
+            'set_name' => 'Base',
+            'notes' => 'Crease on the corner.',
+        ],
+        [
+            'catalog_card_id' => null,
+            'name' => 'Blastoise',
+            'tcg' => 'pokemon',
+            'collector_number' => '2',
+            'set_name' => 'Base',
+            'notes' => null,
+        ],
+    ]);
+    $estimate = Estimate::factory()->for($user->currentTeam)->for($waiver, 'waiver')->create();
+
+    $this->actingAs($user)
+        ->post(route('estimates.roster', [$user->currentTeam, $estimate]))
+        ->assertSessionHasNoErrors();
+
+    $items = $estimate->items()->get();
+
+    expect($items)->toHaveCount(2)
+        ->and($items[0]->catalog_card_id)->toBe($selected->id)
+        ->and($items[0]->collector_number)->toBe('4/102')
+        ->and($items[0]->set_name)->toBe('Base')
+        ->and($items[1]->catalog_card_id)->toBeNull()
+        ->and($items[1]->name)->toBe('Blastoise');
+
+    $this->get(route('estimates.show', [$user->currentTeam, $estimate]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('estimate.items.0.catalogCardId', $selected->id)
+            ->where('estimate.items.0.imageUrl', fn (string $url) => str_contains($url, 'catalog/pokemon/base1-4'))
+            ->where('estimate.items.1.imageUrl', null));
+});
+
+test('cards added from a waiver use the catalog card the customer selected', function () {
+    Storage::fake('s3');
+    Storage::disk('s3')->put('catalog/pokemon/selected', 'jpeg-bytes');
+
+    $user = User::factory()->create();
+    $set = CatalogSet::factory()->create(['game' => Tcg::Pokemon, 'name' => 'Classic']);
+    $selected = CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'game' => Tcg::Pokemon,
+        'name' => 'Pikachu',
+        'number' => '58',
+        'printed_number' => '58/102',
+        'image_path' => 'catalog/pokemon/selected',
+    ]);
+    CatalogCard::factory()->for($set, 'catalogSet')->create([
+        'game' => Tcg::Pokemon,
+        'name' => 'Pikachu',
+        'number' => '58',
+        'printed_number' => '58/102',
+        'image_path' => null,
+    ]);
+    $waiver = signedWaiver($user, [[
+        'catalog_card_id' => $selected->id,
+        'name' => 'Pikachu',
+        'tcg' => 'pokemon',
+        'collector_number' => '58/102',
+        'set_name' => 'Classic',
+        'notes' => null,
+    ]]);
+    $estimate = Estimate::factory()->for($user->currentTeam)->for($waiver, 'waiver')->create();
+
+    $this->actingAs($user)
+        ->post(route('estimates.roster', [$user->currentTeam, $estimate]))
+        ->assertSessionHasNoErrors();
+
+    expect($estimate->items()->sole()->catalog_card_id)->toBe($selected->id);
+
+    $this->get(route('estimates.show', [$user->currentTeam, $estimate]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('estimate.items.0.imageUrl', fn (string $url) => str_contains($url, 'catalog/pokemon/selected')));
+});
+
 test('a draft can add the waiver roster later and save its own cards', function () {
     $user = User::factory()->create();
     $waiver = signedWaiver($user, [[
