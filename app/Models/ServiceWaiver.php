@@ -6,9 +6,11 @@ use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Writer;
 use Database\Factories\ServiceWaiverFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
@@ -30,6 +32,7 @@ use Illuminate\Support\Facades\URL;
  * @property Carbon|null $updated_at
  * @property-read Team $team
  * @property-read Customer|null $customer
+ * @property-read Collection<int, Estimate> $estimates
  */
 #[Fillable([
     'team_id',
@@ -64,6 +67,12 @@ class ServiceWaiver extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return HasMany<Estimate, $this> */
+    public function estimates(): HasMany
+    {
+        return $this->hasMany(Estimate::class);
     }
 
     public function isSigned(): bool

@@ -20,6 +20,7 @@ import { Separator } from '@/components/ui/separator';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
+import { create as createEstimate } from '@/routes/estimates';
 import { edit as editShop } from '@/routes/shop';
 import {
     createCustomer,
@@ -112,12 +113,25 @@ export default function WaiversShow({
                 </div>
 
                 <CardPanel>
-                    <CardHeader>
-                        <CardTitle>Expected cards ({cards.length})</CardTitle>
-                        <CardDescription>
-                            Cards and condition notes supplied by the customer
-                            when signing this waiver.
-                        </CardDescription>
+                    <CardHeader className="flex flex-row items-start justify-between gap-4">
+                        <div className="space-y-1.5">
+                            <CardTitle>Expected cards ({cards.length})</CardTitle>
+                            <CardDescription>
+                                Cards and condition notes supplied by the customer
+                                when signing this waiver.
+                            </CardDescription>
+                        </div>
+                        {waiver.isSigned ? (
+                            <Button variant="outline" asChild>
+                                <Link
+                                    href={createEstimate.url(slug, {
+                                        query: { waiver: waiver.id },
+                                    })}
+                                >
+                                    Create estimate
+                                </Link>
+                            </Button>
+                        ) : null}
                     </CardHeader>
                     <CardContent>
                         <WaiverCardList cards={cards} />

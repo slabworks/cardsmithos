@@ -10,9 +10,11 @@ use App\Http\Controllers\CardPhotoMarkController;
 use App\Http\Controllers\CardTreatmentController;
 use App\Http\Controllers\CatalogCardController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerEstimateController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
+use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PackageCodeController;
@@ -56,6 +58,13 @@ Route::middleware('signed:relative')->group(function () {
 Route::get('portal/{submission:portal_token}', [CustomerPortalController::class, 'show'])
     ->middleware('throttle:60,1')
     ->name('portal.show');
+
+Route::get('estimate/{estimate:token}', [CustomerEstimateController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('estimate.show');
+Route::post('estimate/{estimate:token}/response', [CustomerEstimateController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('estimate.respond');
 
 Route::get('packages/{code}/qr', [PackageCodeController::class, 'qr'])
     ->middleware('throttle:60,1')
@@ -115,6 +124,16 @@ Route::prefix('{current_team}')
             ->name('submissions.portal-link.store');
 
         Route::get('catalog/cards', [CatalogCardController::class, 'index'])->name('catalog.cards.index');
+
+        Route::get('estimates/waivers', [EstimateController::class, 'waivers'])
+            ->middleware('throttle:60,1')
+            ->name('estimates.waivers');
+        Route::resource('estimates', EstimateController::class)->except(['edit']);
+        Route::post('estimates/{estimate}/send', [EstimateController::class, 'send'])
+            ->middleware('throttle:5,1')
+            ->name('estimates.send');
+        Route::post('estimates/{estimate}/roster', [EstimateController::class, 'import'])
+            ->name('estimates.roster');
 
         Route::resource('submissions.cards', CardController::class)->only(['store', 'edit', 'update', 'destroy']);
         Route::resource('submissions.cards.treatments', CardTreatmentController::class)->only(['store', 'update']);
