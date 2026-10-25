@@ -1,0 +1,438 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Catalog\CatalogGames;
+use App\Enums\EstimateStatus;
+use App\Enums\Tcg;
+use App\Http\Controllers\Concerns\PresentsEstimates;
+use App\Http\Requests\StoreEstimateRequest;
+use App\Http\Requests\UpdateEstimateRequest;
+use App\Models\CatalogCard;
+use App\Models\Estimate;
+use App\Models\ServiceWaiver;
+use App\Models\Team;
+use App\Notifications\Estimates\EstimatePublished;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class EstimateController extends Controller
+{
+    use PresentsEstimates;
+
+    public function index(Team $current_team): Response
+    {
+        Gate::authorize('viewAny', Estimate::class);
+
+        $estimates = $current_team->estimates()
+            ->with('waiver')
+            ->withCount('items')
+            ->latest('id')
+            ->paginate(25)
+            ->withQueryString()
+            ->through(fn (Estimate $estimate) => [
+                'id' => $estimate->id,
+                'status' => $estimate->status->value,
+                'statusLabel' => $estimate->isExpired() ? 'Expired' : $estimate->status->label(),
+                'customerName' => $estimate->customer_name,
+                'customerEmail' => $estimate->customer_email,
+                'waiverId' => $estimate->service_waiver_id,
+                'cardsCount' => $estimate->items_count,
+                'totalCents' => $estimate->status === EstimateStatus::Responded
+                    ? $estimate->approved_total_cents
+                    : null,
+                'currency' => $estimate->currency->value,
+                'updatedAt' => $estimate->updated_at?->toISOString(),
+            ]);
+
+        return Inertia::render('estimates/index', [
+            'estimates' => $estimates,
+        ]);
+    }
+
+    public function create(Request $request, Team $current_team): Response
+    {
+        Gate::authorize('create', Estimate::class);
+
+        $selected = $this->signedWaivers($current_team)
+            ->whereKey($request->integer('waiver'))
+            ->first();
+
+        return Inertia::render('estimates/create', [
+            'selectedWaiver' => $selected ? $this->waiverOption($selected) : null,
+        ]);
+    }
+
+    public function waivers(Request $request, Team $current_team): JsonResponse
+    {
+        Gate::authorize('create', Estimate::class);
+
+        $term = $request->string('q')->trim()->toString();
+
+        $waivers = $this->signedWaivers($current_team)
+            ->when($term !== '', function (Builder $query) use ($term): void {
+                $like = '%'.addcslashes($term, '%_\\').'%';
+                $query->where(function (Builder $inner) use ($like): void {
+                    $inner->where('signer_name', 'like', $like)
+                        ->orWhere('signer_email', 'like', $like);
+                });
+            })
+            ->latest('signed_at')
+            ->limit(20)
+            ->get()
+            ->map(fn (ServiceWaiver $waiver) => $this->waiverOption($waiver));
+
+        return response()->json(['waivers' => $waivers]);
+    }
+
+    public function store(StoreEstimateRequest $request, Team $current_team): RedirectResponse
+    {
+        Gate::authorize('create', Estimate::class);
+
+        $waiver = $this->signedWaiver($current_team, $request->integer('service_waiver_id'));
+        $settings = $current_team->settings();
+        $estimate = $current_team->estimates()->create([
+            'service_waiver_id' => $waiver->id,
+            'user_id' => $request->user()->id,
+            'status' => EstimateStatus::Draft,
+            'currency' => $settings->currency,
+            'tax_basis_points' => Estimate::cents((string) ($settings->tax_rate ?? '0')),
+            'customer_name' => (string) $waiver->signer_name,
+            'customer_email' => (string) $waiver->signer_email,
+            'terms' => Estimate::TERMS,
+        ]);
+
+        if ($request->boolean('import_cards')) {
+            $this->copyRoster($estimate, $waiver);
+        }
+
+        return to_route('estimates.show', [$current_team, $estimate]);
+    }
+
+    public function show(Team $current_team, Estimate $estimate): Response
+    {
+        Gate::authorize('view', $estimate);
+        $estimate->load(['items.catalogCard', 'waiver']);
+
+        return Inertia::render('estimates/show', [
+            'estimate' => $this->estimatePayload($estimate),
+            'waiver' => [
+                'id' => $estimate->waiver->id,
+                'signerName' => $estimate->waiver->signer_name,
+                'signerEmail' => $estimate->waiver->signer_email,
+                'cardCount' => count($estimate->waiver->card_roster ?? []),
+            ],
+            'tcgs' => Tcg::options(),
+            'catalogGames' => CatalogGames::enabled(),
+        ]);
+    }
+
+    public function update(UpdateEstimateRequest $request, Team $current_team, Estimate $estimate): RedirectResponse
+    {
+        Gate::authorize('update', $estimate);
+
+        DB::transaction(function () use ($request, $estimate): void {
+            $estimate = Estimate::query()->lockForUpdate()->findOrFail($estimate->id);
+            if ($estimate->status !== EstimateStatus::Draft) {
+                throw ValidationException::withMessages(['estimate' => 'Sent estimates stay as the customer received them. Create a new estimate to change the quote.']);
+            }
+
+            $rows = $request->items();
+            $ids = array_values(array_filter(array_column($rows, 'id')));
+            if (count($ids) !== count(array_unique($ids))) {
+                throw ValidationException::withMessages(['items' => 'Each card can only appear once in this save.']);
+            }
+
+            $existing = $estimate->items()->get()->keyBy('id');
+            foreach ($ids as $id) {
+                if (! $existing->has($id)) {
+                    throw ValidationException::withMessages(['items' => 'Save only the cards on this estimate.']);
+                }
+            }
+
+            if ($ids === []) {
+                $estimate->items()->delete();
+            } else {
+                $estimate->items()->whereNotIn('id', $ids)->delete();
+            }
+
+            foreach ($rows as $index => $row) {
+                $attributes = [
+                    'catalog_card_id' => $row['catalog_card_id'],
+                    'position' => $index + 1,
+                    'name' => $row['name'],
+                    'tcg' => $row['tcg'],
+                    'collector_number' => filled($row['collector_number']) ? $row['collector_number'] : null,
+                    'set_name' => filled($row['set_name']) ? $row['set_name'] : null,
+                    'fee_cents' => Estimate::cents($row['fee']),
+                ];
+
+                if ($row['id'] === null) {
+                    $estimate->items()->create($attributes);
+
+                    continue;
+                }
+
+                $existing[$row['id']]->update($attributes);
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Estimate saved.')]);
+
+        return back();
+    }
+
+    public function destroy(Team $current_team, Estimate $estimate): RedirectResponse
+    {
+        Gate::authorize('delete', $estimate);
+        $estimate->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Estimate deleted.')]);
+
+        return to_route('estimates.index', $current_team);
+    }
+
+    public function import(Team $current_team, Estimate $estimate): RedirectResponse
+    {
+        Gate::authorize('update', $estimate);
+
+        DB::transaction(function () use ($estimate): void {
+            $estimate = Estimate::query()->lockForUpdate()->findOrFail($estimate->id);
+            if ($estimate->status !== EstimateStatus::Draft) {
+                throw ValidationException::withMessages(['estimate' => 'Sent estimates stay as the customer received them.']);
+            }
+
+            $waiver = $estimate->waiver()->lockForUpdate()->firstOrFail();
+            if (($waiver->card_roster ?? []) === []) {
+                throw ValidationException::withMessages(['estimate' => 'This waiver has no cards to add.']);
+            }
+
+            $this->copyRoster($estimate, $waiver);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Cards from the waiver were added.')]);
+
+        return back();
+    }
+
+    public function send(Team $current_team, Estimate $estimate): RedirectResponse
+    {
+        Gate::authorize('update', $estimate);
+
+        DB::transaction(function () use ($current_team, $estimate): void {
+            $estimate = Estimate::query()->lockForUpdate()->findOrFail($estimate->id);
+            $estimate->load('items');
+            $waiver = $estimate->waiver()->firstOrFail();
+
+            if ($estimate->status === EstimateStatus::Responded || $estimate->isExpired()) {
+                throw ValidationException::withMessages(['estimate' => 'This estimate can no longer be sent.']);
+            }
+
+            if (! $waiver->isSigned() || blank($waiver->signer_email) || blank($waiver->signer_name)) {
+                throw ValidationException::withMessages(['estimate' => 'The waiver needs a signer name and email before this estimate can be sent.']);
+            }
+
+            if ($estimate->status === EstimateStatus::Draft) {
+                if ($estimate->items->isEmpty()) {
+                    throw ValidationException::withMessages(['estimate' => 'Add at least one card before sending.']);
+                }
+
+                $settings = $current_team->settings();
+                $estimate->update([
+                    'status' => EstimateStatus::Sent,
+                    'customer_name' => (string) $waiver->signer_name,
+                    'customer_email' => (string) $waiver->signer_email,
+                    'currency' => $settings->currency,
+                    'tax_basis_points' => Estimate::cents((string) ($settings->tax_rate ?? '0')),
+                    'published_at' => now(),
+                    'expires_at' => now()->addDays(30),
+                ]);
+            }
+
+            Notification::route('mail', $estimate->customer_email)
+                ->notify((new EstimatePublished($estimate))->afterCommit());
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Estimate sent.')]);
+
+        return back();
+    }
+
+    /** @return HasMany<ServiceWaiver, Team> */
+    private function signedWaivers(Team $team): HasMany
+    {
+        return $team->serviceWaivers()
+            ->whereNotNull('signed_at')
+            ->whereNotNull('signer_email')
+            ->whereNotNull('signer_name');
+    }
+
+    /** @return array{id: int, signerName: string, signerEmail: string, cardCount: int, signedAt: string|null} */
+    private function waiverOption(ServiceWaiver $waiver): array
+    {
+        return [
+            'id' => $waiver->id,
+            'signerName' => (string) $waiver->signer_name,
+            'signerEmail' => (string) $waiver->signer_email,
+            'cardCount' => count($waiver->card_roster ?? []),
+            'signedAt' => $waiver->signed_at?->toISOString(),
+        ];
+    }
+
+    private function signedWaiver(Team $team, int $waiverId): ServiceWaiver
+    {
+        $waiver = $team->serviceWaivers()->whereKey($waiverId)->first();
+
+        if ($waiver === null || ! $waiver->isSigned() || blank($waiver->signer_email) || blank($waiver->signer_name)) {
+            throw ValidationException::withMessages([
+                'service_waiver_id' => 'Choose a signed waiver that includes the customer’s email.',
+            ]);
+        }
+
+        return $waiver;
+    }
+
+    private function copyRoster(Estimate $estimate, ServiceWaiver $waiver): void
+    {
+        $roster = $waiver->card_roster ?? [];
+        $catalogCards = $this->catalogCardsFor($roster);
+        $position = (int) $estimate->items()->max('position');
+
+        foreach ($roster as $index => $card) {
+            $position++;
+            $catalog = $catalogCards[$index];
+            $estimate->items()->create([
+                'catalog_card_id' => $catalog?->id,
+                'position' => $position,
+                'name' => $catalog instanceof CatalogCard ? $catalog->name : $card['name'],
+                'tcg' => $catalog instanceof CatalogCard ? $catalog->game->value : $card['tcg'],
+                'collector_number' => $catalog instanceof CatalogCard
+                    ? $catalog->collectorNumber()
+                    : (filled($card['collector_number'] ?? null) ? $card['collector_number'] : null),
+                'set_name' => $catalog instanceof CatalogCard
+                    ? $catalog->catalogSet->name
+                    : (filled($card['set_name'] ?? null) ? $card['set_name'] : null),
+                'fee_cents' => 0,
+            ]);
+        }
+    }
+
+    /**
+     * The catalog card the customer selected, or the single printing that matches the name and number they wrote down.
+     *
+     * @param  list<array{catalog_card_id: ?int, name: string, tcg: string, collector_number: ?string, set_name: ?string, notes: ?string}>  $roster
+     * @return list<CatalogCard|null>
+     */
+    private function catalogCardsFor(array $roster): array
+    {
+        $ids = [];
+        foreach ($roster as $card) {
+            if ($card['catalog_card_id'] !== null) {
+                $ids[] = $card['catalog_card_id'];
+            }
+        }
+
+        $byId = $ids === []
+            ? new Collection
+            : CatalogCard::query()->with('catalogSet')->whereKey($ids)->get()->keyBy('id');
+
+        $names = [];
+        $games = [];
+        foreach ($roster as $card) {
+            $id = $card['catalog_card_id'];
+            if ($id !== null && $byId->has($id)) {
+                continue;
+            }
+
+            $names[] = $card['name'];
+            $games[] = $card['tcg'];
+        }
+
+        $candidates = $names === []
+            ? new Collection
+            : CatalogCard::query()
+                ->with('catalogSet')
+                ->whereIn('name', array_values(array_unique($names)))
+                ->whereIn('game', array_values(array_unique($games)))
+                ->get();
+
+        $matches = [];
+        foreach ($roster as $card) {
+            $id = $card['catalog_card_id'];
+            if ($id !== null && $byId->has($id)) {
+                $matched = $byId->get($id);
+                $matches[] = $matched instanceof CatalogCard ? $matched : null;
+
+                continue;
+            }
+
+            $matches[] = $this->matchCatalogCard($card, $candidates);
+        }
+
+        return $matches;
+    }
+
+    /**
+     * @param  array{catalog_card_id: ?int, name: string, tcg: string, collector_number: ?string, set_name: ?string, notes: ?string}  $card
+     * @param  Collection<int, CatalogCard>  $candidates
+     */
+    private function matchCatalogCard(array $card, Collection $candidates): ?CatalogCard
+    {
+        $pool = $candidates->filter(function (CatalogCard $catalog) use ($card): bool {
+            return $catalog->game->value === $card['tcg']
+                && strcasecmp($catalog->name, $card['name']) === 0;
+        })->values();
+
+        if ($pool->isEmpty()) {
+            return null;
+        }
+
+        $number = $card['collector_number'] ?? null;
+        if (filled($number)) {
+            $numbered = $pool->filter(fn (CatalogCard $catalog): bool => $this->sameCollectorNumber($number, $catalog))->values();
+            if ($numbered->isEmpty()) {
+                return null;
+            }
+
+            $pool = $numbered;
+        }
+
+        $setName = $card['set_name'] ?? null;
+        if (filled($setName)) {
+            $bySet = $pool->filter(fn (CatalogCard $catalog): bool => strcasecmp($catalog->catalogSet->name, $setName) === 0)->values();
+            if ($bySet->isNotEmpty()) {
+                $pool = $bySet;
+            }
+        }
+
+        return $pool->count() === 1 ? $pool->first() : null;
+    }
+
+    private function sameCollectorNumber(string $rosterNumber, CatalogCard $catalog): bool
+    {
+        $wanted = mb_strtolower(trim($rosterNumber));
+
+        foreach ([$catalog->number, $catalog->printed_number] as $printed) {
+            if ($printed === null || $printed === '') {
+                continue;
+            }
+
+            $printed = mb_strtolower(trim($printed));
+            if ($printed === $wanted || str_starts_with($printed, $wanted.'/') || str_starts_with($wanted, $printed.'/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

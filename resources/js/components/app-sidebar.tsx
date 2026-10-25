@@ -4,6 +4,7 @@ import {
     Compass,
     CreditCard,
     FileSignature,
+    FileText,
     LayoutGrid,
     ListTodo,
     MessageCircle,
@@ -31,6 +32,7 @@ import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as directory } from '@/routes/directory';
 import { index as expenses } from '@/routes/expenses';
+import { index as estimates } from '@/routes/estimates';
 import { index as payments } from '@/routes/payments';
 import { index as todos } from '@/routes/todos';
 import { edit as shop } from '@/routes/shop';
@@ -49,6 +51,7 @@ export function AppSidebar() {
               { title: 'Submissions', href: submissions(slug), icon: Package },
               { title: 'Customers', href: customers(slug), icon: Users },
               { title: 'Waivers', href: waivers(slug), icon: FileSignature },
+              { title: 'Estimates', href: estimates(slug), icon: FileText },
               { title: 'Payments', href: payments(slug), icon: Banknote },
               { title: 'Expenses', href: expenses(slug), icon: Receipt },
               { title: 'To-dos', href: todos(slug), icon: ListTodo },
