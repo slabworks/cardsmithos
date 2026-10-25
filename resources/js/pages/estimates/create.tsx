@@ -58,12 +58,16 @@ export default function EstimatesCreate({ selectedWaiver }: Props) {
                             {waiver ? (
                                 <p className="text-muted-foreground text-sm">
                                     Signed {formatDate(waiver.signedAt)}. The
-                                    estimate will be sent to {waiver.signerEmail}.
+                                    estimate will be sent to{' '}
+                                    {waiver.signerEmail}.
                                 </p>
                             ) : (
                                 <p className="text-muted-foreground text-sm">
                                     No waiver selected.{' '}
-                                    <Link href={waiversIndex(slug)} className="underline">
+                                    <Link
+                                        href={waiversIndex(slug)}
+                                        className="underline"
+                                    >
                                         Waivers
                                     </Link>{' '}
                                     lists everyone who still needs to sign.
@@ -78,8 +82,12 @@ export default function EstimatesCreate({ selectedWaiver }: Props) {
                                     }
                                     disabled={waiver === null}
                                 />
-                                <Label htmlFor="import-cards" className="font-normal">
-                                    Add the cards this customer listed on the waiver
+                                <Label
+                                    htmlFor="import-cards"
+                                    className="font-normal"
+                                >
+                                    Add the cards this customer listed on the
+                                    waiver
                                     {waiver ? ` (${waiver.cardCount})` : ''}
                                 </Label>
                             </div>

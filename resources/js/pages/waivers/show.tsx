@@ -115,10 +115,12 @@ export default function WaiversShow({
                 <CardPanel>
                     <CardHeader className="flex flex-row items-start justify-between gap-4">
                         <div className="space-y-1.5">
-                            <CardTitle>Expected cards ({cards.length})</CardTitle>
+                            <CardTitle>
+                                Expected cards ({cards.length})
+                            </CardTitle>
                             <CardDescription>
-                                Cards and condition notes supplied by the customer
-                                when signing this waiver.
+                                Cards and condition notes supplied by the
+                                customer when signing this waiver.
                             </CardDescription>
                         </div>
                         {waiver.isSigned ? (

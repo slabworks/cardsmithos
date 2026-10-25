@@ -44,7 +44,9 @@ export default function EstimatesShow({
                             description={`Sends to ${estimate.customerEmail}`}
                         />
                         <Badge variant="secondary">
-                            {estimate.expired ? 'Expired' : estimate.statusLabel}
+                            {estimate.expired
+                                ? 'Expired'
+                                : estimate.statusLabel}
                         </Badge>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -96,27 +98,25 @@ function DraftEditor({
 }) {
     const slug = useCurrentTeamSlug();
     const form = useForm({
-        items: estimate.items.map(
-            (item): DraftCard => ({
-                key: `item-${item.id}`,
-                id: item.id,
-                catalog_card_id: item.catalogCardId,
-                image_url: item.imageUrl,
-                name: item.name,
-                tcg: item.tcg,
-                collector_number: item.collectorNumber ?? '',
-                set_name: item.setName ?? '',
-                fee: (item.feeCents / 100).toFixed(2),
-            }),
-        ),
+        items: estimate.items.map((item): DraftCard => ({
+            key: `item-${item.id}`,
+            id: item.id,
+            catalog_card_id: item.catalogCardId,
+            image_url: item.imageUrl,
+            name: item.name,
+            tcg: item.tcg,
+            collector_number: item.collectorNumber ?? '',
+            set_name: item.setName ?? '',
+            fee: (item.feeCents / 100).toFixed(2),
+        })),
     });
     const errors: Record<string, string> = form.errors;
 
     return (
         <div className="space-y-6">
             <p className="text-muted-foreground text-sm">
-                Add the cards to quote. You can start from the waiver roster, then
-                set a fee for each card.
+                Add the cards to quote. You can start from the waiver roster,
+                then set a fee for each card.
             </p>
             <div className="flex flex-wrap gap-2">
                 {waiver.cardCount > 0 ? (
@@ -125,7 +125,10 @@ function DraftEditor({
                         options={{ preserveScroll: true }}
                     >
                         {({ processing }) => (
-                            <Button variant="outline" disabled={processing || form.isDirty}>
+                            <Button
+                                variant="outline"
+                                disabled={processing || form.isDirty}
+                            >
                                 Add {waiver.cardCount} cards from the waiver
                             </Button>
                         )}
@@ -160,8 +163,12 @@ function DraftEditor({
                     disabled={form.processing}
                     onChange={(items) => form.setData('items', items)}
                     onRemove={(key) => {
-                        const removed = form.data.items.find((item) => item.key === key);
-                        const items = form.data.items.filter((item) => item.key !== key);
+                        const removed = form.data.items.find(
+                            (item) => item.key === key,
+                        );
+                        const items = form.data.items.filter(
+                            (item) => item.key !== key,
+                        );
 
                         if (!removed?.id) {
                             form.setData('items', items);
@@ -171,7 +178,10 @@ function DraftEditor({
 
                         form.setData(
                             'items',
-                            items.filter((item) => item.id !== null || item.name.trim() !== ''),
+                            items.filter(
+                                (item) =>
+                                    item.id !== null || item.name.trim() !== '',
+                            ),
                         );
                         form.patch(update.url([slug, estimate.id]), {
                             preserveScroll: true,
@@ -181,26 +191,41 @@ function DraftEditor({
                 <div className="flex flex-wrap items-center gap-3">
                     <Button disabled={form.processing}>Save estimate</Button>
                     {form.recentlySuccessful ? (
-                        <span role="status" className="text-muted-foreground text-sm">
+                        <span
+                            role="status"
+                            className="text-muted-foreground text-sm"
+                        >
                             Saved.
                         </span>
                     ) : null}
                 </div>
             </form>
-            <div className="space-y-3 rounded-xl border bg-muted/20 p-5">
+            <div className="bg-muted/20 space-y-3 rounded-xl border p-5">
                 <p className="text-sm">
                     Quoted total:{' '}
                     <strong>
-                        {formatMoney(estimate.totals.total / 100, estimate.currency)}
+                        {formatMoney(
+                            estimate.totals.total / 100,
+                            estimate.currency,
+                        )}
                     </strong>
-                    , including {estimate.taxBasisPoints / 100}% tax. Tax and the
-                    recipient email are taken from the shop and the waiver when you
-                    send.
+                    , including {estimate.taxBasisPoints / 100}% tax. Tax and
+                    the recipient email are taken from the shop and the waiver
+                    when you send.
                 </p>
-                <Form {...send.form([slug, estimate.id])} options={{ preserveScroll: true }}>
+                <Form
+                    {...send.form([slug, estimate.id])}
+                    options={{ preserveScroll: true }}
+                >
                     {({ processing, errors: sendErrors }) => (
                         <div className="space-y-2">
-                            <Button disabled={processing || form.isDirty || form.data.items.length === 0}>
+                            <Button
+                                disabled={
+                                    processing ||
+                                    form.isDirty ||
+                                    form.data.items.length === 0
+                                }
+                            >
                                 <Mail /> Send to {estimate.customerEmail}
                             </Button>
                             <InputError message={sendErrors.estimate} />
@@ -235,7 +260,9 @@ function SentEstimate({ estimate }: { estimate: Estimate }) {
                             ? ` · Respond by ${formatDate(estimate.expiresAt)}`
                             : ''}
                     </p>
-                    <p className="text-muted-foreground">{estimate.customerEmail}</p>
+                    <p className="text-muted-foreground">
+                        {estimate.customerEmail}
+                    </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {estimate.customerUrl ? (
@@ -243,7 +270,9 @@ function SentEstimate({ estimate }: { estimate: Estimate }) {
                             variant="outline"
                             onClick={async () => {
                                 try {
-                                    await navigator.clipboard.writeText(estimate.customerUrl!);
+                                    await navigator.clipboard.writeText(
+                                        estimate.customerUrl!,
+                                    );
                                     setCopied(true);
                                     toast.success('Estimate link copied');
                                 } catch {
@@ -286,29 +315,44 @@ function SentEstimate({ estimate }: { estimate: Estimate }) {
                                 />
                             ) : null}
                             <div className="min-w-0 flex-1 space-y-2">
-                            <h2 className="font-semibold">{item.name}</h2>
-                            <p className="text-muted-foreground text-xs">
-                                {[item.tcgLabel, item.setName, item.collectorNumber]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </p>
+                                <h2 className="font-semibold">{item.name}</h2>
+                                <p className="text-muted-foreground text-xs">
+                                    {[
+                                        item.tcgLabel,
+                                        item.setName,
+                                        item.collectorNumber,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </p>
                             </div>
                         </div>
                         <div className="space-y-2 text-right">
                             <p className="font-semibold">
-                                {formatMoney(item.feeCents / 100, estimate.currency)}
+                                {formatMoney(
+                                    item.feeCents / 100,
+                                    estimate.currency,
+                                )}
                             </p>
-                            <Badge variant={item.decision === 'approved' ? 'default' : 'outline'}>
+                            <Badge
+                                variant={
+                                    item.decision === 'approved'
+                                        ? 'default'
+                                        : 'outline'
+                                }
+                            >
                                 {item.decision ?? 'Awaiting response'}
                             </Badge>
                         </div>
                     </article>
                 ))}
             </div>
-            <div className="rounded-xl border bg-muted/20 p-5 text-sm">
+            <div className="bg-muted/20 rounded-xl border p-5 text-sm">
                 <p>
                     {responded ? 'Approved' : 'Quoted'} total:{' '}
-                    <strong>{formatMoney(total / 100, estimate.currency)}</strong>
+                    <strong>
+                        {formatMoney(total / 100, estimate.currency)}
+                    </strong>
                 </p>
                 {responded ? (
                     <p className="mt-2">

@@ -91,13 +91,17 @@ export default function EstimatesIndex({ estimates }: Props) {
                                                     Waiver #{estimate.waiverId}
                                                 </Link>
                                             </TableCell>
-                                            <TableCell>{estimate.cardsCount}</TableCell>
+                                            <TableCell>
+                                                {estimate.cardsCount}
+                                            </TableCell>
                                             <TableCell>
                                                 {estimate.statusLabel}
-                                                {estimate.totalCents !== null ? (
+                                                {estimate.totalCents !==
+                                                null ? (
                                                     <span className="text-muted-foreground block text-sm">
                                                         {formatMoney(
-                                                            estimate.totalCents / 100,
+                                                            estimate.totalCents /
+                                                                100,
                                                             estimate.currency,
                                                         )}{' '}
                                                         approved
@@ -121,7 +125,5 @@ export default function EstimatesIndex({ estimates }: Props) {
 }
 
 EstimatesIndex.layout = (props: { currentTeam: { slug: string } }) => ({
-    breadcrumbs: [
-        { title: 'Estimates', href: index(props.currentTeam.slug) },
-    ],
+    breadcrumbs: [{ title: 'Estimates', href: index(props.currentTeam.slug) }],
 });

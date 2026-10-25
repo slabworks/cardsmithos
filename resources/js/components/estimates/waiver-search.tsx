@@ -122,20 +122,29 @@ export default function WaiverSearch({ selected, onSelect }: Props) {
                         </li>
                     ) : (
                         results.map((waiver) => (
-                            <li key={waiver.id} role="option" aria-selected={selected?.id === waiver.id}>
+                            <li
+                                key={waiver.id}
+                                role="option"
+                                aria-selected={selected?.id === waiver.id}
+                            >
                                 <button
                                     type="button"
                                     className="hover:bg-accent w-full px-3 py-2 text-left text-sm"
-                                    onMouseDown={(event) => event.preventDefault()}
+                                    onMouseDown={(event) =>
+                                        event.preventDefault()
+                                    }
                                     onClick={() => {
                                         onSelect(waiver);
                                         setOpen(false);
                                         setQuery('');
                                     }}
                                 >
-                                    <span className="font-medium">{waiver.signerName}</span>
+                                    <span className="font-medium">
+                                        {waiver.signerName}
+                                    </span>
                                     <span className="text-muted-foreground block">
-                                        {waiver.signerEmail} · {waiver.cardCount} cards · signed{' '}
+                                        {waiver.signerEmail} ·{' '}
+                                        {waiver.cardCount} cards · signed{' '}
                                         {formatDate(waiver.signedAt)}
                                     </span>
                                 </button>

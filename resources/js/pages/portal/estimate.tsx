@@ -19,7 +19,12 @@ type Props = {
 };
 
 export default function CustomerEstimate(props: Props) {
-    return <EstimateReview key={`${props.estimate.id}-${props.estimate.status}`} {...props} />;
+    return (
+        <EstimateReview
+            key={`${props.estimate.id}-${props.estimate.status}`}
+            {...props}
+        />
+    );
 }
 
 function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
@@ -46,8 +51,11 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
     const tax = responded
         ? (estimate.approvedTotals.tax ?? 0)
         : Math.floor((subtotal * estimate.taxBasisPoints + 5000) / 10000);
-    const total = responded ? (estimate.approvedTotals.total ?? 0) : subtotal + tax;
-    const money = (cents: number) => formatMoney(cents / 100, estimate.currency);
+    const total = responded
+        ? (estimate.approvedTotals.total ?? 0)
+        : subtotal + tax;
+    const money = (cents: number) =>
+        formatMoney(cents / 100, estimate.currency);
     const decide = (id: number, decision: string) =>
         form.setData(
             'decisions',
@@ -71,8 +79,8 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                 : 'Approve the cards in this quote'}
                         </h1>
                         <p className="text-muted-foreground max-w-2xl">
-                            Hi {estimate.customerName}. Review the fee for each card.
-                            You can approve some cards and decline others.
+                            Hi {estimate.customerName}. Review the fee for each
+                            card. You can approve some cards and decline others.
                         </p>
                     </div>
                     <Badge variant={responded ? 'default' : 'secondary'}>
@@ -80,7 +88,10 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                     </Badge>
                 </header>
                 {!canRespond && !responded ? (
-                    <div role="status" className="bg-muted/40 rounded-xl border p-5">
+                    <div
+                        role="status"
+                        className="bg-muted/40 rounded-xl border p-5"
+                    >
                         <p className="font-medium">
                             {estimate.expired
                                 ? 'This estimate has expired.'
@@ -105,8 +116,8 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                             </h2>
                             <p className="text-muted-foreground mt-1 text-sm">
                                 Confirmed by {estimate.signerName} on{' '}
-                                {formatDate(estimate.respondedAt)}. No payment has
-                                been taken.
+                                {formatDate(estimate.respondedAt)}. No payment
+                                has been taken.
                             </p>
                         </div>
                     </div>
@@ -114,8 +125,9 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                 {canRespond ? (
                     <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                         <p className="text-muted-foreground">
-                            {estimate.items.length - pending} of {estimate.items.length}{' '}
-                            cards reviewed · {estimate.currency} · Respond by{' '}
+                            {estimate.items.length - pending} of{' '}
+                            {estimate.items.length} cards reviewed ·{' '}
+                            {estimate.currency} · Respond by{' '}
                             {formatDate(estimate.expiresAt)}
                         </p>
                         <Button
@@ -136,7 +148,10 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                         </Button>
                     </div>
                 ) : null}
-                <section aria-label="Itemized estimate" className="overflow-hidden rounded-xl border">
+                <section
+                    aria-label="Itemized estimate"
+                    className="overflow-hidden rounded-xl border"
+                >
                     <div className="bg-muted/40 flex justify-between border-b px-5 py-3 text-xs font-medium tracking-wide uppercase">
                         <span>Card</span>
                         <span>Fee</span>
@@ -161,14 +176,18 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                             />
                                         ) : null}
                                         <div className="min-w-0 space-y-2">
-                                        <h2 className="font-semibold">
-                                            {item.name}{' '}
-                                            <span className="text-muted-foreground text-xs font-normal">
-                                                {[item.tcgLabel, item.setName, item.collectorNumber]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </span>
-                                        </h2>
+                                            <h2 className="font-semibold">
+                                                {item.name}{' '}
+                                                <span className="text-muted-foreground text-xs font-normal">
+                                                    {[
+                                                        item.tcgLabel,
+                                                        item.setName,
+                                                        item.collectorNumber,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
+                                                </span>
+                                            </h2>
                                         </div>
                                     </div>
                                     <div className="flex flex-col items-start gap-3 sm:items-end">
@@ -189,11 +208,20 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                                             ? 'default'
                                                             : 'outline'
                                                     }
-                                                    aria-pressed={decision === 'approved'}
+                                                    aria-pressed={
+                                                        decision === 'approved'
+                                                    }
                                                     disabled={form.processing}
-                                                    onClick={() => decide(item.id, 'approved')}
+                                                    onClick={() =>
+                                                        decide(
+                                                            item.id,
+                                                            'approved',
+                                                        )
+                                                    }
                                                 >
-                                                    {decision === 'approved' ? <Check /> : null}
+                                                    {decision === 'approved' ? (
+                                                        <Check />
+                                                    ) : null}
                                                     Approve
                                                 </Button>
                                                 <Button
@@ -204,9 +232,16 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                                             ? 'secondary'
                                                             : 'ghost'
                                                     }
-                                                    aria-pressed={decision === 'declined'}
+                                                    aria-pressed={
+                                                        decision === 'declined'
+                                                    }
                                                     disabled={form.processing}
-                                                    onClick={() => decide(item.id, 'declined')}
+                                                    onClick={() =>
+                                                        decide(
+                                                            item.id,
+                                                            'declined',
+                                                        )
+                                                    }
                                                 >
                                                     Decline
                                                 </Button>
@@ -217,7 +252,11 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                             </Badge>
                                         )}
                                         <InputError
-                                            message={errors[`decisions.${index}.decision`]}
+                                            message={
+                                                errors[
+                                                    `decisions.${index}.decision`
+                                                ]
+                                            }
                                         />
                                     </div>
                                 </article>
@@ -228,17 +267,25 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                 <div className="grid items-start gap-6 md:grid-cols-[1fr_20rem]">
                     <div className="space-y-4 rounded-xl border p-5">
                         <h2 className="text-lg font-semibold">
-                            {responded ? 'Your confirmation' : 'Confirm your decisions'}
+                            {responded
+                                ? 'Your confirmation'
+                                : 'Confirm your decisions'}
                         </h2>
                         {canRespond ? (
                             <form
                                 className="space-y-4"
                                 onSubmit={(event) => {
                                     event.preventDefault();
-                                    form.post(respondUrl, { preserveScroll: true });
+                                    form.post(respondUrl, {
+                                        preserveScroll: true,
+                                    });
                                 }}
                             >
-                                <InputError message={errors.estimate ?? errors.decisions} />
+                                <InputError
+                                    message={
+                                        errors.estimate ?? errors.decisions
+                                    }
+                                />
                                 <FormField
                                     id="signer-name"
                                     label="Your full name"
@@ -249,7 +296,10 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                         autoComplete="name"
                                         value={form.data.signer_name}
                                         onChange={(event) =>
-                                            form.setData('signer_name', event.target.value)
+                                            form.setData(
+                                                'signer_name',
+                                                event.target.value,
+                                            )
                                         }
                                         required
                                         maxLength={255}
@@ -264,7 +314,10 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                         id="customer-note"
                                         value={form.data.customer_note}
                                         onChange={(event) =>
-                                            form.setData('customer_note', event.target.value)
+                                            form.setData(
+                                                'customer_note',
+                                                event.target.value,
+                                            )
                                         }
                                         maxLength={5000}
                                     />
@@ -274,7 +327,10 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                         id="accepted"
                                         checked={form.data.accepted}
                                         onCheckedChange={(value) =>
-                                            form.setData('accepted', value === true)
+                                            form.setData(
+                                                'accepted',
+                                                value === true,
+                                            )
                                         }
                                     />
                                     <Label
@@ -301,8 +357,12 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                     <ArrowRight />
                                 </Button>
                                 {pending > 0 ? (
-                                    <p className="text-muted-foreground text-xs" role="status">
-                                        Approve or decline the remaining {pending} card
+                                    <p
+                                        className="text-muted-foreground text-xs"
+                                        role="status"
+                                    >
+                                        Approve or decline the remaining{' '}
+                                        {pending} card
                                         {pending === 1 ? '' : 's'} to continue.
                                     </p>
                                 ) : null}
@@ -337,13 +397,16 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                             </div>
                         </dl>
                         <p className="text-muted-foreground text-xs leading-relaxed">
-                            No payment is taken when you approve. Return shipping is
-                            quoted separately.
+                            No payment is taken when you approve. Return
+                            shipping is quoted separately.
                         </p>
                     </aside>
                 </div>
                 {shop.contactEmail ? (
-                    <a href={`mailto:${shop.contactEmail}`} className="text-sm underline">
+                    <a
+                        href={`mailto:${shop.contactEmail}`}
+                        className="text-sm underline"
+                    >
                         Questions? Contact the shop
                     </a>
                 ) : null}

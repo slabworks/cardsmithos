@@ -87,7 +87,9 @@ export default function EstimateCardEditor({
 }: Props) {
     const update = (key: string, patch: Partial<DraftCard>) => {
         onChange(
-            cards.map((card) => (card.key === key ? { ...card, ...patch } : card)),
+            cards.map((card) =>
+                card.key === key ? { ...card, ...patch } : card,
+            ),
         );
     };
 
@@ -153,7 +155,11 @@ function EstimateCardRow({
     }, [get]);
 
     useEffect(() => {
-        if (!searchable || card.catalog_card_id !== null || card.name.trim() === '') {
+        if (
+            !searchable ||
+            card.catalog_card_id !== null ||
+            card.name.trim() === ''
+        ) {
             setResults([]);
 
             return;
@@ -163,7 +169,9 @@ function EstimateCardRow({
         const current = ++requestId.current;
         const handle = window.setTimeout(() => {
             void getRef.current(
-                searchCatalogCards.url(slug, { query: { q: query, tcg: card.tcg } }),
+                searchCatalogCards.url(slug, {
+                    query: { q: query, tcg: card.tcg },
+                }),
                 {
                     onSuccess: (response) => {
                         if (current !== requestId.current) {
@@ -193,7 +201,12 @@ function EstimateCardRow({
         >
             <div className="flex items-center justify-between gap-3">
                 <legend className="font-semibold">Card {index + 1}</legend>
-                <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onRemove}
+                >
                     Remove
                 </Button>
             </div>
@@ -206,137 +219,154 @@ function EstimateCardRow({
                     />
                 ) : null}
                 <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
-                <FormField
-                    id={`${id}-name`}
-                    label="Card"
-                    error={errors[`items.${index}.name`]}
-                    className="relative sm:col-span-2"
-                    hint={
-                        searchable
-                            ? 'Search by name, number, or set. Change the game to search a different catalog.'
-                            : undefined
-                    }
-                >
-                    <Input
+                    <FormField
                         id={`${id}-name`}
-                        value={card.name}
-                        required
-                        maxLength={255}
-                        autoComplete="off"
-                        onChange={(event) =>
-                            onChange({
-                                name: event.target.value,
-                                catalog_card_id: null,
-                                image_url: null,
-                            })
-                        }
-                    />
-                    {searchable && card.catalog_card_id === null && results.length > 0 ? (
-                        <ul className="bg-popover absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-md">
-                            {results.map((hit) => (
-                                <li key={hit.id}>
-                                    <button
-                                        type="button"
-                                        className="hover:bg-accent flex w-full items-center gap-3 px-2 py-2 text-left text-sm"
-                                        onClick={() =>
-                                            onChange({
-                                                catalog_card_id: hit.id,
-                                                image_url: hit.imageUrl,
-                                                name: hit.name,
-                                                tcg: hit.tcg,
-                                                collector_number:
-                                                    hit.printedNumber ?? hit.number ?? '',
-                                                set_name: hit.set,
-                                            })
-                                        }
-                                    >
-                                        {hit.imageUrl ? (
-                                            <img
-                                                src={hit.imageUrl}
-                                                alt=""
-                                                className="h-16 w-12 shrink-0 rounded object-contain"
-                                            />
-                                        ) : (
-                                            <span className="bg-muted h-16 w-12 shrink-0 rounded" />
-                                        )}
-                                        <span className="min-w-0">
-                                            <span className="block font-medium">{hit.name}</span>
-                                            <span className="text-muted-foreground block">
-                                                {[hit.set, hit.printedNumber ?? hit.number, hit.language]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </span>
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : null}
-                </FormField>
-                <FormField
-                    id={`${id}-game`}
-                    label="Game"
-                    error={errors[`items.${index}.tcg`]}
-                >
-                    <NativeSelect
-                        id={`${id}-game`}
-                        value={card.tcg}
-                        onChange={(event) =>
-                            onChange({
-                                tcg: event.target.value,
-                                catalog_card_id: null,
-                                image_url: null,
-                            })
+                        label="Card"
+                        error={errors[`items.${index}.name`]}
+                        className="relative sm:col-span-2"
+                        hint={
+                            searchable
+                                ? 'Search by name, number, or set. Change the game to search a different catalog.'
+                                : undefined
                         }
                     >
-                        {tcgs.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </FormField>
-                <FormField
-                    id={`${id}-number`}
-                    label="Collector number"
-                    error={errors[`items.${index}.collector_number`]}
-                >
-                    <Input
+                        <Input
+                            id={`${id}-name`}
+                            value={card.name}
+                            required
+                            maxLength={255}
+                            autoComplete="off"
+                            onChange={(event) =>
+                                onChange({
+                                    name: event.target.value,
+                                    catalog_card_id: null,
+                                    image_url: null,
+                                })
+                            }
+                        />
+                        {searchable &&
+                        card.catalog_card_id === null &&
+                        results.length > 0 ? (
+                            <ul className="bg-popover absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-md">
+                                {results.map((hit) => (
+                                    <li key={hit.id}>
+                                        <button
+                                            type="button"
+                                            className="hover:bg-accent flex w-full items-center gap-3 px-2 py-2 text-left text-sm"
+                                            onClick={() =>
+                                                onChange({
+                                                    catalog_card_id: hit.id,
+                                                    image_url: hit.imageUrl,
+                                                    name: hit.name,
+                                                    tcg: hit.tcg,
+                                                    collector_number:
+                                                        hit.printedNumber ??
+                                                        hit.number ??
+                                                        '',
+                                                    set_name: hit.set,
+                                                })
+                                            }
+                                        >
+                                            {hit.imageUrl ? (
+                                                <img
+                                                    src={hit.imageUrl}
+                                                    alt=""
+                                                    className="h-16 w-12 shrink-0 rounded object-contain"
+                                                />
+                                            ) : (
+                                                <span className="bg-muted h-16 w-12 shrink-0 rounded" />
+                                            )}
+                                            <span className="min-w-0">
+                                                <span className="block font-medium">
+                                                    {hit.name}
+                                                </span>
+                                                <span className="text-muted-foreground block">
+                                                    {[
+                                                        hit.set,
+                                                        hit.printedNumber ??
+                                                            hit.number,
+                                                        hit.language,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
+                    </FormField>
+                    <FormField
+                        id={`${id}-game`}
+                        label="Game"
+                        error={errors[`items.${index}.tcg`]}
+                    >
+                        <NativeSelect
+                            id={`${id}-game`}
+                            value={card.tcg}
+                            onChange={(event) =>
+                                onChange({
+                                    tcg: event.target.value,
+                                    catalog_card_id: null,
+                                    image_url: null,
+                                })
+                            }
+                        >
+                            {tcgs.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    </FormField>
+                    <FormField
                         id={`${id}-number`}
-                        value={card.collector_number}
-                        maxLength={255}
-                        onChange={(event) =>
-                            onChange({ collector_number: event.target.value })
-                        }
-                    />
-                </FormField>
-                <FormField
-                    id={`${id}-set`}
-                    label="Set"
-                    error={errors[`items.${index}.set_name`]}
-                >
-                    <Input
+                        label="Collector number"
+                        error={errors[`items.${index}.collector_number`]}
+                    >
+                        <Input
+                            id={`${id}-number`}
+                            value={card.collector_number}
+                            maxLength={255}
+                            onChange={(event) =>
+                                onChange({
+                                    collector_number: event.target.value,
+                                })
+                            }
+                        />
+                    </FormField>
+                    <FormField
                         id={`${id}-set`}
-                        value={card.set_name}
-                        maxLength={255}
-                        onChange={(event) => onChange({ set_name: event.target.value })}
-                    />
-                </FormField>
-                <FormField
-                    id={`${id}-fee`}
-                    label={`Fixed fee (${currency})`}
-                    error={errors[`items.${index}.fee`]}
-                >
-                    <Input
+                        label="Set"
+                        error={errors[`items.${index}.set_name`]}
+                    >
+                        <Input
+                            id={`${id}-set`}
+                            value={card.set_name}
+                            maxLength={255}
+                            onChange={(event) =>
+                                onChange({ set_name: event.target.value })
+                            }
+                        />
+                    </FormField>
+                    <FormField
                         id={`${id}-fee`}
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        required
-                        value={card.fee}
-                        onChange={(event) => onChange({ fee: event.target.value })}
-                    />
-                </FormField>
+                        label={`Fixed fee (${currency})`}
+                        error={errors[`items.${index}.fee`]}
+                    >
+                        <Input
+                            id={`${id}-fee`}
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            required
+                            value={card.fee}
+                            onChange={(event) =>
+                                onChange({ fee: event.target.value })
+                            }
+                        />
+                    </FormField>
                 </div>
             </div>
         </fieldset>
