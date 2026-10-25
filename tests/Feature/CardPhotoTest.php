@@ -79,7 +79,7 @@ test('card photos are served with expiring temporary urls', function () {
             ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, 'expiration='.$expiresAt)));
 });
 
-test('a teammate can open the photo studio', function () {
+test('the photo studio link opens the card page photos section', function () {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
     $card = Card::factory()->for($submission)->create();
@@ -87,12 +87,7 @@ test('a teammate can open the photo studio', function () {
 
     $this->actingAs($user)
         ->get(route('submissions.cards.photos.index', [$user->currentTeam, $submission, $card]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('submissions/cards/photos')
-            ->where('card.id', $card->id)
-            ->has('card.photos', 1)
-            ->where('card.photos.0.thumbUrl', fn (string $url) => $url !== ''));
+        ->assertRedirect(route('submissions.cards.edit', [$user->currentTeam, $submission, $card]).'#photos');
 });
 
 test('a guest cannot open the photo studio', function () {

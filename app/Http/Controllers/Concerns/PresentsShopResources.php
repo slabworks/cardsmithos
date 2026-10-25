@@ -13,8 +13,10 @@ use App\Enums\ShipmentCarrier;
 use App\Enums\ShipmentDirection;
 use App\Enums\SubmissionStatus;
 use App\Enums\Tcg;
+use App\Enums\TreatmentStage;
 use App\Models\Card;
 use App\Models\CardPhotoMark;
+use App\Models\CardTreatment;
 use App\Models\Customer;
 use App\Models\Media;
 use App\Models\Payment;
@@ -128,6 +130,17 @@ trait PresentsShopResources
             'declared_value' => $card->declared_value,
             'fee_is_manual' => $card->fee_is_manual,
             'imageUrl' => $card->catalogCard?->imageUrl(),
+            'treatments' => $card->treatments->map(fn (CardTreatment $treatment) => [
+                'id' => $treatment->id,
+                'stage' => $treatment->stage->value,
+                'stageLabel' => $treatment->stage->label(),
+                'notes' => $treatment->notes,
+                'startedAt' => $treatment->started_at->toISOString(),
+                'endedAt' => $treatment->ended_at?->toISOString(),
+                'remindAt' => $treatment->remind_at?->toISOString(),
+                'reminderSentAt' => $treatment->reminder_sent_at?->toISOString(),
+                'startedBy' => $treatment->creator?->name,
+            ])->values(),
             'photos' => $this->cardPhotos($card, Card::PHOTOS_COLLECTION, includeMarks: true),
             'customerUpdate' => $this->customerUpdatePayload($card, includeMarks: true),
         ];
@@ -288,6 +301,7 @@ trait PresentsShopResources
         return [
             'submissionStatuses' => SubmissionStatus::options(),
             'cardStatuses' => CardStatus::options(),
+            'treatmentStages' => TreatmentStage::options(),
             'customerCardStatuses' => CustomerCardStatus::options(),
             'customerPhotoKinds' => CustomerPhotoKind::options(),
             'cardConditions' => CardCondition::options(),
