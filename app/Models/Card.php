@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
@@ -99,6 +100,12 @@ class Card extends Model implements HasMedia
     public function customerUpdate(): HasOne
     {
         return $this->hasOne(CardCustomerUpdate::class);
+    }
+
+    /** @return HasMany<CardTreatment, $this> */
+    public function treatments(): HasMany
+    {
+        return $this->hasMany(CardTreatment::class)->orderByDesc('id');
     }
 
     public function registerMediaCollections(): void

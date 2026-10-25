@@ -7,6 +7,7 @@ use App\Http\Controllers\CardCustomerPhotoController;
 use App\Http\Controllers\CardIdentifierController;
 use App\Http\Controllers\CardPhotoController;
 use App\Http\Controllers\CardPhotoMarkController;
+use App\Http\Controllers\CardTreatmentController;
 use App\Http\Controllers\CatalogCardController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPortalController;
@@ -115,7 +116,8 @@ Route::prefix('{current_team}')
 
         Route::get('catalog/cards', [CatalogCardController::class, 'index'])->name('catalog.cards.index');
 
-        Route::resource('submissions.cards', CardController::class)->only(['store', 'update', 'destroy']);
+        Route::resource('submissions.cards', CardController::class)->only(['store', 'edit', 'update', 'destroy']);
+        Route::resource('submissions.cards.treatments', CardTreatmentController::class)->only(['store', 'update']);
         Route::get('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'index'])
             ->name('submissions.cards.photos.index');
         Route::post('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'store'])->name('submissions.cards.photos.store');

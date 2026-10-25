@@ -319,6 +319,7 @@ export default function CardFormFields({
                     }
                 >
                     <NativeSelect
+                        key={card?.status}
                         id="card-status"
                         name="status"
                         defaultValue={card?.status ?? 'pending'}

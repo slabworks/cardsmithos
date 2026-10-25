@@ -195,6 +195,18 @@ export type CardCustomerUpdate = {
     photos: CustomerPhoto[];
 };
 
+export type CardTreatment = {
+    id: number;
+    stage: string;
+    stageLabel: string;
+    notes: string | null;
+    startedAt: string;
+    endedAt: string | null;
+    remindAt: string | null;
+    reminderSentAt: string | null;
+    startedBy: string | null;
+};
+
 export type Card = {
     id: number;
     catalog_card_id: number | null;
@@ -218,6 +230,7 @@ export type Card = {
     imageUrl: string | null;
     photos: CardPhoto[];
     customerUpdate: CardCustomerUpdate;
+    treatments: CardTreatment[];
 };
 
 export type Payment = {
@@ -253,6 +266,7 @@ export type SubmissionTotals = {
 export type WorkflowOptions = {
     submissionStatuses: Option[];
     cardStatuses: Option[];
+    treatmentStages: Option[];
     customerCardStatuses: Option[];
     customerPhotoKinds: Option[];
     cardConditions: Option[];

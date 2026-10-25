@@ -1,10 +1,11 @@
 import { Link } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { reminderLabel } from '@/components/submissions/card-treatments';
 import { Images, Layers, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { StatusBadge } from '@/components/status-badge';
-import CardCustomerFacingFields from '@/components/submissions/card-customer-facing-fields';
 import CardFormFields from '@/components/submissions/card-form-fields';
 import FormDialog from '@/components/submissions/form-dialog';
 import {
@@ -34,9 +35,8 @@ import { identifiers } from '@/routes/submissions';
 import {
     destroy as destroyCard,
     store as storeCard,
-    update as updateCard,
+    edit as editCard,
 } from '@/routes/submissions/cards';
-import { index as photosIndex } from '@/routes/submissions/cards/photos';
 import type { SubmissionWorkspaceProps } from '@/types';
 
 type Props = Pick<
@@ -62,8 +62,14 @@ export default function SubmissionCards({
     cardStatuses,
     cardConditions,
     rateTypes,
-    customerCardStatuses,
 }: Props) {
+    const [now, setNow] = useState<number | null>(null);
+    useEffect(() => {
+        const tick = () => setNow(Date.now());
+        tick();
+        const timer = window.setInterval(tick, 30000);
+        return () => window.clearInterval(timer);
+    }, []);
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
     const waiverSigned = submission.waiverSigned;
@@ -154,6 +160,7 @@ export default function SubmissionCards({
                             <TableRow>
                                 <TableHead>Card</TableHead>
                                 <TableHead>Status</TableHead>
+                                <TableHead>Treatment</TableHead>
                                 <TableHead>Condition</TableHead>
                                 <TableHead>Time</TableHead>
                                 <TableHead className="text-right">
@@ -165,7 +172,11 @@ export default function SubmissionCards({
                         </TableHeader>
                         <TableBody>
                             {cards.map((card) => (
-                                <TableRow key={card.id}>
+                                <TableRow
+                                    key={card.id}
+                                    id={`card-${card.id}`}
+                                    className="scroll-mt-24"
+                                >
                                     <TableCell className="whitespace-normal">
                                         <div className="flex items-center gap-3">
                                             {card.imageUrl ? (
@@ -203,9 +214,16 @@ export default function SubmissionCards({
                                                 </Dialog>
                                             ) : null}
                                             <div className="min-w-0">
-                                                <div className="font-medium">
+                                                <Link
+                                                    href={editCard([
+                                                        slug,
+                                                        submission.id,
+                                                        card.id,
+                                                    ])}
+                                                    className="font-medium hover:underline"
+                                                >
                                                     {card.name}
-                                                </div>
+                                                </Link>
                                                 <div className="text-muted-foreground text-xs">
                                                     {card.tcgLabel}
                                                     {card.collector_number
@@ -229,6 +247,34 @@ export default function SubmissionCards({
                                         <StatusBadge color={card.statusColor}>
                                             {card.statusLabel}
                                         </StatusBadge>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Link
+                                            href={`${editCard.url([slug, submission.id, card.id])}#treatments`}
+                                            className="text-sm hover:underline"
+                                        >
+                                            {card.treatments.find(
+                                                (treatment) =>
+                                                    !treatment.endedAt,
+                                            )?.stageLabel ??
+                                                'No active treatment'}
+                                        </Link>
+                                        {card.treatments
+                                            .filter(
+                                                (treatment) =>
+                                                    !treatment.endedAt,
+                                            )
+                                            .map((treatment) => (
+                                                <p
+                                                    key={treatment.id}
+                                                    className="text-muted-foreground max-w-48 text-xs whitespace-normal"
+                                                >
+                                                    {reminderLabel(
+                                                        treatment,
+                                                        now,
+                                                    )}
+                                                </p>
+                                            ))}
                                     </TableCell>
                                     <TableCell className="text-muted-foreground text-xs">
                                         {card.conditionBeforeLabel ?? '—'} →{' '}
@@ -255,11 +301,7 @@ export default function SubmissionCards({
                                             asChild
                                         >
                                             <Link
-                                                href={photosIndex.url([
-                                                    slug,
-                                                    submission.id,
-                                                    card.id,
-                                                ])}
+                                                href={`${editCard.url([slug, submission.id, card.id])}#photos`}
                                             >
                                                 <Images />
                                                 Photos
@@ -274,57 +316,22 @@ export default function SubmissionCards({
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end gap-1">
-                                            <FormDialog
-                                                trigger={
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        aria-label="Edit card"
-                                                    >
-                                                        <Pencil />
-                                                    </Button>
-                                                }
-                                                form={updateCard.form([
-                                                    slug,
-                                                    submission.id,
-                                                    card.id,
-                                                ])}
-                                                title="Edit card"
-                                                submitLabel="Save"
-                                                className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
-                                                fields={({ errors }) => (
-                                                    <>
-                                                        <CardFormFields
-                                                            card={card}
-                                                            errors={errors}
-                                                            tcgs={tcgs}
-                                                            catalogGames={
-                                                                catalogGames
-                                                            }
-                                                            cardStatuses={
-                                                                cardStatuses
-                                                            }
-                                                            cardConditions={
-                                                                cardConditions
-                                                            }
-                                                            rateTypes={
-                                                                rateTypes
-                                                            }
-                                                            waiverSigned={
-                                                                waiverSigned
-                                                            }
-                                                            shop={shop}
-                                                        />
-                                                        <CardCustomerFacingFields
-                                                            card={card}
-                                                            errors={errors}
-                                                            customerCardStatuses={
-                                                                customerCardStatuses
-                                                            }
-                                                        />
-                                                    </>
-                                                )}
-                                            />
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label={`Edit ${card.name}`}
+                                                asChild
+                                            >
+                                                <Link
+                                                    href={editCard([
+                                                        slug,
+                                                        submission.id,
+                                                        card.id,
+                                                    ])}
+                                                >
+                                                    <Pencil />
+                                                </Link>
+                                            </Button>
                                             <ConfirmDeleteDialog
                                                 form={destroyCard.form([
                                                     slug,

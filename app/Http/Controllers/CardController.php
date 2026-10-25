@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CardStatus;
 use App\Enums\CustomerCardStatus;
 use App\Enums\SubmissionStatus;
+use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Http\Requests\StoreCardRequest;
 use App\Http\Requests\UpdateCardRequest;
 use App\Models\Card;
@@ -14,9 +15,32 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class CardController extends Controller
 {
+    use PresentsShopResources;
+
+    public function edit(Team $current_team, Submission $submission, Card $card): Response
+    {
+        Gate::authorize('update', $card);
+
+        $card->load(['media.marks', 'customerUpdate', 'catalogCard', 'treatments.creator']);
+        $submission->load('customer.currentWaiver');
+        $settings = $current_team->businessSettings;
+
+        return Inertia::render('submissions/cards/edit', [
+            'submission' => $this->submissionSummary($submission),
+            'card' => $this->cardPayload($card),
+            'shop' => [
+                'currency' => $settings?->currency->value ?? 'USD',
+                'hourlyRate' => $settings?->hourly_rate,
+                'defaultFixedRate' => $settings?->default_fixed_rate,
+            ],
+            ...$this->workflowOptions(),
+        ]);
+    }
+
     public function store(StoreCardRequest $request, Team $current_team, Submission $submission): RedirectResponse
     {
         Gate::authorize('update', $submission);
@@ -44,6 +68,7 @@ class CardController extends Controller
         Gate::authorize('update', $card);
 
         DB::transaction(function () use ($request, $current_team, $submission, $card): void {
+            $card = Card::query()->lockForUpdate()->findOrFail($card->id);
             $card->fill($this->applyCatalogCard([
                 ...$request->safe()->except(['customer_status', 'customer_steps_taken', 'customer_discussion']),
                 'fee_is_manual' => $request->feeIsManual(),
@@ -51,6 +76,10 @@ class CardController extends Controller
 
             $card->applyShopRate($current_team->businessSettings);
             $card->save();
+
+            if ($card->status !== CardStatus::InProgress) {
+                $card->treatments()->whereNull('ended_at')->update(['ended_at' => now()]);
+            }
 
             $this->syncCustomerUpdate($card, $request);
             $this->startWorkIfNeeded($submission, $card);

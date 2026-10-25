@@ -21,3 +21,8 @@ Schedule::command('catalog:sync --exclude=magic')
     ->onOneServer()
     ->runInBackground()
     ->description('Import new Scrydex cards, excluding Magic');
+
+Schedule::command('cards:send-treatment-reminders')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer();
