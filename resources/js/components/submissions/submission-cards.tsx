@@ -247,6 +247,15 @@ export default function SubmissionCards({
                                                 ? 'manual'
                                                 : card.rateTypeLabel.toLowerCase()}
                                         </div>
+                                        {card.declared_value ? (
+                                            <div className="text-muted-foreground text-xs">
+                                                worth{' '}
+                                                {formatMoney(
+                                                    card.declared_value,
+                                                    currency,
+                                                )}
+                                            </div>
+                                        ) : null}
                                     </TableCell>
                                     <TableCell>
                                         <Button

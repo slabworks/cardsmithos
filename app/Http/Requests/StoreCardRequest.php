@@ -34,6 +34,7 @@ class StoreCardRequest extends FormRequest
             'restoration_time' => ['nullable', 'integer', 'min:0', 'max:8640000'],
             'rate_type' => ['required', new Enum(RateType::class)],
             'estimated_fee' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'declared_value' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ];
     }
 

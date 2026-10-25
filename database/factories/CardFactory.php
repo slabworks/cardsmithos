@@ -35,6 +35,7 @@ class CardFactory extends Factory
             'restoration_time' => null,
             'rate_type' => RateType::Flat,
             'estimated_fee' => null,
+            'declared_value' => null,
             'fee_is_manual' => false,
         ];
     }
