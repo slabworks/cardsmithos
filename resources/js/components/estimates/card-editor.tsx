@@ -39,6 +39,7 @@ type Props = {
     errors: Record<string, string>;
     disabled: boolean;
     onChange: (cards: DraftCard[]) => void;
+    onRemove: (key: string) => void;
 };
 
 function isCatalogHit(value: unknown): value is CatalogHit {
@@ -82,6 +83,7 @@ export default function EstimateCardEditor({
     errors,
     disabled,
     onChange,
+    onRemove,
 }: Props) {
     const update = (key: string, patch: Partial<DraftCard>) => {
         onChange(
@@ -102,9 +104,7 @@ export default function EstimateCardEditor({
                     errors={errors}
                     disabled={disabled}
                     onChange={(patch) => update(card.key, patch)}
-                    onRemove={() =>
-                        onChange(cards.filter((row) => row.key !== card.key))
-                    }
+                    onRemove={() => onRemove(card.key)}
                 />
             ))}
             <Button

@@ -69,6 +69,7 @@ export default function EstimatesShow({
 
                 {draft ? (
                     <DraftEditor
+                        key={estimate.items.map((item) => item.id).join(',')}
                         estimate={estimate}
                         waiver={waiver}
                         tcgs={tcgs}
@@ -158,6 +159,24 @@ function DraftEditor({
                     errors={errors}
                     disabled={form.processing}
                     onChange={(items) => form.setData('items', items)}
+                    onRemove={(key) => {
+                        const removed = form.data.items.find((item) => item.key === key);
+                        const items = form.data.items.filter((item) => item.key !== key);
+
+                        if (!removed?.id) {
+                            form.setData('items', items);
+
+                            return;
+                        }
+
+                        form.setData(
+                            'items',
+                            items.filter((item) => item.id !== null || item.name.trim() !== ''),
+                        );
+                        form.patch(update.url([slug, estimate.id]), {
+                            preserveScroll: true,
+                        });
+                    }}
                 />
                 <div className="flex flex-wrap items-center gap-3">
                     <Button disabled={form.processing}>Save estimate</Button>

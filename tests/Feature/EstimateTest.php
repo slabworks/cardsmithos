@@ -110,6 +110,26 @@ test('a draft can add the waiver roster later and save its own cards', function 
     expect($estimate->items()->where('name', 'Venusaur')->sole()->fee_cents)->toBe(2550);
 });
 
+test('saving an estimate can remove a card', function () {
+    $user = User::factory()->create();
+    $estimate = Estimate::factory()->for($user->currentTeam)->create();
+    $kept = EstimateItem::factory()->for($estimate)->create(['name' => 'Charizard', 'position' => 1]);
+    EstimateItem::factory()->for($estimate)->create(['name' => 'Blastoise', 'position' => 2]);
+
+    $this->actingAs($user)
+        ->patch(route('estimates.update', [$user->currentTeam, $estimate]), [
+            'items' => [[
+                'id' => $kept->id,
+                'name' => 'Charizard',
+                'tcg' => 'pokemon',
+                'fee' => '10.00',
+            ]],
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($estimate->items()->pluck('name')->all())->toBe(['Charizard']);
+});
+
 test('unsigned waivers and other shops cannot start an estimate', function () {
     $user = User::factory()->create();
     $unsigned = ServiceWaiver::factory()->create(['team_id' => $user->currentTeam->id]);

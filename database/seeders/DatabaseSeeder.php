@@ -14,6 +14,7 @@ use App\Enums\Tcg;
 use App\Enums\TeamRole;
 use App\Models\BusinessSettings;
 use App\Models\Card;
+use App\Models\CatalogCard;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Payment;
@@ -316,12 +317,65 @@ class DatabaseSeeder extends Seeder
     private function waivers(Team $team, array $customers): void
     {
         ServiceWaiver::factory()->create(['team_id' => $team->id]);
-        ServiceWaiver::factory()->signed()->create(['team_id' => $team->id]);
+        ServiceWaiver::factory()->signed()->create([
+            'team_id' => $team->id,
+            'signer_name' => 'Nora Blake',
+            'signer_email' => 'nora@example.com',
+            'card_roster' => $this->roster([
+                ['name' => 'Charizard', 'tcg' => Tcg::Pokemon, 'collector_number' => '4', 'set_name' => 'Base', 'notes' => 'Crease along the top edge.'],
+                ['name' => 'Pikachu', 'tcg' => Tcg::Pokemon, 'collector_number' => '58', 'set_name' => 'Base', 'notes' => null],
+            ]),
+        ]);
         ServiceWaiver::factory()->expired()->create(['team_id' => $team->id]);
 
+        $rosters = [
+            'ash' => [
+                ['name' => 'Charizard', 'tcg' => Tcg::Pokemon, 'collector_number' => '4', 'set_name' => 'Base', 'notes' => 'Holo scratch near the name.'],
+                ['name' => 'Blastoise', 'tcg' => Tcg::Pokemon, 'collector_number' => '2', 'set_name' => 'Base', 'notes' => null],
+                ['name' => 'Venusaur', 'tcg' => Tcg::Pokemon, 'collector_number' => '15', 'set_name' => 'Base', 'notes' => 'Whitening on the back edge.'],
+            ],
+            'misty' => [
+                ['name' => 'Starmie', 'tcg' => Tcg::Pokemon, 'collector_number' => '64', 'set_name' => 'Base', 'notes' => 'Corner bend.'],
+            ],
+            'brock' => [
+                ['name' => 'Onix', 'tcg' => Tcg::Pokemon, 'collector_number' => '56', 'set_name' => 'Base', 'notes' => null],
+                ['name' => 'Geodude', 'tcg' => Tcg::Pokemon, 'collector_number' => '47', 'set_name' => 'Base', 'notes' => 'Surface wear.'],
+            ],
+        ];
+
         foreach (['ash', 'misty', 'brock', 'serena', 'cynthia', 'gary', 'dawn'] as $key) {
-            ServiceWaiver::factory()->forCustomer($customers[$key])->signed()->create();
+            $customer = $customers[$key];
+
+            ServiceWaiver::factory()->forCustomer($customer)->signed()->create([
+                'signer_name' => $customer->name,
+                'signer_email' => $customer->email,
+                'card_roster' => isset($rosters[$key]) ? $this->roster($rosters[$key]) : null,
+            ]);
         }
+    }
+
+    /**
+     * @param  list<array{name: string, tcg: Tcg, collector_number: ?string, set_name: ?string, notes: ?string}>  $cards
+     * @return list<array{catalog_card_id: ?int, name: string, tcg: string, collector_number: ?string, set_name: ?string, notes: ?string}>
+     */
+    private function roster(array $cards): array
+    {
+        return array_map(function (array $card): array {
+            $matches = CatalogCard::query()
+                ->with('catalogSet')
+                ->where('game', $card['tcg'])
+                ->where('name', $card['name']);
+            $catalog = (clone $matches)->whereNotNull('image_path')->first() ?? $matches->first();
+
+            return [
+                'catalog_card_id' => $catalog?->id,
+                'name' => $card['name'],
+                'tcg' => $card['tcg']->value,
+                'collector_number' => $catalog?->collectorNumber() ?? $card['collector_number'],
+                'set_name' => $catalog?->catalogSet->name ?? $card['set_name'],
+                'notes' => $card['notes'],
+            ];
+        }, $cards);
     }
 
     private function pendingIntake(Team $team, User $user, Customer $customer, BusinessSettings $settings): void
