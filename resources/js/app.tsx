@@ -20,6 +20,7 @@ void createInertiaApp({
                 return [DocumentMeta, AuthLayout];
             case name.startsWith('directory/'):
             case name.startsWith('waiver/'):
+            case name.startsWith('inquiry/'):
             case name.startsWith('portal/'):
                 return [DocumentMeta, PublicLayout];
             case name.startsWith('settings/'):

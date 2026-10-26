@@ -1,0 +1,306 @@
+<?php
+
+use App\Enums\CustomerPlatform;
+use App\Enums\TeamRole;
+use App\Models\BusinessSettings;
+use App\Models\CatalogCard;
+use App\Models\Customer;
+use App\Models\Inquiry;
+use App\Models\ServiceWaiver;
+use App\Models\User;
+use App\Notifications\Inquiries\InquirySubmitted;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+test('a guest can submit catalog cards and separate damage photos without creating a customer', function () {
+    Storage::fake('s3');
+    config(['media-library.disk_name' => 's3']);
+    $shop = BusinessSettings::factory()->listed()->create();
+    $card = CatalogCard::factory()->create();
+
+    $this->post(route('inquiry.store', $shop->store_slug), [
+        'name' => 'Alex Morgan',
+        'email' => 'Alex@Example.com',
+        'instagram_handle' => '@alex',
+        'cards' => [
+            ['catalog_card_id' => $card->id, 'name' => 'Untrusted name', 'tcg' => 'pokemon', 'photos' => [UploadedFile::fake()->image('front.jpg')]],
+            ['name' => 'Manual card', 'tcg' => 'other', 'notes' => 'Back corner damage', 'photos' => [UploadedFile::fake()->image('back.png')]],
+        ],
+    ])->assertRedirect(route('inquiry.received', $shop->store_slug))->assertSessionHasNoErrors();
+
+    $inquiry = Inquiry::query()->sole();
+    expect($inquiry->team_id)->toBe($shop->team_id)
+        ->and($inquiry->email)->toBe('alex@example.com')
+        ->and($inquiry->cards[0]['name'])->toBe($card->name)
+        ->and($inquiry->cards[0]['catalog_card_id'])->toBe($card->id)
+        ->and($inquiry->cards[1]['notes'])->toBe('Back corner damage')
+        ->and($inquiry->customer_id)->toBeNull();
+    $this->assertDatabaseCount('customers', 0);
+    $photos = $inquiry->getMedia(Inquiry::PHOTOS_COLLECTION);
+    expect($photos)->toHaveCount(2)
+        ->and($photos[0]->getCustomProperty('card_index'))->toBe(0)
+        ->and($photos[1]->getCustomProperty('card_index'))->toBe(1);
+    foreach ($photos as $photo) {
+        Storage::disk('s3')->assertExists($photo->getPathRelativeToRoot());
+    }
+    $this->get(route('inquiry.received', $shop->store_slug))->assertInertia(fn (Assert $page) => $page->component('inquiry/received'));
+    $this->get(route('inquiry.create', $shop->store_slug))->assertInertia(fn (Assert $page) => $page->where('contact.email', 'alex@example.com'));
+});
+
+test('inquiry contact details and receipt are isolated by shop and session', function () {
+    $first = BusinessSettings::factory()->listed()->create();
+    $second = BusinessSettings::factory()->listed()->create();
+    $this->withSession(['inquiry_contact' => [$first->id => ['email' => 'private@example.com']]])
+        ->get(route('inquiry.create', $second->store_slug))
+        ->assertInertia(fn (Assert $page) => $page->where('contact', null));
+    $this->get(route('inquiry.received', $second->store_slug))->assertNotFound();
+});
+
+test('hidden shops cannot receive public inquiries', function () {
+    $shop = BusinessSettings::factory()->create();
+    $this->get(route('inquiry.create', $shop->store_slug))->assertNotFound();
+    $this->post(route('inquiry.store', $shop->store_slug), inquiryInput())->assertNotFound();
+    $this->assertDatabaseCount('inquiries', 0);
+});
+
+test('invalid inquiry data is rejected without saving records', function (array $changes, array $errors) {
+    $shop = BusinessSettings::factory()->listed()->create();
+    $this->post(route('inquiry.store', $shop->store_slug), array_replace(inquiryInput(), $changes))
+        ->assertSessionHasErrors($errors);
+    $this->assertDatabaseCount('inquiries', 0);
+})->with([
+    'required contact and cards' => [['name' => '', 'email' => '', 'cards' => []], ['name', 'email', 'cards']],
+    'invalid email' => [['email' => 'not-an-email'], ['email']],
+    'invalid handle' => [['instagram_handle' => '<script>'], ['instagram_handle']],
+    'missing catalog card' => [['cards' => [['name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 99999]]], ['cards.0.catalog_card_id']],
+    'invalid game' => [['cards' => [['name' => 'Card', 'tcg' => 'invalid']]], ['cards.0.tcg']],
+    'too many cards' => [['cards' => array_fill(0, 21, ['name' => 'Card', 'tcg' => 'pokemon'])], ['cards']],
+]);
+
+test('damage uploads reject non-images and oversized files', function (string $kind) {
+    $shop = BusinessSettings::factory()->listed()->create();
+    $file = $kind === 'document' ? UploadedFile::fake()->create('damage.pdf', 100, 'application/pdf') : UploadedFile::fake()->image('large.jpg')->size(5121);
+    $data = inquiryInput();
+    $data['cards'][0]['photos'] = [$file];
+
+    $this->post(route('inquiry.store', $shop->store_slug), $data)->assertSessionHasErrors('cards.0.photos.0');
+    $this->assertDatabaseCount('inquiries', 0);
+    $this->assertDatabaseCount('media', 0);
+})->with(['document', 'oversized']);
+
+test('confirming a signed waiver creates and links a customer once', function () {
+    $user = User::factory()->create();
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create(['email' => 'alex@example.com', 'instagram_handle' => '@alex']);
+    $waiver = ServiceWaiver::factory()->signed()->for($user->currentTeam)->create(['signer_email' => 'Alex@Example.com', 'signer_name' => 'Alex Morgan']);
+
+    $this->actingAs($user)->post(route('inquiries.confirm', [$user->currentTeam, $inquiry]), ['service_waiver_id' => $waiver->id])
+        ->assertSessionHasNoErrors()->assertRedirect();
+
+    $customer = Customer::query()->sole();
+    expect($customer->name)->toBe('Alex Morgan')
+        ->and($customer->platform)->toBe(CustomerPlatform::Instagram)
+        ->and($customer->handle)->toBe('alex');
+    expect($inquiry->fresh())->customer_id->toBe($customer->id)
+        ->service_waiver_id->toBe($waiver->id)
+        ->confirmed_by->toBe($user->id)
+        ->confirmed_at->not->toBeNull();
+    expect($waiver->fresh()->customer_id)->toBe($customer->id);
+    $this->post(route('inquiries.confirm', [$user->currentTeam, $inquiry]), ['service_waiver_id' => $waiver->id])
+        ->assertSessionHasErrors('service_waiver_id');
+    $this->assertDatabaseCount('customers', 1);
+});
+
+test('an existing customer must be selected to avoid creating duplicates', function () {
+    $user = User::factory()->create();
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
+    $customer = Customer::factory()->for($user->currentTeam)->create(['email' => $inquiry->email]);
+    $waiver = ServiceWaiver::factory()->signed()->for($user->currentTeam)->create(['signer_email' => $inquiry->email]);
+    $url = route('inquiries.confirm', [$user->currentTeam, $inquiry]);
+
+    $this->actingAs($user)->post($url, ['service_waiver_id' => $waiver->id])->assertSessionHasErrors('customer_id');
+    expect($inquiry->fresh()->confirmed_at)->toBeNull();
+    $this->post($url, ['service_waiver_id' => $waiver->id, 'customer_id' => $customer->id])->assertSessionHasNoErrors();
+    expect($inquiry->fresh()->customer_id)->toBe($customer->id);
+    expect($waiver->fresh()->customer_id)->toBe($customer->id);
+    $this->assertDatabaseCount('customers', 1);
+});
+
+test('a waiver already assigned to a customer reuses that customer', function () {
+    $user = User::factory()->create();
+    $customer = Customer::factory()->for($user->currentTeam)->create();
+    $waiver = ServiceWaiver::factory()->signed()->forCustomer($customer)->create();
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create(['email' => $waiver->signer_email]);
+
+    $this->actingAs($user)->post(route('inquiries.confirm', [$user->currentTeam, $inquiry]), ['service_waiver_id' => $waiver->id])->assertSessionHasNoErrors();
+
+    expect($inquiry->fresh()->customer_id)->toBe($customer->id);
+    $this->assertDatabaseCount('customers', 1);
+});
+
+test('unsigned or different-email waivers cannot be confirmed', function (bool $signed) {
+    $user = User::factory()->create();
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
+    $waiver = ServiceWaiver::factory()->for($user->currentTeam)->create([
+        'signed_at' => $signed ? now() : null,
+        'signer_email' => $signed ? 'different@example.com' : $inquiry->email,
+    ]);
+
+    $this->actingAs($user)->post(route('inquiries.confirm', [$user->currentTeam, $inquiry]), ['service_waiver_id' => $waiver->id])->assertSessionHasErrors('service_waiver_id');
+
+    expect($inquiry->fresh()->confirmed_at)->toBeNull();
+    $this->assertDatabaseCount('customers', 0);
+})->with([true, false]);
+
+test('inquiry review only exposes matching records in the current shop', function () {
+    $user = User::factory()->create();
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
+    $waiver = ServiceWaiver::factory()->signed()->for($user->currentTeam)->create(['signer_email' => $inquiry->email]);
+    ServiceWaiver::factory()->signed()->create(['signer_email' => $inquiry->email]);
+    ServiceWaiver::factory()->signed()->for($user->currentTeam)->create(['signer_email' => 'different@example.com']);
+    Inquiry::factory()->create();
+
+    $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $inquiry]))
+        ->assertInertia(fn (Assert $page) => $page->component('inquiries/show')->has('waivers', 1)->where('waivers.0.id', $waiver->id)->has('inquiry.cards', 1));
+    $this->get(route('inquiries.index', $user->currentTeam))->assertInertia(fn (Assert $page) => $page->has('inquiries.data', 1));
+});
+
+test('cross-shop inquiries and waivers cannot be accessed or linked', function () {
+    $user = User::factory()->create();
+    $otherInquiry = Inquiry::factory()->create();
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
+    $waiver = ServiceWaiver::factory()->signed()->create(['signer_email' => $inquiry->email]);
+
+    $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $otherInquiry]))->assertNotFound();
+    $this->post(route('inquiries.confirm', [$user->currentTeam, $otherInquiry]), ['service_waiver_id' => $waiver->id])->assertNotFound();
+    $this->post(route('inquiries.confirm', [$user->currentTeam, $inquiry]), ['service_waiver_id' => $waiver->id])->assertNotFound();
+    expect($inquiry->fresh()->confirmed_at)->toBeNull();
+    $this->assertDatabaseCount('customers', 0);
+});
+
+test('guest review and confirmation require login', function () {
+    $inquiry = Inquiry::factory()->create();
+    $this->get(route('inquiries.show', [$inquiry->team, $inquiry]))->assertRedirect(route('login'));
+    $this->post(route('inquiries.confirm', [$inquiry->team, $inquiry]))->assertRedirect(route('login'));
+});
+
+/** @return array<string, mixed> */
+function inquiryInput(): array
+{
+    return ['name' => 'Alex', 'email' => 'alex@example.com', 'cards' => [['name' => 'Charizard', 'tcg' => 'pokemon']]];
+}
+
+test('the public catalog search returns card images without revealing shop records', function () {
+    Storage::fake('s3');
+    config(['services.scrydex.images' => true]);
+    $shop = BusinessSettings::factory()->listed()->create();
+    $card = CatalogCard::factory()->create(['name' => 'Charizard', 'game' => 'pokemon', 'image_path' => 'catalog/charizard.jpg']);
+
+    $this->postJson(route('inquiry.search', $shop->store_slug), ['q' => 'Charizard', 'tcg' => 'pokemon'])
+        ->assertJsonPath('cards.0.id', $card->id)
+        ->assertJsonPath('cards.0.imageUrl', fn ($url) => is_string($url) && str_contains($url, 'catalog/charizard.jpg'));
+});
+
+test('review shows catalog images and damage photos on the correct cards', function () {
+    Storage::fake('s3');
+    config(['media-library.disk_name' => 's3', 'services.scrydex.images' => true]);
+    $user = User::factory()->create();
+    $card = CatalogCard::factory()->create(['image_path' => 'catalog/front.jpg']);
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create(['cards' => [
+        ['catalog_card_id' => $card->id, 'name' => $card->name, 'tcg' => 'pokemon'],
+        ['catalog_card_id' => null, 'name' => 'Second card', 'tcg' => 'pokemon'],
+    ]]);
+    $photo = $inquiry->addMedia(UploadedFile::fake()->image('damage.jpg'))->withCustomProperties(['card_index' => 1])->toMediaCollection(Inquiry::PHOTOS_COLLECTION);
+
+    $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $inquiry]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('inquiry.cards.0.imageUrl', fn ($url) => is_string($url) && str_contains($url, 'catalog/front.jpg'))
+            ->has('inquiry.cards.0.photos', 0)
+            ->has('inquiry.cards.1.photos', 1)
+            ->where('inquiry.cards.1.photos.0.id', $photo->id));
+    Storage::disk('s3')->assertExists($photo->getPathRelativeToRoot());
+});
+
+test('expired shops cannot review inquiries', function () {
+    $user = User::factory()->create();
+    $user->currentTeam->update(['trial_ends_at' => now()->subDay()]);
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
+
+    $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $inquiry]))->assertRedirect(route('billing.show', $user->currentTeam));
+});
+
+test('a customer from another shop cannot be selected when confirming', function () {
+    $user = User::factory()->create();
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
+    $waiver = ServiceWaiver::factory()->signed()->for($user->currentTeam)->create(['signer_email' => $inquiry->email]);
+    $customer = Customer::factory()->create(['email' => $inquiry->email]);
+
+    $this->actingAs($user)->post(route('inquiries.confirm', [$user->currentTeam, $inquiry]), [
+        'service_waiver_id' => $waiver->id, 'customer_id' => $customer->id,
+    ])->assertNotFound();
+    expect($inquiry->fresh()->confirmed_at)->toBeNull();
+    expect($waiver->fresh()->customer_id)->toBeNull();
+});
+
+test('catalog searches do not consume the inquiry submission allowance', function () {
+    $shop = BusinessSettings::factory()->listed()->create();
+
+    for ($attempt = 0; $attempt < 6; $attempt++) {
+        $this->postJson(route('inquiry.search', $shop->store_slug), ['q' => 'Charizard', 'tcg' => 'pokemon'])->assertOk();
+    }
+
+    $this->post(route('inquiry.store', $shop->store_slug), inquiryInput())
+        ->assertRedirect(route('inquiry.received', $shop->store_slug));
+    $this->assertDatabaseCount('inquiries', 1);
+});
+
+test('inquiry submissions remain limited independently of card searches', function () {
+    $shop = BusinessSettings::factory()->listed()->create();
+
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        $this->post(route('inquiry.store', $shop->store_slug), inquiryInput())
+            ->assertRedirect(route('inquiry.received', $shop->store_slug));
+    }
+
+    $this->post(route('inquiry.store', $shop->store_slug), inquiryInput())->assertTooManyRequests();
+    $this->assertDatabaseCount('inquiries', 5);
+    $this->postJson(route('inquiry.search', $shop->store_slug), ['q' => 'Charizard', 'tcg' => 'pokemon'])->assertOk();
+});
+
+test('a new inquiry emails only the shop owner with contact details and a review link', function () {
+    Notification::fake();
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $shop = BusinessSettings::factory()->listed()->for($owner->currentTeam)->create(['company_name' => 'Slabworks']);
+    $shop->team->members()->attach($member, ['role' => TeamRole::Member->value]);
+
+    $this->post(route('inquiry.store', $shop->store_slug), inquiryInput())->assertSessionHasNoErrors()->assertRedirect();
+
+    $inquiry = Inquiry::query()->sole();
+    Notification::assertSentTo($owner, InquirySubmitted::class, function (InquirySubmitted $notification, array $channels) use ($owner, $inquiry): bool {
+        $mail = $notification->toMail($owner);
+        $lines = implode(' ', $mail->introLines);
+
+        return $channels === ['mail']
+            && $notification->inquiry->is($inquiry)
+            && $notification->afterCommit === true
+            && $mail->subject === 'New inquiry from Alex'
+            && str_contains($lines, 'Alex (alex@example.com) submitted an inquiry to Slabworks.')
+            && str_contains($lines, 'Cards to review: 1.')
+            && $mail->actionUrl === route('inquiries.show', [$inquiry->team, $inquiry]);
+    });
+    Notification::assertCount(1);
+    Notification::assertNotSentTo($member, InquirySubmitted::class);
+});
+
+test('an invalid inquiry does not notify the shop owner', function () {
+    Notification::fake();
+    $owner = User::factory()->create();
+    $shop = BusinessSettings::factory()->listed()->for($owner->currentTeam)->create();
+
+    $this->post(route('inquiry.store', $shop->store_slug), [])->assertSessionHasErrors(['name', 'email', 'cards']);
+
+    Notification::assertNothingSent();
+    $this->assertDatabaseCount('inquiries', 0);
+});

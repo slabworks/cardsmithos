@@ -31,6 +31,7 @@ import { dashboard } from '@/routes';
 import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as directory } from '@/routes/directory';
+import { index as inquiries } from '@/routes/inquiries';
 import { index as expenses } from '@/routes/expenses';
 import { index as estimates } from '@/routes/estimates';
 import { index as payments } from '@/routes/payments';
@@ -49,6 +50,11 @@ export function AppSidebar() {
         ? [
               { title: 'Dashboard', href: dashboard(slug), icon: LayoutGrid },
               { title: 'Submissions', href: submissions(slug), icon: Package },
+              {
+                  title: 'Inquiries',
+                  href: inquiries(slug),
+                  icon: MessageCircle,
+              },
               { title: 'Customers', href: customers(slug), icon: Users },
               { title: 'Waivers', href: waivers(slug), icon: FileSignature },
               { title: 'Estimates', href: estimates(slug), icon: FileText },
