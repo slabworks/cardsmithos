@@ -16,9 +16,11 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PackageCodeController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PublicInquiryController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SitemapController;
@@ -44,6 +46,13 @@ Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 
 Route::get('directory', [DirectoryController::class, 'index'])->name('directory.index');
 Route::get('c/{slug}', [DirectoryController::class, 'show'])->name('directory.show');
+
+Route::prefix('c/{slug}/inquiry')->name('inquiry.')->group(function () {
+    Route::get('/', [PublicInquiryController::class, 'create'])->name('create');
+    Route::post('/', [PublicInquiryController::class, 'store'])->middleware('throttle:5,1,inquiry-submit:')->name('store');
+    Route::post('cards/search', [PublicInquiryController::class, 'searchCards'])->middleware('throttle:60,1,inquiry-search:')->name('search');
+    Route::get('received', [PublicInquiryController::class, 'received'])->name('received');
+});
 
 Route::middleware('signed:relative')->group(function () {
     Route::get('waiver/{serviceWaiver}', [WaiverController::class, 'show'])->name('waiver.show');
@@ -108,6 +117,9 @@ Route::prefix('{current_team}')
         Route::patch('shop/mailing-address', [BusinessSettingsController::class, 'updateMailingAddress'])
             ->middleware(RequirePassword::class)
             ->name('shop.mailing-address.update');
+
+        Route::resource('inquiries', InquiryController::class)->only(['index', 'show']);
+        Route::post('inquiries/{inquiry}/confirm', [InquiryController::class, 'confirm'])->name('inquiries.confirm');
 
         Route::resource('customers', CustomerController::class);
 

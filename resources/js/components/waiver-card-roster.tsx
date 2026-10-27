@@ -63,6 +63,7 @@ type Props = {
     catalogGames: string[];
     errors: Record<string, string>;
     disabled: boolean;
+    damagePhotos?: boolean;
 };
 
 function RosterRow({
@@ -73,6 +74,7 @@ function RosterRow({
     catalogGames,
     errors,
     onRemove,
+    damagePhotos,
 }: Omit<Props, 'disabled'> & {
     index: number;
     rowId: number;
@@ -338,6 +340,26 @@ function RosterRow({
                     placeholder="For example: crease near the top edge, whitening on the back corners…"
                 />
             </FormField>
+            {damagePhotos ? (
+                <FormField
+                    id={`${id}-photos`}
+                    label="Photos of your card (optional)"
+                    hint="Up to 6 JPG, PNG, or WebP images, 5 MB each. Show the damage clearly."
+                    error={
+                        Object.entries(errors).find(([key]) =>
+                            key.startsWith(`cards.${index}.photos`),
+                        )?.[1]
+                    }
+                >
+                    <Input
+                        id={`${id}-photos`}
+                        type="file"
+                        name={`${prefix}[photos][]`}
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                    />
+                </FormField>
+            ) : null}
             {errors[`cards.${index}`] ? (
                 <p className="text-destructive text-sm">
                     {errors[`cards.${index}`]}
@@ -348,17 +370,19 @@ function RosterRow({
 }
 
 export default function WaiverCardRoster(props: Props) {
-    const [rows, setRows] = useState<number[]>([]);
-    const nextId = useRef(0);
+    const [rows, setRows] = useState<number[]>(props.damagePhotos ? [0] : []);
+    const nextId = useRef(props.damagePhotos ? 1 : 0);
     return (
         <fieldset disabled={props.disabled} className="space-y-4">
             <legend className="text-lg font-semibold">
-                Cards you’re sending (optional)
+                {props.damagePhotos
+                    ? 'Cards to review'
+                    : 'Cards you’re sending (optional)'}
             </legend>
             <p className="text-muted-foreground text-sm">
-                List the cards in this package and any damage you’d like us to
-                know about. Add each copy separately. Your list is saved when
-                you sign the waiver.
+                {props.damagePhotos
+                    ? 'Find your cards in the catalog or enter their details manually. Add each copy separately, with notes and photos of its damage.'
+                    : 'List the cards in this package and any damage you’d like us to know about. Add each copy separately. Your list is saved when you sign the waiver.'}
             </p>
             {rows.map((rowId, index) => (
                 <RosterRow
@@ -377,7 +401,7 @@ export default function WaiverCardRoster(props: Props) {
             <Button
                 type="button"
                 variant="outline"
-                disabled={rows.length >= 100}
+                disabled={rows.length >= (props.damagePhotos ? 20 : 100)}
                 onClick={() => setRows([...rows, nextId.current++])}
             >
                 Add a card

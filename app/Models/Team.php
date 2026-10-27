@@ -164,6 +164,12 @@ class Team extends Model
         return $this->hasMany(Todo::class);
     }
 
+    /** @return HasMany<Inquiry, $this> */
+    public function inquiries(): HasMany
+    {
+        return $this->hasMany(Inquiry::class);
+    }
+
     /** @return HasMany<Estimate, $this> */
     public function estimates(): HasMany
     {

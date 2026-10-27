@@ -10,6 +10,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { index } from '@/routes/directory';
+import { create as createInquiry } from '@/routes/inquiry';
 import type { DirectoryShop } from '@/types';
 
 type Props = {
@@ -57,6 +58,11 @@ export default function DirectoryShow({ shop }: Props) {
                         </CardHeader>
                         <CardContent>
                             <ShopContactList shop={shop} />
+                            <Button asChild className="mt-4 w-full">
+                                <Link href={createInquiry(shop.slug)}>
+                                    Start an inquiry
+                                </Link>
+                            </Button>
                         </CardContent>
                     </CardPanel>
                 </div>
