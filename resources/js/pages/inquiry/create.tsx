@@ -13,7 +13,6 @@ type Props = {
     contact: {
         name: string;
         email: string;
-        instagram_handle: string | null;
     } | null;
     tcgs: Option[];
     catalogGames: string[];
@@ -71,21 +70,6 @@ export default function CreateInquiry({
                                         required
                                         maxLength={255}
                                         defaultValue={contact?.email}
-                                    />
-                                </FormField>
-                                <FormField
-                                    id="instagram"
-                                    label="Instagram handle (optional)"
-                                    error={errors.instagram_handle}
-                                >
-                                    <Input
-                                        id="instagram"
-                                        name="instagram_handle"
-                                        maxLength={30}
-                                        placeholder="@yourhandle"
-                                        defaultValue={
-                                            contact?.instagram_handle ?? ''
-                                        }
                                     />
                                 </FormField>
                             </fieldset>

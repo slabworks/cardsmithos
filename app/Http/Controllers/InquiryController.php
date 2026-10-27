@@ -47,7 +47,6 @@ class InquiryController extends Controller
                 'id' => $inquiry->id,
                 'name' => $inquiry->name,
                 'email' => $inquiry->email,
-                'instagramHandle' => $inquiry->instagram_handle,
                 'confirmed' => $inquiry->confirmed_at !== null,
                 'waiverId' => $inquiry->service_waiver_id,
                 'customer' => $inquiry->customer?->only(['id', 'name']),

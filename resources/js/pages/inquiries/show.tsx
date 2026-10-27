@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Check, Copy, Instagram } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import FormField from '@/components/form-field';
@@ -21,7 +21,6 @@ type Props = {
         id: number;
         name: string;
         email: string;
-        instagramHandle: string | null;
         confirmed: boolean;
         waiverId: number | null;
         customer: { id: number; name: string } | null;
@@ -64,23 +63,9 @@ export default function InquiryShow({
                 <Link href={index(slug)} className="text-sm underline">
                     All inquiries
                 </Link>
-                <div className="flex items-center gap-2">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        Inquiry from {inquiry.name}
-                    </h1>
-                    {inquiry.instagramHandle ? (
-                        <Button asChild variant="ghost" size="icon">
-                            <a
-                                href={`https://instagram.com/${encodeURIComponent(inquiry.instagramHandle.replace(/^@/, ''))}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`View ${inquiry.name} on Instagram (opens in a new tab)`}
-                            >
-                                <Instagram aria-hidden="true" />
-                            </a>
-                        </Button>
-                    ) : null}
-                </div>
+                <h1 className="text-xl font-semibold tracking-tight">
+                    Inquiry from {inquiry.name}
+                </h1>
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="text-muted-foreground text-sm">
                         {inquiry.email}

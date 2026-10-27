@@ -17,7 +17,6 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int $team_id
  * @property string $name
  * @property string $email
- * @property string|null $instagram_handle
  * @property list<array{catalog_card_id?: int|null, name: string, tcg: string, collector_number?: string|null, set_name?: string|null, notes?: string|null}> $cards
  * @property int|null $service_waiver_id
  * @property int|null $customer_id
@@ -28,7 +27,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property-read ServiceWaiver|null $waiver
  * @property-read Customer|null $customer
  */
-#[Fillable(['name', 'email', 'instagram_handle', 'cards'])]
+#[Fillable(['name', 'email', 'cards'])]
 class Inquiry extends Model implements HasMedia
 {
     /** @use HasFactory<InquiryFactory> */

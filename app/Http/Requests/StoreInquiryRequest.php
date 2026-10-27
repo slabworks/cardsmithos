@@ -14,7 +14,6 @@ class StoreInquiryRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
-            'instagram_handle' => ['nullable', 'string', 'max:30', 'regex:/^@?[A-Za-z0-9_.]+$/'],
             'cards' => ['required', 'array', 'list', 'min:1', 'max:20'],
             'cards.*' => ['array:catalog_card_id,name,tcg,collector_number,set_name,notes,photos'],
             'cards.*.catalog_card_id' => ['nullable', 'integer', 'exists:catalog_cards,id'],

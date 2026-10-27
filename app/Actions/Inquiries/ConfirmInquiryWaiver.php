@@ -4,7 +4,6 @@ namespace App\Actions\Inquiries;
 
 use App\Actions\Waivers\AssignServiceWaiver;
 use App\Actions\Waivers\CreateCustomerFromWaiver;
-use App\Enums\CustomerPlatform;
 use App\Models\Inquiry;
 use App\Models\Team;
 use App\Models\User;
@@ -46,12 +45,6 @@ class ConfirmInquiryWaiver
                     throw ValidationException::withMessages(['customer_id' => 'Select the existing customer with this email before confirming.']);
                 } else {
                     $customer = $this->createCustomer->handle($waiver, $user);
-                    if (filled($inquiry->instagram_handle)) {
-                        $customer->update([
-                            'platform' => CustomerPlatform::Instagram,
-                            'handle' => ltrim($inquiry->instagram_handle, '@'),
-                        ]);
-                    }
                 }
             }
 

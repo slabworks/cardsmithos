@@ -25,9 +25,11 @@ class PublicInquiryController extends Controller
     {
         $shop = $this->shop($slug);
 
+        $contact = $request->session()->get('inquiry_contact.'.$shop->id);
+
         return Inertia::render('inquiry/create', [
             'shop' => ['name' => $shop->company_name, 'slug' => $shop->store_slug],
-            'contact' => $request->session()->get('inquiry_contact.'.$shop->id),
+            'contact' => is_array($contact) ? Arr::only($contact, ['name', 'email']) : null,
             'tcgs' => Tcg::options(),
             'catalogGames' => CatalogGames::enabled(),
         ]);
@@ -47,7 +49,7 @@ class PublicInquiryController extends Controller
     public function store(StoreInquiryRequest $request, string $slug): RedirectResponse
     {
         $shop = $this->shop($slug);
-        $contact = $request->safe()->only(['name', 'email', 'instagram_handle']);
+        $contact = $request->safe()->only(['name', 'email']);
         $rows = $request->validated('cards');
         $catalog = CatalogCard::query()->with('catalogSet')
             ->whereIn('id', array_filter(array_column($rows, 'catalog_card_id')))->get()->keyBy('id');

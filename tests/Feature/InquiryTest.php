@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\CustomerPlatform;
 use App\Enums\TeamRole;
 use App\Models\BusinessSettings;
 use App\Models\CatalogCard;
@@ -31,7 +30,8 @@ test('a guest can submit catalog cards and separate damage photos without creati
     ])->assertRedirect(route('inquiry.received', $shop->store_slug))->assertSessionHasNoErrors();
 
     $inquiry = Inquiry::query()->sole();
-    expect($inquiry->team_id)->toBe($shop->team_id)
+    expect($inquiry->getAttributes())->not->toHaveKey('instagram_handle')
+        ->and($inquiry->team_id)->toBe($shop->team_id)
         ->and($inquiry->email)->toBe('alex@example.com')
         ->and($inquiry->cards[0]['name'])->toBe($card->name)
         ->and($inquiry->cards[0]['catalog_card_id'])->toBe($card->id)
@@ -46,7 +46,9 @@ test('a guest can submit catalog cards and separate damage photos without creati
         Storage::disk('s3')->assertExists($photo->getPathRelativeToRoot());
     }
     $this->get(route('inquiry.received', $shop->store_slug))->assertInertia(fn (Assert $page) => $page->component('inquiry/received'));
-    $this->get(route('inquiry.create', $shop->store_slug))->assertInertia(fn (Assert $page) => $page->where('contact.email', 'alex@example.com'));
+    $this->get(route('inquiry.create', $shop->store_slug))->assertInertia(fn (Assert $page) => $page
+        ->where('contact.email', 'alex@example.com')
+        ->missing('contact.instagram_handle'));
 });
 
 test('inquiry contact details and receipt are isolated by shop and session', function () {
@@ -73,7 +75,6 @@ test('invalid inquiry data is rejected without saving records', function (array 
 })->with([
     'required contact and cards' => [['name' => '', 'email' => '', 'cards' => []], ['name', 'email', 'cards']],
     'invalid email' => [['email' => 'not-an-email'], ['email']],
-    'invalid handle' => [['instagram_handle' => '<script>'], ['instagram_handle']],
     'missing catalog card' => [['cards' => [['name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 99999]]], ['cards.0.catalog_card_id']],
     'invalid game' => [['cards' => [['name' => 'Card', 'tcg' => 'invalid']]], ['cards.0.tcg']],
     'too many cards' => [['cards' => array_fill(0, 21, ['name' => 'Card', 'tcg' => 'pokemon'])], ['cards']],
@@ -92,7 +93,7 @@ test('damage uploads reject non-images and oversized files', function (string $k
 
 test('confirming a signed waiver creates and links a customer once', function () {
     $user = User::factory()->create();
-    $inquiry = Inquiry::factory()->for($user->currentTeam)->create(['email' => 'alex@example.com', 'instagram_handle' => '@alex']);
+    $inquiry = Inquiry::factory()->for($user->currentTeam)->create(['email' => 'alex@example.com']);
     $waiver = ServiceWaiver::factory()->signed()->for($user->currentTeam)->create(['signer_email' => 'Alex@Example.com', 'signer_name' => 'Alex Morgan']);
 
     $this->actingAs($user)->post(route('inquiries.confirm', [$user->currentTeam, $inquiry]), ['service_waiver_id' => $waiver->id])
@@ -100,8 +101,8 @@ test('confirming a signed waiver creates and links a customer once', function ()
 
     $customer = Customer::query()->sole();
     expect($customer->name)->toBe('Alex Morgan')
-        ->and($customer->platform)->toBe(CustomerPlatform::Instagram)
-        ->and($customer->handle)->toBe('alex');
+        ->and($customer->platform)->toBeNull()
+        ->and($customer->handle)->toBeNull();
     expect($inquiry->fresh())->customer_id->toBe($customer->id)
         ->service_waiver_id->toBe($waiver->id)
         ->confirmed_by->toBe($user->id)
@@ -162,7 +163,7 @@ test('inquiry review only exposes matching records in the current shop', functio
     Inquiry::factory()->create();
 
     $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $inquiry]))
-        ->assertInertia(fn (Assert $page) => $page->component('inquiries/show')->has('waivers', 1)->where('waivers.0.id', $waiver->id)->has('inquiry.cards', 1));
+        ->assertInertia(fn (Assert $page) => $page->component('inquiries/show')->has('waivers', 1)->where('waivers.0.id', $waiver->id)->has('inquiry.cards', 1)->missing('inquiry.instagramHandle'));
     $this->get(route('inquiries.index', $user->currentTeam))->assertInertia(fn (Assert $page) => $page->has('inquiries.data', 1));
 });
 
