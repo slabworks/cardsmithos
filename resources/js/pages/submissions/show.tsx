@@ -82,14 +82,16 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
                                 aria-label="Submission status"
                                 value={status}
                                 onChange={(event) => {
-                                    const nextStatus = event.currentTarget.value;
+                                    const nextStatus =
+                                        event.currentTarget.value;
                                     setStatus(nextStatus);
                                     router.patch(
                                         update.patch(ids).url,
                                         { status: nextStatus },
                                         {
                                             preserveScroll: true,
-                                            onError: () => setStatus(submission.status),
+                                            onError: () =>
+                                                setStatus(submission.status),
                                         },
                                     );
                                 }}
@@ -100,7 +102,10 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
                                         value={option.value}
                                         disabled={
                                             !waiverSigned &&
-                                            ['in_progress', 'complete'].includes(option.value)
+                                            [
+                                                'in_progress',
+                                                'complete',
+                                            ].includes(option.value)
                                         }
                                     >
                                         {option.label}
