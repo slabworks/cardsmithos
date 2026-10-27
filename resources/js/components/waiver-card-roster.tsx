@@ -338,6 +338,10 @@ function RosterRow({
                     maxLength={2000}
                     rows={3}
                     placeholder="For example: crease near the top edge, whitening on the back corners…"
+                    value={card.notes ?? ''}
+                    onChange={(event) =>
+                        setCard({ ...card, notes: event.target.value })
+                    }
                 />
             </FormField>
             {damagePhotos ? (
