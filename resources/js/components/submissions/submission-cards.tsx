@@ -1,17 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
-import { reminderLabel } from '@/components/submissions/card-treatments';
-import { Images, Layers, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { Layers, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { StatusBadge } from '@/components/status-badge';
 import CardFormFields from '@/components/submissions/card-form-fields';
 import FormDialog from '@/components/submissions/form-dialog';
-import {
-    openIssueCount,
-    photoCount,
-} from '@/components/submissions/photo-counts';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -30,7 +24,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
-import { formatDuration, formatMoney } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 import { identifiers } from '@/routes/submissions';
 import {
     destroy as destroyCard,
@@ -63,13 +57,6 @@ export default function SubmissionCards({
     cardConditions,
     rateTypes,
 }: Props) {
-    const [now, setNow] = useState<number | null>(null);
-    useEffect(() => {
-        const tick = () => setNow(Date.now());
-        tick();
-        const timer = window.setInterval(tick, 30000);
-        return () => window.clearInterval(timer);
-    }, []);
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
     const waiverSigned = submission.waiverSigned;
@@ -160,13 +147,9 @@ export default function SubmissionCards({
                             <TableRow>
                                 <TableHead>Card</TableHead>
                                 <TableHead>Status</TableHead>
-                                <TableHead>Treatment</TableHead>
-                                <TableHead>Condition</TableHead>
-                                <TableHead>Time</TableHead>
                                 <TableHead className="text-right">
                                     Fee
                                 </TableHead>
-                                <TableHead>Photos</TableHead>
                                 <TableHead className="w-24" />
                             </TableRow>
                         </TableHeader>
@@ -248,41 +231,6 @@ export default function SubmissionCards({
                                             {card.statusLabel}
                                         </StatusBadge>
                                     </TableCell>
-                                    <TableCell>
-                                        <Link
-                                            href={`${editCard.url([slug, submission.id, card.id])}#treatments`}
-                                            className="text-sm hover:underline"
-                                        >
-                                            {card.treatments.find(
-                                                (treatment) =>
-                                                    !treatment.endedAt,
-                                            )?.stageLabel ??
-                                                'No active treatment'}
-                                        </Link>
-                                        {card.treatments
-                                            .filter(
-                                                (treatment) =>
-                                                    !treatment.endedAt,
-                                            )
-                                            .map((treatment) => (
-                                                <p
-                                                    key={treatment.id}
-                                                    className="text-muted-foreground max-w-48 text-xs whitespace-normal"
-                                                >
-                                                    {reminderLabel(
-                                                        treatment,
-                                                        now,
-                                                    )}
-                                                </p>
-                                            ))}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground text-xs">
-                                        {card.conditionBeforeLabel ?? '—'} →{' '}
-                                        {card.conditionAfterLabel ?? '—'}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {formatDuration(card.restoration_time)}
-                                    </TableCell>
                                     <TableCell className="text-right">
                                         {formatMoney(
                                             card.estimated_fee,
@@ -302,26 +250,6 @@ export default function SubmissionCards({
                                                 )}
                                             </div>
                                         ) : null}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            asChild
-                                        >
-                                            <Link
-                                                href={`${editCard.url([slug, submission.id, card.id])}#photos`}
-                                            >
-                                                <Images />
-                                                Photos
-                                                {photoCount(card) > 0
-                                                    ? ` (${photoCount(card)})`
-                                                    : ''}
-                                                {openIssueCount(card) > 0
-                                                    ? ` · ${openIssueCount(card)} open`
-                                                    : ''}
-                                            </Link>
-                                        </Button>
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end gap-1">

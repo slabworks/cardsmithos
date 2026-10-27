@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     Check,
     ChevronDown,
@@ -8,11 +8,11 @@ import {
     RefreshCw,
     Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import Heading from '@/components/heading';
-import { StatusBadge } from '@/components/status-badge';
+import { NativeSelect } from '@/components/ui/native-select';
 import FormDialog from '@/components/submissions/form-dialog';
 import PaymentFormFields from '@/components/submissions/payment-form-fields';
 import SubmissionBilling from '@/components/submissions/submission-billing';
@@ -29,7 +29,7 @@ import {
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate, formatMoney } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
-import { destroy, index, show } from '@/routes/submissions';
+import { destroy, index, show, update } from '@/routes/submissions';
 import { create as createInvoice } from '@/routes/submissions/invoice';
 import { store as storePayment } from '@/routes/submissions/payments';
 import { store as regeneratePortalLink } from '@/routes/submissions/portal-link';
@@ -49,6 +49,11 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
     const waiverSigned = submission.waiverSigned;
+    const [status, setStatus] = useState(submission.status);
+
+    useEffect(() => {
+        setStatus(submission.status);
+    }, [submission.status]);
 
     return (
         <>
@@ -62,9 +67,6 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
                             description={`Created ${formatDate(submission.createdAt)}`}
                         />
                         <div className="flex items-center gap-2">
-                            <StatusBadge color={submission.statusColor}>
-                                {submission.statusLabel}
-                            </StatusBadge>
                             <Link
                                 href={showCustomer([slug, customer.id])}
                                 className="text-sm hover:underline"
@@ -74,6 +76,38 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
                         </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        <div className="w-40">
+                            <NativeSelect
+                                id="submission-status"
+                                aria-label="Submission status"
+                                value={status}
+                                onChange={(event) => {
+                                    const nextStatus = event.currentTarget.value;
+                                    setStatus(nextStatus);
+                                    router.patch(
+                                        update.patch(ids).url,
+                                        { status: nextStatus },
+                                        {
+                                            preserveScroll: true,
+                                            onError: () => setStatus(submission.status),
+                                        },
+                                    );
+                                }}
+                            >
+                                {props.submissionStatuses.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                        disabled={
+                                            !waiverSigned &&
+                                            ['in_progress', 'complete'].includes(option.value)
+                                        }
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
                         {submission.portalUrl ? (
                             <>
                                 <CopyPortalLinkButton

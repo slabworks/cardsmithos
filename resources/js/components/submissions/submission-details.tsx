@@ -18,7 +18,7 @@ import type { SubmissionWorkspaceProps } from '@/types';
 
 type Props = Pick<
     SubmissionWorkspaceProps,
-    'submission' | 'customer' | 'waiver' | 'customers' | 'submissionStatuses'
+    'submission' | 'customer' | 'waiver' | 'customers'
 >;
 
 export default function SubmissionDetails({
@@ -26,7 +26,6 @@ export default function SubmissionDetails({
     customer,
     waiver,
     customers = [],
-    submissionStatuses,
 }: Props) {
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
@@ -46,33 +45,6 @@ export default function SubmissionDetails({
                     >
                         {({ errors, processing, recentlySuccessful }) => (
                             <>
-                                <FormField
-                                    id="status"
-                                    label="Status"
-                                    error={errors.status}
-                                >
-                                    <NativeSelect
-                                        id="status"
-                                        name="status"
-                                        defaultValue={submission.status}
-                                    >
-                                        {submissionStatuses.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                                disabled={
-                                                    !waiverSigned &&
-                                                    [
-                                                        'in_progress',
-                                                        'complete',
-                                                    ].includes(option.value)
-                                                }
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </NativeSelect>
-                                </FormField>
                                 <FormField
                                     id="customer_id"
                                     label="Customer"
