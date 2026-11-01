@@ -77,3 +77,66 @@ test('the cards index can be empty', function () {
             ->component('cards/index')
             ->has('cards.data', 0));
 });
+
+test('cards can be filtered by card name customer and status', function (string $filter) {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    $submission->customer->update(['name' => 'Ash Ketchum']);
+    $matching = Card::factory()->for($submission)->create(['name' => 'Charizard ex', 'status' => 'in_progress']);
+    $otherSubmission = Submission::factory()->for($user->currentTeam)->create();
+    $otherSubmission->customer->update(['name' => 'Misty']);
+    Card::factory()->for($otherSubmission)->create(['name' => 'Pikachu', 'status' => 'pending']);
+    $foreign = Submission::factory()->create();
+    $foreign->customer->update(['name' => 'Ash Ketchum']);
+    Card::factory()->for($foreign)->create(['name' => 'Charizard ex', 'status' => 'in_progress']);
+    $filters = [
+        'name' => 'Charizard',
+        'customer' => 'Ketchum',
+        'status' => 'in_progress',
+    ];
+    $query = $filter === 'combined' ? $filters : [$filter => $filters[$filter]];
+
+    $this->actingAs($user)->get(route('cards.index', [$user->currentTeam, ...$query]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('cards.data', 1)
+            ->where('cards.data.0.id', $matching->id)
+            ->where('filters', [...array_fill_keys(array_keys($filters), ''), ...$query]));
+})->with(['name', 'customer', 'status', 'combined']);
+
+test('card filters remain in pagination links', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    Card::factory()->for($submission)->count(21)->create(['name' => 'Charizard', 'status' => 'pending']);
+
+    $this->actingAs($user)->get(route('cards.index', [$user->currentTeam, 'name' => 'Charizard', 'status' => 'pending']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('cards.data', 20)
+            ->where('cards.total', 21)
+            ->where('cards.next_page_url', function (string $url): bool {
+                parse_str(parse_url($url, PHP_URL_QUERY), $query);
+
+                return $query === ['name' => 'Charizard', 'status' => 'pending', 'page' => '2'];
+            }));
+});
+
+test('card filters can return no matching cards', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    Card::factory()->for($submission)->create(['name' => 'Pikachu']);
+
+    $this->actingAs($user)->get(route('cards.index', [$user->currentTeam, 'name' => 'Charizard']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('cards.data', 0)
+            ->where('filters.name', 'Charizard'));
+});
+
+test('invalid card filters are rejected', function (array $filters, string $error) {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->get(route('cards.index', [$user->currentTeam, ...$filters]))
+        ->assertSessionHasErrors($error);
+})->with([
+    'invalid status' => [['status' => 'unknown'], 'status'],
+    'array card name' => [['name' => ['Charizard']], 'name'],
+    'array customer' => [['customer' => ['Ash']], 'customer'],
+]);

@@ -15,6 +15,10 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import FormField from '@/components/form-field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
+import { useDebouncedVisit } from '@/hooks/use-debounced-visit';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { identifiers, index } from '@/routes/cards';
 import { Button } from '@/components/ui/button';
@@ -22,7 +26,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { show as customerShow } from '@/routes/customers';
 import { show as submissionShow } from '@/routes/submissions';
 import { edit } from '@/routes/submissions/cards';
-import type { Paginated, StatusColor } from '@/types';
+import type { Option, Paginated, StatusColor } from '@/types';
 
 type CardListItem = {
     id: number;
@@ -36,23 +40,48 @@ type CardListItem = {
     submissionId: number;
 };
 
-export default function CardsIndex({
-    cards,
-}: {
+type CardFilters = {
+    name: string;
+    customer: string;
+    status: string;
+};
+type Props = {
     cards: Paginated<CardListItem>;
-}) {
+    filters: CardFilters;
+    statuses: Option[];
+};
+
+export default function CardsIndex(props: Props) {
     const slug = useCurrentTeamSlug();
 
-    return <CardsTable key={slug} cards={cards} slug={slug} />;
+    return <CardsTable key={slug} {...props} slug={slug} />;
 }
 
 function CardsTable({
     cards,
+    filters,
+    statuses,
     slug,
-}: {
-    cards: Paginated<CardListItem>;
-    slug: string;
-}) {
+}: Props & { slug: string }) {
+    const [values, setValues] = useState(filters);
+    const { schedule, flush } = useDebouncedVisit();
+    const filtering = Object.values(filters).some(Boolean);
+
+    function changeFilter(key: keyof CardFilters, value: string) {
+        const next = { ...values, [key]: value };
+        setValues(next);
+        const url = index.url(slug, {
+            query: Object.fromEntries(
+                Object.entries(next).filter(([, item]) => item !== ''),
+            ),
+        });
+        if (key === 'status') {
+            flush(url);
+        } else {
+            schedule(url);
+        }
+    }
+
     const { csrfToken } = usePage().props;
     const storageKey = `cards:${slug}:selected`;
     const [selectedIds, setSelectedIds] = useState<number[]>(() => {
@@ -91,13 +120,71 @@ function CardsTable({
                     title="Cards"
                     description="All cards your store is working on, across customer submissions."
                 />
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <FormField id="filter-name" label="Card name">
+                        <Input
+                            id="filter-name"
+                            name="name"
+                            placeholder="Search card names"
+                            value={values.name}
+                            onChange={(event) =>
+                                changeFilter('name', event.target.value)
+                            }
+                        />
+                    </FormField>
+                    <FormField id="filter-customer" label="Customer">
+                        <Input
+                            id="filter-customer"
+                            name="customer"
+                            placeholder="Search customer names"
+                            value={values.customer}
+                            onChange={(event) =>
+                                changeFilter('customer', event.target.value)
+                            }
+                        />
+                    </FormField>
+                    <FormField id="filter-status" label="Status">
+                        <NativeSelect
+                            id="filter-status"
+                            name="status"
+                            value={values.status}
+                            onChange={(event) =>
+                                changeFilter('status', event.target.value)
+                            }
+                        >
+                            <option value="">All statuses</option>
+                            {statuses.map((status) => (
+                                <option key={status.value} value={status.value}>
+                                    {status.label}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    </FormField>
+                    <div className="flex items-end">
+                        <Button
+                            variant="ghost"
+                            disabled={!Object.values(values).some(Boolean)}
+                            onClick={() => {
+                                setValues({
+                                    name: '',
+                                    customer: '',
+                                    status: '',
+                                });
+                                flush(index.url(slug));
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    </div>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-1">
                         <p className="text-sm font-medium" aria-live="polite">
                             {selectedIds.length} cards selected
                         </p>
                         <p className="text-muted-foreground text-sm">
-                            Selections are kept across pages in this tab.
+                            Selections are kept across pages and filters in this
+                            tab.
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -139,8 +226,12 @@ function CardsTable({
                 {cards.data.length === 0 ? (
                     <EmptyState
                         icon={Layers}
-                        title="No cards yet"
-                        description="Cards added to submissions will appear here."
+                        title={filtering ? 'No cards match' : 'No cards yet'}
+                        description={
+                            filtering
+                                ? 'Try different filters or clear them to see all cards.'
+                                : 'Cards added to submissions will appear here.'
+                        }
                     />
                 ) : (
                     <div className="rounded-xl border">
