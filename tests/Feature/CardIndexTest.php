@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Card;
+use App\Models\CatalogCard;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -55,19 +56,24 @@ test('users cannot access another stores cards index', function () {
     $this->actingAs($user)->get(route('cards.index', $other->currentTeam))->assertForbidden();
 });
 
-test('the cards index shows an uploaded photo thumbnail', function () {
+test('the cards index uses only the official catalog image even when a photo is uploaded', function (bool $hasCatalogImage) {
     config()->set('media-library.disk_name', 'public');
+    config()->set('services.scrydex.images', true);
     Storage::fake('public');
+    Storage::fake('s3');
+    $catalogCard = CatalogCard::factory()->create([
+        'image_path' => $hasCatalogImage ? 'catalog/charizard.jpg' : null,
+    ]);
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->create();
-    $card = Card::factory()->for($submission)->create();
-    $media = $card->addMedia(UploadedFile::fake()->image('front.jpg'))
+    $card = Card::factory()->for($submission)->for($catalogCard)->create();
+    $card->addMedia(UploadedFile::fake()->image('front.jpg'))
         ->toMediaCollection(Card::PHOTOS_COLLECTION);
 
     $this->actingAs($user)->get(route('cards.index', $user->currentTeam))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('cards.data.0.imageUrl', fn (string $url) => str_contains($url, '/'.$media->id.'/conversions/front-thumb.jpg')));
-});
+            ->where('cards.data.0.imageUrl', $hasCatalogImage ? fn (string $url) => str_contains($url, '/catalog/charizard.jpg') : null));
+})->with([true, false]);
 
 test('the cards index can be empty', function () {
     $user = User::factory()->create();

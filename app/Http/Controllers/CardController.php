@@ -44,13 +44,11 @@ class CardController extends Controller
             ->when($filters['customer'] !== '', fn ($query) => $query->whereHas('submission.customer', fn ($customer) => $customer
                 ->where('name', 'like', '%'.$filters['customer'].'%')))
             ->when($filters['status'] !== '', fn ($query) => $query->where('status', $filters['status']))
-            ->with(['submission.customer', 'catalogCard', 'media'])
+            ->with(['submission.customer', 'catalogCard'])
             ->latest('id')
             ->paginate(20)
             ->withQueryString()
             ->through(function (Card $card): array {
-                $photo = $card->getFirstMedia(Card::PHOTOS_COLLECTION);
-
                 return [
                     'id' => $card->id,
                     'name' => $card->name,
@@ -58,9 +56,7 @@ class CardController extends Controller
                     'collector_number' => $card->collector_number,
                     'statusLabel' => $card->status->label(),
                     'statusColor' => $card->status->color(),
-                    'imageUrl' => $photo
-                        ? ($this->cardPhotoConversionUrl($photo, 'thumb') ?? $this->cardPhotoUrl($photo))
-                        : $card->catalogCard?->imageUrl(),
+                    'imageUrl' => $card->catalogCard?->imageUrl(),
                     'customer' => [
                         'id' => $card->submission->customer->id,
                         'name' => $card->submission->customer->name,
