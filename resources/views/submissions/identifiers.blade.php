@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Card identifiers · Submission #{{ $submission->id }}</title>
+    <title>Card identifiers @if ($submission) · Submission #{{ $submission->id }} @endif</title>
     <style>
         * { box-sizing: border-box; }
         @page { margin: 0.4in; size: letter; }
@@ -62,8 +62,11 @@
 </head>
 <body>
     <div class="banner">
-        Submission #{{ $submission->id }}
-        · {{ $customerName }}
+        @if ($submission)
+            Submission #{{ $submission->id }} · {{ $customerName }}
+        @else
+            Selected cards
+        @endif
         · {{ $cards->count() }} {{ $cards->count() === 1 ? 'card' : 'cards' }}
         · Cut on the dashed lines
     </div>
@@ -75,15 +78,22 @@
             @foreach ($cards->chunk(3) as $row)
                 <tr>
                     @foreach ($row as $card)
+                        @php
+                            $identifier = $identifiers[$card->submission_id] ?? [
+                                'customerName' => $customerName ?? '',
+                                'submissionUrl' => $submissionUrl ?? '',
+                                'qrDataUri' => $qrDataUri ?? '',
+                            ];
+                        @endphp
                         <td class="sticker">
                             <table class="label">
                                 <tr>
                                     <td class="qr">
-                                        <img src="{{ $qrDataUri }}" alt="{{ $submissionUrl }}" width="58" height="58">
+                                        <img src="{{ $identifier['qrDataUri'] }}" alt="{{ $identifier['submissionUrl'] }}" width="58" height="58">
                                     </td>
                                     <td class="copy">
                                         <div class="name">{{ $card->name }}</div>
-                                        <div class="client">{{ $customerName }}</div>
+                                        <div class="client">{{ $identifier['customerName'] }}</div>
                                     </td>
                                 </tr>
                             </table>

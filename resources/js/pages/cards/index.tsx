@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
-import { ImageIcon, Layers } from 'lucide-react';
+import { useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { ImageIcon, Layers, Printer } from 'lucide-react';
 import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
@@ -15,7 +16,9 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
-import { index } from '@/routes/cards';
+import { identifiers, index } from '@/routes/cards';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { show as customerShow } from '@/routes/customers';
 import { show as submissionShow } from '@/routes/submissions';
 import { edit } from '@/routes/submissions/cards';
@@ -40,6 +43,46 @@ export default function CardsIndex({
 }) {
     const slug = useCurrentTeamSlug();
 
+    return <CardsTable key={slug} cards={cards} slug={slug} />;
+}
+
+function CardsTable({
+    cards,
+    slug,
+}: {
+    cards: Paginated<CardListItem>;
+    slug: string;
+}) {
+    const { csrfToken } = usePage().props;
+    const storageKey = `cards:${slug}:selected`;
+    const [selectedIds, setSelectedIds] = useState<number[]>(() => {
+        try {
+            const stored: unknown = JSON.parse(
+                sessionStorage.getItem(storageKey) ?? '[]',
+            );
+            return Array.isArray(stored)
+                ? stored.filter(
+                      (id): id is number => Number.isSafeInteger(id) && id > 0,
+                  )
+                : [];
+        } catch {
+            return [];
+        }
+    });
+    const selected = new Set(selectedIds);
+    const pageIds = cards.data.map((card) => card.id);
+    const selectedOnPage = pageIds.filter((id) => selected.has(id)).length;
+
+    function updateSelection(ids: number[]) {
+        const uniqueIds = [...new Set(ids)];
+        setSelectedIds(uniqueIds);
+        try {
+            sessionStorage.setItem(storageKey, JSON.stringify(uniqueIds));
+        } catch {
+            // Selection still works on the current page when browser storage is unavailable.
+        }
+    }
+
     return (
         <>
             <Head title="Cards" />
@@ -48,6 +91,51 @@ export default function CardsIndex({
                     title="Cards"
                     description="All cards your store is working on, across customer submissions."
                 />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                        <p className="text-sm font-medium" aria-live="polite">
+                            {selectedIds.length} cards selected
+                        </p>
+                        <p className="text-muted-foreground text-sm">
+                            Selections are kept across pages in this tab.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            variant="ghost"
+                            disabled={selectedIds.length === 0}
+                            onClick={() => updateSelection([])}
+                        >
+                            Clear selection
+                        </Button>
+                        <form
+                            action={identifiers.url(slug)}
+                            method="post"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            <input
+                                type="hidden"
+                                name="_token"
+                                value={csrfToken}
+                            />
+                            {selectedIds.map((id) => (
+                                <input
+                                    key={id}
+                                    type="hidden"
+                                    name="card_ids[]"
+                                    value={id}
+                                />
+                            ))}
+                            <Button
+                                type="submit"
+                                disabled={selectedIds.length === 0}
+                            >
+                                <Printer /> Print card identifiers
+                            </Button>
+                        </form>
+                    </div>
+                </div>
                 {cards.data.length === 0 ? (
                     <EmptyState
                         icon={Layers}
@@ -59,6 +147,35 @@ export default function CardsIndex({
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead className="w-10">
+                                        <Checkbox
+                                            aria-label="Select all cards on this page"
+                                            checked={
+                                                selectedOnPage ===
+                                                    pageIds.length &&
+                                                pageIds.length > 0
+                                                    ? true
+                                                    : selectedOnPage > 0
+                                                      ? 'indeterminate'
+                                                      : false
+                                            }
+                                            onCheckedChange={(checked) =>
+                                                updateSelection(
+                                                    checked === true
+                                                        ? [
+                                                              ...selectedIds,
+                                                              ...pageIds,
+                                                          ]
+                                                        : selectedIds.filter(
+                                                              (id) =>
+                                                                  !pageIds.includes(
+                                                                      id,
+                                                                  ),
+                                                          ),
+                                                )
+                                            }
+                                        />
+                                    </TableHead>
                                     <TableHead className="w-20">
                                         Image
                                     </TableHead>
@@ -84,6 +201,30 @@ export default function CardsIndex({
                                             key={card.id}
                                             href={href}
                                         >
+                                            <TableCell>
+                                                <Checkbox
+                                                    aria-label={`Select ${card.name} from submission #${card.submissionId}`}
+                                                    checked={selected.has(
+                                                        card.id,
+                                                    )}
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        updateSelection(
+                                                            checked === true
+                                                                ? [
+                                                                      ...selectedIds,
+                                                                      card.id,
+                                                                  ]
+                                                                : selectedIds.filter(
+                                                                      (id) =>
+                                                                          id !==
+                                                                          card.id,
+                                                                  ),
+                                                        )
+                                                    }
+                                                />
+                                            </TableCell>
                                             <TableCell>
                                                 {card.imageUrl ? (
                                                     <img
