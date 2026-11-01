@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Card;
 use App\Models\Submission;
 use App\Models\Team;
 use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Writer;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -39,6 +41,43 @@ class CardIdentifierController extends Controller
         ])->setPaper('letter');
 
         return $pdf->stream("submission-{$submission->id}-card-identifiers.pdf");
+    }
+
+    public function selected(Request $request, Team $current_team): Response
+    {
+        Gate::authorize('viewAny', Submission::class);
+
+        $validated = $request->validate([
+            'card_ids' => ['required', 'array', 'min:1'],
+            'card_ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+
+        $cards = Card::query()
+            ->whereHas('submission', fn ($query) => $query->where('team_id', $current_team->id))
+            ->whereIn('id', $validated['card_ids'])
+            ->with('submission.customer')
+            ->orderBy('submission_id')
+            ->orderBy('id')
+            ->get();
+
+        abort_unless($cards->count() === count($validated['card_ids']), 404);
+
+        $submissions = $cards->pluck('submission')->unique('id');
+        $identifiers = $submissions->mapWithKeys(function (Submission $submission) use ($current_team): array {
+            $url = route('submissions.show', [$current_team, $submission]);
+
+            return [$submission->id => [
+                'customerName' => $submission->customer->name,
+                'submissionUrl' => $url,
+                'qrDataUri' => $this->qrDataUri($url),
+            ]];
+        });
+
+        return Pdf::loadView('submissions.identifiers', [
+            'submission' => null,
+            'cards' => $cards,
+            'identifiers' => $identifiers,
+        ])->setPaper('letter')->stream('selected-card-identifiers.pdf');
     }
 
     /**

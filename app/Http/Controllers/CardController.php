@@ -12,14 +12,69 @@ use App\Models\Card;
 use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class CardController extends Controller
 {
     use PresentsShopResources;
+
+    public function index(Request $request, Team $current_team): Response
+    {
+        Gate::authorize('viewAny', Submission::class);
+
+        $validated = $request->validate([
+            'name' => ['nullable', 'string', 'max:255'],
+            'customer' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::enum(CardStatus::class)],
+        ]);
+        $filters = [
+            'name' => trim($validated['name'] ?? ''),
+            'customer' => trim($validated['customer'] ?? ''),
+            'status' => $validated['status'] ?? '',
+        ];
+
+        $cards = Card::query()
+            ->whereHas('submission', fn ($query) => $query->where('team_id', $current_team->id))
+            ->when($filters['name'] !== '', fn ($query) => $query->where('name', 'like', '%'.$filters['name'].'%'))
+            ->when($filters['customer'] !== '', fn ($query) => $query->whereHas('submission.customer', fn ($customer) => $customer
+                ->where('name', 'like', '%'.$filters['customer'].'%')))
+            ->when($filters['status'] !== '', fn ($query) => $query->where('status', $filters['status']))
+            ->with(['submission.customer', 'catalogCard', 'media'])
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(function (Card $card): array {
+                $photo = $card->getFirstMedia(Card::PHOTOS_COLLECTION);
+
+                return [
+                    'id' => $card->id,
+                    'name' => $card->name,
+                    'tcgLabel' => $card->tcg->label(),
+                    'collector_number' => $card->collector_number,
+                    'statusLabel' => $card->status->label(),
+                    'statusColor' => $card->status->color(),
+                    'imageUrl' => $photo
+                        ? ($this->cardPhotoConversionUrl($photo, 'thumb') ?? $this->cardPhotoUrl($photo))
+                        : $card->catalogCard?->imageUrl(),
+                    'customer' => [
+                        'id' => $card->submission->customer->id,
+                        'name' => $card->submission->customer->name,
+                    ],
+                    'submissionId' => $card->submission_id,
+                ];
+            });
+
+        return Inertia::render('cards/index', [
+            'cards' => $cards,
+            'filters' => $filters,
+            'statuses' => CardStatus::options(),
+        ]);
+    }
 
     public function edit(Team $current_team, Submission $submission, Card $card): Response
     {

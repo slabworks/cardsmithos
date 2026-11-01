@@ -147,6 +147,9 @@ Route::prefix('{current_team}')
         Route::post('estimates/{estimate}/roster', [EstimateController::class, 'import'])
             ->name('estimates.roster');
 
+        Route::post('cards/identifiers', [CardIdentifierController::class, 'selected'])->name('cards.identifiers');
+        Route::get('cards', [CardController::class, 'index'])->name('cards.index');
+
         Route::resource('submissions.cards', CardController::class)->only(['store', 'edit', 'update', 'destroy']);
         Route::resource('submissions.cards.treatments', CardTreatmentController::class)->only(['store', 'update']);
         Route::get('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'index'])
