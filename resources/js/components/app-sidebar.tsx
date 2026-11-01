@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Banknote,
+    Layers,
     Compass,
     CreditCard,
     FileSignature,
@@ -29,6 +30,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { show as billing } from '@/routes/billing';
+import { index as cards } from '@/routes/cards';
 import { index as customers } from '@/routes/customers';
 import { index as directory } from '@/routes/directory';
 import { index as inquiries } from '@/routes/inquiries';
@@ -50,6 +52,7 @@ export function AppSidebar() {
         ? [
               { title: 'Dashboard', href: dashboard(slug), icon: LayoutGrid },
               { title: 'Submissions', href: submissions(slug), icon: Package },
+              { title: 'Cards', href: cards(slug), icon: Layers },
               {
                   title: 'Inquiries',
                   href: inquiries(slug),

@@ -21,6 +21,39 @@ class CardController extends Controller
 {
     use PresentsShopResources;
 
+    public function index(Team $current_team): Response
+    {
+        Gate::authorize('viewAny', Submission::class);
+
+        $cards = Card::query()
+            ->whereHas('submission', fn ($query) => $query->where('team_id', $current_team->id))
+            ->with(['submission.customer', 'catalogCard', 'media'])
+            ->latest('id')
+            ->paginate(20)
+            ->through(function (Card $card): array {
+                $photo = $card->getFirstMedia(Card::PHOTOS_COLLECTION);
+
+                return [
+                    'id' => $card->id,
+                    'name' => $card->name,
+                    'tcgLabel' => $card->tcg->label(),
+                    'collector_number' => $card->collector_number,
+                    'statusLabel' => $card->status->label(),
+                    'statusColor' => $card->status->color(),
+                    'imageUrl' => $photo
+                        ? ($this->cardPhotoConversionUrl($photo, 'thumb') ?? $this->cardPhotoUrl($photo))
+                        : $card->catalogCard?->imageUrl(),
+                    'customer' => [
+                        'id' => $card->submission->customer->id,
+                        'name' => $card->submission->customer->name,
+                    ],
+                    'submissionId' => $card->submission_id,
+                ];
+            });
+
+        return Inertia::render('cards/index', ['cards' => $cards]);
+    }
+
     public function edit(Team $current_team, Submission $submission, Card $card): Response
     {
         Gate::authorize('update', $card);

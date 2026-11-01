@@ -197,7 +197,7 @@ export default function CardFormFields({
                         id="card-name"
                         name="name"
                         required
-                        autoFocus
+                        autoFocus={!card}
                         value={name}
                         onChange={(event) => {
                             setName(event.target.value);
