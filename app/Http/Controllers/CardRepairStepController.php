@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Card;
+use App\Models\CardRepairStep;
+use App\Models\Submission;
+use App\Models\Team;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+
+class CardRepairStepController extends Controller
+{
+    public function store(Request $request, Team $current_team, Submission $submission, Card $card): RedirectResponse
+    {
+        Gate::authorize('update', $card);
+        $validated = $request->validate(['description' => ['required', 'string', 'max:255']]);
+        $card->repairSteps()->create(['description' => trim($validated['description'])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Repair step added.')]);
+
+        return back();
+    }
+
+    public function update(Request $request, Team $current_team, Submission $submission, Card $card, CardRepairStep $repairStep): RedirectResponse
+    {
+        Gate::authorize('update', $card);
+        $validated = $request->validate(['completed' => ['required', 'boolean']]);
+        $repairStep->update(['completed_at' => $validated['completed'] ? now() : null]);
+
+        return back();
+    }
+
+    public function destroy(Team $current_team, Submission $submission, Card $card, CardRepairStep $repairStep): RedirectResponse
+    {
+        Gate::authorize('update', $card);
+        $repairStep->delete();
+
+        return back();
+    }
+}

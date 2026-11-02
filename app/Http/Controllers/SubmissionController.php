@@ -85,7 +85,7 @@ class SubmissionController extends Controller
 
         $submission->load([
             'customer.currentWaiver',
-            'cards' => fn ($query) => $query->with(['media.marks', 'customerUpdate', 'catalogCard', 'treatments.creator'])->orderBy('id'),
+            'cards' => fn ($query) => $query->with(['media.marks', 'customerUpdate', 'catalogCard', 'treatments.creator', 'repairSteps'])->orderBy('id'),
             'payments' => fn ($query) => $query->orderByDesc('paid_at')->orderByDesc('id'),
             'shipments' => fn ($query) => $query->orderByDesc('shipped_at')->orderByDesc('id'),
         ]);

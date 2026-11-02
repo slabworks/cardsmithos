@@ -104,6 +104,12 @@ class Card extends Model implements HasMedia
         return $this->hasOne(CardCustomerUpdate::class);
     }
 
+    /** @return HasMany<CardRepairStep, $this> */
+    public function repairSteps(): HasMany
+    {
+        return $this->hasMany(CardRepairStep::class)->orderBy('id');
+    }
+
     /** @return HasMany<CardTreatment, $this> */
     public function treatments(): HasMany
     {

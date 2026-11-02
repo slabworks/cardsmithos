@@ -232,6 +232,11 @@ export type Card = {
     photos: CardPhoto[];
     customerUpdate: CardCustomerUpdate;
     treatments: CardTreatment[];
+    repairSteps: {
+        id: number;
+        description: string;
+        completedAt: string | null;
+    }[];
 };
 
 export type Payment = {
