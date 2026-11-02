@@ -19,6 +19,7 @@ import {
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { edit, index, show } from '@/routes/customers';
+import { index as communications } from '@/routes/customers/communications';
 import {
     create as createSubmission,
     show as showSubmission,
@@ -90,7 +91,12 @@ export default function CustomersShow({
                         title={customer.name}
                         description={`Customer since ${formatDate(customer.createdAt)}`}
                     />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" asChild>
+                            <Link href={communications([slug, customer.id])}>
+                                Communication Portal
+                            </Link>
+                        </Button>
                         <Button variant="outline" asChild>
                             <Link href={edit([slug, customer.id])}>
                                 <Pencil /> Edit
