@@ -9,6 +9,7 @@ use App\Http\Controllers\CardPhotoController;
 use App\Http\Controllers\CardPhotoMarkController;
 use App\Http\Controllers\CardTreatmentController;
 use App\Http\Controllers\CatalogCardController;
+use App\Http\Controllers\CustomerCommunicationController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerEstimateController;
 use App\Http\Controllers\CustomerPortalController;
@@ -122,6 +123,8 @@ Route::prefix('{current_team}')
         Route::post('inquiries/{inquiry}/confirm', [InquiryController::class, 'confirm'])->name('inquiries.confirm');
 
         Route::resource('customers', CustomerController::class);
+        Route::get('customers/{customer}/communications', [CustomerCommunicationController::class, 'index'])->name('customers.communications.index');
+        Route::post('customers/{customer}/communications', [CustomerCommunicationController::class, 'store'])->middleware('throttle:10,1')->name('customers.communications.store');
 
         Route::resource('waivers', ServiceWaiverController::class)
             ->parameters(['waivers' => 'serviceWaiver'])
