@@ -7,6 +7,7 @@ import CardCustomerFacingFields from '@/components/submissions/card-customer-fac
 import CardFormFields from '@/components/submissions/card-form-fields';
 import CardPhotoWorkspace from '@/components/submissions/card-photo-workspace';
 import CardTreatments from '@/components/submissions/card-treatments';
+import CardRepairSteps from '@/components/submissions/card-repair-steps';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
@@ -66,6 +67,9 @@ export default function CardEdit(props: Props) {
                 >
                     <a href="#details" className="hover:underline">
                         Details
+                    </a>
+                    <a href="#repair-steps" className="hover:underline">
+                        Repair steps
                     </a>
                     <a href="#treatments" className="hover:underline">
                         Treatments
@@ -169,6 +173,7 @@ export default function CardEdit(props: Props) {
                         />
                     </section>
                 </div>
+                <CardRepairSteps card={card} submission={submission} />
                 <section
                     id="photos"
                     aria-labelledby="card-photos-title"

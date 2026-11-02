@@ -76,7 +76,7 @@ class CardController extends Controller
     {
         Gate::authorize('update', $card);
 
-        $card->load(['media.marks', 'customerUpdate', 'catalogCard', 'treatments.creator']);
+        $card->load(['media.marks', 'customerUpdate', 'catalogCard', 'treatments.creator', 'repairSteps']);
         $submission->load('customer.currentWaiver');
         $settings = $current_team->businessSettings;
 

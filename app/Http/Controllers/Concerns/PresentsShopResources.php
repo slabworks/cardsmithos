@@ -130,6 +130,7 @@ trait PresentsShopResources
             'declared_value' => $card->declared_value,
             'fee_is_manual' => $card->fee_is_manual,
             'imageUrl' => $card->catalogCard?->imageUrl(),
+            'repairSteps' => $card->repairSteps->map(fn ($step) => ['id' => $step->id, 'description' => $step->description, 'completedAt' => $step->completed_at?->toISOString()])->values(),
             'treatments' => $card->treatments->map(fn (CardTreatment $treatment) => [
                 'id' => $treatment->id,
                 'stage' => $treatment->stage->value,
