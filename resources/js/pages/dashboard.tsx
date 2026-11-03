@@ -15,11 +15,15 @@ import { useState } from 'react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import PendingInvitationsModal from '@/components/pending-invitations-modal';
+import RevenueProjectionChart, {
+    type RevenueProjection,
+} from '@/components/revenue-projection-chart';
 import SubmissionsTable from '@/components/submissions/submissions-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Card as CardPanel,
+    CardContent,
     CardDescription,
     CardHeader,
     CardTitle,
@@ -44,6 +48,7 @@ type Props = {
     stats: DashboardStats;
     recentSubmissions: SubmissionSummary[];
     currency: string;
+    revenueProjection: RevenueProjection;
 };
 
 function StatCard({
@@ -83,6 +88,7 @@ export default function Dashboard({
     stats,
     recentSubmissions,
     currency,
+    revenueProjection,
 }: Props) {
     const slug = useCurrentTeamSlug();
     const { billing: billingState } = usePage().props;
@@ -183,6 +189,45 @@ export default function Dashboard({
                         href={customers(slug)}
                     />
                 </div>
+
+                <CardPanel>
+                    <CardHeader className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="space-y-1">
+                            <CardTitle>Projected monthly revenue</CardTitle>
+                            <CardDescription>
+                                Net revenue collected this month, projected at
+                                the current daily pace.
+                            </CardDescription>
+                        </div>
+                        <div className="text-left sm:text-right">
+                            <p className="text-muted-foreground text-xs">
+                                Projected month end
+                            </p>
+                            <p className="text-2xl font-semibold tracking-tight">
+                                {formatMoney(
+                                    revenueProjection.projectedTotal,
+                                    currency,
+                                )}
+                            </p>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <RevenueProjectionChart
+                            projection={revenueProjection}
+                            currency={currency}
+                        />
+                        <div className="text-muted-foreground mt-3 flex items-center gap-5 text-xs">
+                            <span className="flex items-center gap-2">
+                                <span className="size-2 rounded-full bg-[var(--chart-1)]" />
+                                Collected
+                            </span>
+                            <span className="flex items-center gap-2">
+                                <span className="h-0 w-4 border-t-2 border-dashed border-[var(--chart-2)]" />
+                                Projected
+                            </span>
+                        </div>
+                    </CardContent>
+                </CardPanel>
 
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">

@@ -189,6 +189,31 @@ test('revenue this month includes payments that have no shipping', function () {
             ->where('stats.revenueThisMonth', '55.00'));
 });
 
+test('dashboard projects month end net revenue from the current daily pace', function () {
+    $this->travelTo('2026-10-10 12:00:00');
+
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    Payment::factory()->oneOff()->for($team)->create([
+        'amount' => '40.00',
+        'paid_at' => '2026-10-05',
+    ]);
+    Payment::factory()->oneOff()->for($team)->create([
+        'amount' => '60.00',
+        'paid_at' => '2026-10-10',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard', $team))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('revenueProjection.today', 10)
+            ->where('revenueProjection.daysInMonth', 31)
+            ->where('revenueProjection.projectedTotal', '310.00')
+            ->where('revenueProjection.points.1.total', '40.00')
+            ->where('revenueProjection.points.2.total', '100.00'));
+});
+
 test('revenue this month ignores payments outside the month and other teams', function () {
     $this->travelTo('2026-10-07');
 

@@ -67,6 +67,29 @@ class DashboardController extends Controller
                 ->sum('amount'), 2, '.', ''),
         ];
 
+        $today = now()->day;
+        $daysInMonth = now()->daysInMonth;
+        $sampleDays = collect([1, 5, 10, 15, 20, 25, $today])
+            ->filter(fn (int $day) => $day <= $today)
+            ->push($today)
+            ->unique()
+            ->sort()
+            ->values();
+
+        $revenuePoints = $sampleDays->map(fn (int $day) => [
+            'day' => $day,
+            'total' => $day === $today
+                ? $stats['revenueThisMonth']
+                : $this->netRevenueBetween($current_team, $monthStart, now()->startOfMonth()->addDays($day - 1)->toDateString()),
+        ]);
+
+        $projectedRevenue = number_format(
+            (float) $stats['revenueThisMonth'] / $today * $daysInMonth,
+            2,
+            '.',
+            '',
+        );
+
         $recentSubmissions = $current_team->submissions()
             ->with(['customer.currentWaiver'])
             ->withCount('cards')
@@ -78,6 +101,12 @@ class DashboardController extends Controller
         return Inertia::render('dashboard', [
             'pendingInvitations' => $pendingInvitations,
             'stats' => $stats,
+            'revenueProjection' => [
+                'points' => $revenuePoints,
+                'today' => $today,
+                'daysInMonth' => $daysInMonth,
+                'projectedTotal' => $projectedRevenue,
+            ],
             'recentSubmissions' => $recentSubmissions,
             'currency' => $current_team->businessSettings?->currency->value ?? 'USD',
         ]);
@@ -93,7 +122,8 @@ class DashboardController extends Controller
     private function netRevenueBetween(Team $team, string $from, string $to): string
     {
         $paidInRange = $team->payments()
-            ->whereBetween('paid_at', [$from, $to])
+            ->whereDate('paid_at', '>=', $from)
+            ->whereDate('paid_at', '<=', $to)
             ->toBase()
             ->selectRaw('submission_id, SUM(amount) as paid')
             ->groupBy('submission_id')
