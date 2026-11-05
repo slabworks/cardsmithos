@@ -86,7 +86,11 @@ export default function Communications({ customer, submissions }: Props) {
             Math.max(0, Number(form.data.additional_fees) || 0) +
             Math.max(0, Number(form.data.shipping_needed) || 0),
     );
-    const tax = roundMoney((subtotal * (invoice?.taxRate ?? 0)) / 100);
+    const taxableFees = roundMoney(
+        (invoice?.fees ?? 0) +
+            Math.max(0, Number(form.data.additional_fees) || 0),
+    );
+    const tax = roundMoney((taxableFees * (invoice?.taxRate ?? 0)) / 100);
     const total = roundMoney(subtotal + tax);
     const balance = roundMoney(total - (invoice?.paid ?? 0));
     const money = (amount: number) =>

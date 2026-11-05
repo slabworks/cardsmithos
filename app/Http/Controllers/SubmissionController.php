@@ -95,7 +95,7 @@ class SubmissionController extends Controller
         $shippingTotal = $submission->shipments->sum(fn (Shipment $shipment) => (float) $shipment->amount);
         $paidTotal = $submission->payments->sum(fn (Payment $payment) => (float) $payment->amount);
         $taxRate = (float) ($settings === null ? 0 : $settings->tax_rate);
-        $tax = round(($feesTotal + $shippingTotal) * $taxRate / 100, 2);
+        $tax = round($feesTotal * $taxRate / 100, 2);
 
         return Inertia::render('submissions/show', [
             'submission' => $this->submissionSummary($submission),

@@ -319,7 +319,7 @@ test('revenue this month keeps tax and drops the shipping share of the payment',
     Card::factory()->for($submission)->manualFee(100)->create();
     Shipment::factory()->for($submission)->create(['amount' => '20.00']);
     Payment::factory()->for($submission)->create([
-        'amount' => '67.80',
+        'amount' => '66.50',
         'paid_at' => '2026-10-07',
     ]);
 
@@ -327,5 +327,5 @@ test('revenue this month keeps tax and drops the shipping share of the payment',
         ->get(route('dashboard', $team))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('stats.revenueThisMonth', '57.80'));
+            ->where('stats.revenueThisMonth', '56.50'));
 });
