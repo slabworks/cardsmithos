@@ -164,7 +164,7 @@ class DashboardController extends Controller
         foreach ($submissionPayments as $payment) {
             $fees = (float) ($feesBySubmission[$payment->submission_id] ?? 0);
             $shipping = (float) ($shippingBySubmission[$payment->submission_id] ?? 0);
-            $tax = round(($fees + $shipping) * $taxRate / 100, 2);
+            $tax = round($fees * $taxRate / 100, 2);
             $bill = round($fees + $shipping + $tax, 2);
 
             $revenue += $this->revenueNetOfShipping(

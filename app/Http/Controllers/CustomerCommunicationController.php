@@ -99,7 +99,7 @@ class CustomerCommunicationController extends Controller
         $paid = round((float) $submission->payments->sum('amount'), 2);
         $taxRate = (float) ($settings->tax_rate ?? 0);
         $subtotal = round($fees + $shipping + $additionalFees + $shippingNeeded, 2);
-        $tax = round($subtotal * $taxRate / 100, 2);
+        $tax = round(($fees + $additionalFees) * $taxRate / 100, 2);
         $total = round($subtotal + $tax, 2);
 
         return [

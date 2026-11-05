@@ -94,7 +94,7 @@ class InvoiceController extends Controller
 
         $subtotal = round($items->sum('total') + $extras->sum(), 2);
         $taxRate = (float) ($validated['tax_rate'] ?? 0);
-        $tax = round($subtotal * $taxRate / 100, 2);
+        $tax = round(($subtotal - $extras->get('Shipping', 0)) * $taxRate / 100, 2);
         $total = round($subtotal + $tax, 2);
 
         $invoiceNumber = $validated['invoice_number'] ?? $this->defaultInvoiceNumber($submission);

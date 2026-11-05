@@ -55,7 +55,7 @@ test('estimated invoices account for fees shipping tax and payments', function (
         ->assertSessionHasNoErrors()->assertRedirect();
 
     Notification::assertSentOnDemand(CustomerCommunication::class, function ($notification) {
-        expect($notification->lines)->toContain('Estimated total: CAD 154.00', 'Payments received: CAD 50.00', 'Estimated balance due: CAD 104.00', 'Some cards do not yet have an estimated fee. Their fees are not included.');
+        expect($notification->lines)->toContain('Estimated total: CAD 150.50', 'Payments received: CAD 50.00', 'Estimated balance due: CAD 100.50', 'Some cards do not yet have an estimated fee. Their fees are not included.');
 
         return true;
     });
@@ -132,7 +132,7 @@ test('invoice previews calculate each submission separately including credits', 
                 $rows = collect($submissions)->keyBy('id');
                 expect($rows[$first->id]['invoice'])->toMatchArray([
                     'currency' => 'CAD', 'fees' => 100, 'shipping' => 20, 'paid' => 50,
-                    'taxRate' => 10, 'tax' => 12, 'total' => 132, 'balance' => 82, 'credit' => 0, 'unpricedCards' => 1,
+                    'taxRate' => 10, 'tax' => 10, 'total' => 130, 'balance' => 80, 'credit' => 0, 'unpricedCards' => 1,
                 ]);
                 expect($rows[$second->id]['invoice'])->toMatchArray([
                     'fees' => 10, 'shipping' => 0, 'paid' => 20, 'total' => 11, 'balance' => 0, 'credit' => 9,

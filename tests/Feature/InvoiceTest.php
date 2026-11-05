@@ -4,6 +4,7 @@ use App\Models\BusinessSettings;
 use App\Models\Card;
 use App\Models\Submission;
 use App\Models\User;
+use Illuminate\View\View;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the invoice builder is prefilled from cards, shipments, and shop settings', function () {
@@ -40,6 +41,14 @@ test('a teammate can download a one-off invoice pdf and nothing is persisted', f
     $tablesBefore = collect(['customers', 'submissions', 'cards', 'payments', 'shipments'])
         ->mapWithKeys(fn (string $table) => [$table => DB::table($table)->count()]);
 
+    Illuminate\Support\Facades\View::composer('invoices.pdf', function (View $view): void {
+        expect($view->getData())->toMatchArray([
+            'subtotal' => 160.0,
+            'tax' => 18.85,
+            'total' => 178.85,
+        ]);
+    });
+
     $response = $this->actingAs($user)
         ->post(route('submissions.invoice.store', [$team, $submission]), [
             'invoice_number' => 'INV-TEST-1',
@@ -49,6 +58,8 @@ test('a teammate can download a one-off invoice pdf and nothing is persisted', f
                 ['description' => 'Luffy (hourly)', 'quantity' => 1.5, 'unit_price' => 60],
             ],
             'shipping' => 15,
+            'packaging' => 5,
+            'handling' => 10,
             'tax_rate' => 13,
             'notes' => 'Thanks!',
         ]);

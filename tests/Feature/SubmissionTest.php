@@ -105,10 +105,10 @@ test('the submission balance includes the shop tax rate when it is set', functio
         ->assertInertia(fn (Assert $page) => $page
             ->where('totals.fees', '40.00')
             ->where('totals.shipping', '10.00')
-            ->where('totals.tax', '6.50')
+            ->where('totals.tax', '5.20')
             ->where('totals.taxRate', 13)
             ->where('totals.paid', '15.00')
-            ->where('totals.balance', '41.50'));
+            ->where('totals.balance', '40.20'));
 });
 
 test('a submission cannot move into progress until the waiver is signed', function () {

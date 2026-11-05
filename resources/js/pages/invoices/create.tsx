@@ -70,7 +70,10 @@ export default function InvoicesCreate({
     );
     const subtotal =
         itemsTotal + Number(shipping) + Number(packaging) + Number(handling);
-    const tax = (subtotal * Number(taxRate)) / 100;
+    const tax =
+        ((itemsTotal + Number(packaging) + Number(handling)) *
+            Number(taxRate)) /
+        100;
     const total = subtotal + tax;
 
     const updateRow = (key: number, patch: Partial<InvoiceItem>) =>
