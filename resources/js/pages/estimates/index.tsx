@@ -16,6 +16,7 @@ import {
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate, formatMoney } from '@/lib/format';
 import { create, index, show } from '@/routes/estimates';
+import { show as inquiryShow } from '@/routes/inquiries';
 import { show as waiverShow } from '@/routes/waivers';
 import type { Paginated } from '@/types';
 import type { EstimateSummary } from '@/types/estimate';
@@ -32,7 +33,7 @@ export default function EstimatesIndex({ estimates }: Props) {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Estimates"
-                        description="Quote a fee for each card and send it to the customer who signed the waiver."
+                        description="Create quotes from inquiries or signed waivers, then send them for customer approval."
                     />
                     <Button asChild>
                         <Link href={create(slug)}>
@@ -44,7 +45,7 @@ export default function EstimatesIndex({ estimates }: Props) {
                     <EmptyState
                         icon={FileText}
                         title="No estimates yet"
-                        description="Create an estimate from a signed waiver, add the cards, and email it to the signer."
+                        description="Start from a customer inquiry or a signed waiver, set the card fees, and send the quote for approval."
                         action={
                             <Button asChild>
                                 <Link href={create(slug)}>
@@ -60,7 +61,7 @@ export default function EstimatesIndex({ estimates }: Props) {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Customer</TableHead>
-                                        <TableHead>Waiver</TableHead>
+                                        <TableHead>Source</TableHead>
                                         <TableHead>Cards</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Updated</TableHead>
@@ -81,15 +82,31 @@ export default function EstimatesIndex({ estimates }: Props) {
                                                 </p>
                                             </TableCell>
                                             <TableCell>
-                                                <Link
-                                                    href={waiverShow([
-                                                        slug,
-                                                        estimate.waiverId,
-                                                    ])}
-                                                    className="underline"
-                                                >
-                                                    Waiver #{estimate.waiverId}
-                                                </Link>
+                                                {estimate.waiverId ? (
+                                                    <Link
+                                                        href={waiverShow([
+                                                            slug,
+                                                            estimate.waiverId,
+                                                        ])}
+                                                        className="underline"
+                                                    >
+                                                        Waiver #
+                                                        {estimate.waiverId}
+                                                    </Link>
+                                                ) : estimate.inquiryId ? (
+                                                    <Link
+                                                        href={inquiryShow([
+                                                            slug,
+                                                            estimate.inquiryId,
+                                                        ])}
+                                                        className="underline"
+                                                    >
+                                                        Inquiry #
+                                                        {estimate.inquiryId}
+                                                    </Link>
+                                                ) : (
+                                                    'No waiver linked'
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 {estimate.cardsCount}

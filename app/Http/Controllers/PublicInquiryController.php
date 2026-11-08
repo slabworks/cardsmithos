@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Inquiries\CanadaPostBoxPrices;
 use App\Catalog\CatalogGames;
 use App\Catalog\SearchCatalogCards;
+use App\Enums\CardIssue;
 use App\Enums\Tcg;
 use App\Http\Requests\StoreInquiryRequest;
 use App\Models\BusinessSettings;
@@ -21,7 +23,7 @@ use Throwable;
 
 class PublicInquiryController extends Controller
 {
-    public function create(Request $request, string $slug): Response
+    public function create(Request $request, string $slug, CanadaPostBoxPrices $shippingPrices): Response
     {
         $shop = $this->shop($slug);
 
@@ -31,7 +33,9 @@ class PublicInquiryController extends Controller
             'shop' => ['name' => $shop->company_name, 'slug' => $shop->store_slug],
             'contact' => is_array($contact) ? Arr::only($contact, ['name', 'email']) : null,
             'tcgs' => Tcg::options(),
+            'cardIssues' => CardIssue::options(),
             'catalogGames' => CatalogGames::enabled(),
+            'shippingPrices' => $shippingPrices->current(),
         ]);
     }
 
@@ -54,7 +58,7 @@ class PublicInquiryController extends Controller
         $catalog = CatalogCard::query()->with('catalogSet')
             ->whereIn('id', array_filter(array_column($rows, 'catalog_card_id')))->get()->keyBy('id');
         $cards = array_map(function (array $row) use ($catalog): array {
-            $card = Arr::except($row, 'photos');
+            $card = Arr::except($row, ['photos', 'photo_annotations']);
             $printing = $catalog->get($card['catalog_card_id'] ?? null);
             if ($printing) {
                 $card = array_merge($card, [
@@ -72,9 +76,14 @@ class PublicInquiryController extends Controller
             $inquiry = $shop->team->inquiries()->create([...$contact, 'cards' => $cards]);
             try {
                 foreach ($cards as $index => $card) {
-                    foreach ($request->file("cards.{$index}.photos", []) as $photo) {
+                    foreach ($request->file("cards.{$index}.photos", []) as $photoIndex => $photo) {
+                        $annotations = array_map(fn (array $mark): array => [
+                            'x' => (float) $mark['x'],
+                            'y' => (float) $mark['y'],
+                            'label' => $mark['label'],
+                        ], $request->validated("cards.{$index}.photo_annotations.{$photoIndex}", []));
                         $inquiry->addMedia($photo)
-                            ->withCustomProperties(['card_index' => $index])
+                            ->withCustomProperties(['card_index' => $index, 'annotations' => $annotations])
                             ->toMediaCollection(Inquiry::PHOTOS_COLLECTION);
                     }
                 }

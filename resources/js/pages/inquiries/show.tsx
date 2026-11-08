@@ -3,17 +3,17 @@ import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import FormField from '@/components/form-field';
+import { InquiryAnnotatedPhoto } from '@/components/inquiry-photo-annotations';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { show as customerShow } from '@/routes/customers';
-import {
-    create as estimateCreate,
-    show as estimateShow,
-} from '@/routes/estimates';
+import { show as estimateShow } from '@/routes/estimates';
 import { confirm, index } from '@/routes/inquiries';
+import { store as createInquiryEstimate } from '@/routes/inquiries/estimates';
+import InputError from '@/components/input-error';
 import { show as waiverShow } from '@/routes/waivers';
 
 type Props = {
@@ -30,8 +30,13 @@ type Props = {
             collector_number: string | null;
             set_name: string | null;
             notes: string | null;
+            issueLabels: string[];
             imageUrl: string | null;
-            photos: { id: number; url: string }[];
+            photos: {
+                id: number;
+                url: string;
+                annotations: { x: number; y: number; label: string }[];
+            }[];
         }[];
     };
     waivers: {
@@ -41,7 +46,7 @@ type Props = {
         customer_id: number | null;
     }[];
     customers: { id: number; name: string }[];
-    estimates: { id: number; status: string }[];
+    estimates: { id: number; status: string; inquiry_id: number | null }[];
 };
 
 export default function InquiryShow({
@@ -87,6 +92,48 @@ export default function InquiryShow({
                     </Button>
                 </div>
                 <section className="space-y-4 rounded-xl border p-5">
+                    <h2 className="text-lg font-semibold">Estimates</h2>
+                    <p className="text-muted-foreground text-sm">
+                        Create a draft with these cards, damage selections,
+                        notes, and photos. You can quote before the waiver is
+                        signed; a signed waiver is still required before repair
+                        work.
+                    </p>
+                    <Form {...createInquiryEstimate.form([slug, inquiry.id])}>
+                        {({ processing, errors }) => (
+                            <div className="space-y-2">
+                                <Button disabled={processing}>
+                                    {processing
+                                        ? 'Opening estimate…'
+                                        : estimates.some(
+                                                (estimate) =>
+                                                    estimate.status ===
+                                                        'draft' &&
+                                                    estimate.inquiry_id ===
+                                                        inquiry.id,
+                                            )
+                                          ? 'Open draft estimate'
+                                          : 'Create estimate'}
+                                </Button>
+                                <InputError message={errors.estimate} />
+                            </div>
+                        )}
+                    </Form>
+                    {estimates.length ? (
+                        <div className="flex flex-wrap gap-3">
+                            {estimates.map((estimate) => (
+                                <Link
+                                    key={estimate.id}
+                                    className="text-sm underline"
+                                    href={estimateShow([slug, estimate.id])}
+                                >
+                                    Estimate #{estimate.id} · {estimate.status}
+                                </Link>
+                            ))}
+                        </div>
+                    ) : null}
+                </section>
+                <section className="space-y-4 rounded-xl border p-5">
                     <h2 className="text-lg font-semibold">Connected records</h2>
                     {inquiry.confirmed ? (
                         <div className="flex flex-wrap gap-4">
@@ -112,25 +159,8 @@ export default function InquiryShow({
                                     >
                                         Signed waiver
                                     </Link>
-                                    <Link
-                                        className="underline"
-                                        href={estimateCreate(slug, {
-                                            query: { waiver: inquiry.waiverId },
-                                        })}
-                                    >
-                                        Create estimate
-                                    </Link>
                                 </>
                             ) : null}
-                            {estimates.map((estimate) => (
-                                <Link
-                                    key={estimate.id}
-                                    className="underline"
-                                    href={estimateShow([slug, estimate.id])}
-                                >
-                                    Estimate #{estimate.id} · {estimate.status}
-                                </Link>
-                            ))}
                         </div>
                     ) : waivers.length ? (
                         <Form
@@ -261,6 +291,28 @@ export default function InquiryShow({
                                     </p>
                                 </div>
                             </div>
+                            <div className="space-y-2">
+                                <h4 className="text-sm font-semibold">
+                                    Customer reported issues
+                                </h4>
+                                {card.issueLabels.length ? (
+                                    <ul className="flex flex-wrap gap-2">
+                                        {card.issueLabels.map((label) => (
+                                            <li
+                                                key={label}
+                                                className="bg-muted rounded-full border px-3 py-1 text-sm"
+                                            >
+                                                {label}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="text-muted-foreground text-sm">
+                                        No issues selected in this older
+                                        inquiry.
+                                    </p>
+                                )}
+                            </div>
                             <div className="bg-muted/50 space-y-2 rounded-lg p-4">
                                 <h4 className="text-sm font-semibold">
                                     Customer notes
@@ -271,20 +323,36 @@ export default function InquiryShow({
                                 </p>
                             </div>
                             {card.photos.length ? (
-                                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                <div className="grid items-start gap-6 md:grid-cols-2">
                                     {card.photos.map((photo, photoIndex) => (
-                                        <a
+                                        <div
                                             key={photo.id}
-                                            href={photo.url}
-                                            target="_blank"
-                                            rel="noreferrer"
+                                            className="space-y-3"
                                         >
-                                            <img
-                                                src={photo.url}
-                                                alt={`${card.name}, damage photo ${photoIndex + 1}`}
-                                                className="aspect-square w-full rounded border object-contain"
-                                            />
-                                        </a>
+                                            <a
+                                                href={photo.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="block"
+                                                aria-label={`Open original photo ${photoIndex + 1} of ${card.name}`}
+                                            >
+                                                <InquiryAnnotatedPhoto
+                                                    url={photo.url}
+                                                    name={`${card.name}, damage photo ${photoIndex + 1}`}
+                                                    pins={photo.annotations}
+                                                />
+                                            </a>
+                                            <ol className="space-y-1 text-sm">
+                                                {photo.annotations.map(
+                                                    (pin, pinIndex) => (
+                                                        <li key={pinIndex}>
+                                                            {pinIndex + 1}.{' '}
+                                                            {pin.label}
+                                                        </li>
+                                                    ),
+                                                )}
+                                            </ol>
+                                        </div>
                                     ))}
                                 </div>
                             ) : (

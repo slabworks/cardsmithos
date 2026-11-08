@@ -1,3 +1,13 @@
+export type EstimateInquiryDetails = {
+    issueLabels: string[];
+    notes: string | null;
+    photos: {
+        id: number;
+        url: string;
+        annotations: { x: number; y: number; label: string }[];
+    }[];
+};
+
 export type EstimateItem = {
     id: number;
     catalogCardId: number | null;
@@ -9,10 +19,12 @@ export type EstimateItem = {
     setName: string | null;
     feeCents: number;
     decision: 'approved' | 'declined' | null;
+    inquiryDetails: EstimateInquiryDetails | null;
 };
 
 export type Estimate = {
     id: number;
+    inquiryId: number | null;
     status: 'draft' | 'sent' | 'responded';
     statusLabel: string;
     currency: string;
@@ -49,7 +61,8 @@ export type EstimateSummary = {
     statusLabel: string;
     customerName: string;
     customerEmail: string;
-    waiverId: number;
+    waiverId: number | null;
+    inquiryId: number | null;
     cardsCount: number;
     totalCents: number | null;
     currency: string;

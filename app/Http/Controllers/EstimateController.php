@@ -47,6 +47,7 @@ class EstimateController extends Controller
                 'customerName' => $estimate->customer_name,
                 'customerEmail' => $estimate->customer_email,
                 'waiverId' => $estimate->service_waiver_id,
+                'inquiryId' => $estimate->inquiry_id,
                 'cardsCount' => $estimate->items_count,
                 'totalCents' => $estimate->status === EstimateStatus::Responded
                     ? $estimate->approved_total_cents
@@ -126,7 +127,7 @@ class EstimateController extends Controller
 
         return Inertia::render('estimates/show', [
             'estimate' => $this->estimatePayload($estimate),
-            'waiver' => [
+            'waiver' => $estimate->waiver === null ? null : [
                 'id' => $estimate->waiver->id,
                 'signerName' => $estimate->waiver->signer_name,
                 'signerEmail' => $estimate->waiver->signer_email,
@@ -212,8 +213,8 @@ class EstimateController extends Controller
                 throw ValidationException::withMessages(['estimate' => 'Sent estimates stay as the customer received them.']);
             }
 
-            $waiver = $estimate->waiver()->lockForUpdate()->firstOrFail();
-            if (($waiver->card_roster ?? []) === []) {
+            $waiver = $estimate->waiver()->lockForUpdate()->first();
+            if ($waiver === null || ($waiver->card_roster ?? []) === []) {
                 throw ValidationException::withMessages(['estimate' => 'This waiver has no cards to add.']);
             }
 
@@ -232,14 +233,18 @@ class EstimateController extends Controller
         DB::transaction(function () use ($current_team, $estimate): void {
             $estimate = Estimate::query()->lockForUpdate()->findOrFail($estimate->id);
             $estimate->load('items');
-            $waiver = $estimate->waiver()->firstOrFail();
+            $waiver = $estimate->waiver()->first();
 
             if ($estimate->status === EstimateStatus::Responded || $estimate->isExpired()) {
                 throw ValidationException::withMessages(['estimate' => 'This estimate can no longer be sent.']);
             }
 
-            if (! $waiver->isSigned() || blank($waiver->signer_email) || blank($waiver->signer_name)) {
+            if ($estimate->inquiry_id === null && ($waiver === null || ! $waiver->isSigned() || blank($waiver->signer_email) || blank($waiver->signer_name))) {
                 throw ValidationException::withMessages(['estimate' => 'The waiver needs a signer name and email before this estimate can be sent.']);
+            }
+
+            if (blank($estimate->customer_name) || ! filter_var($estimate->customer_email, FILTER_VALIDATE_EMAIL)) {
+                throw ValidationException::withMessages(['estimate' => 'The estimate needs a customer name and valid email before sending.']);
             }
 
             if ($estimate->status === EstimateStatus::Draft) {
@@ -250,8 +255,8 @@ class EstimateController extends Controller
                 $settings = $current_team->settings();
                 $estimate->update([
                     'status' => EstimateStatus::Sent,
-                    'customer_name' => (string) $waiver->signer_name,
-                    'customer_email' => (string) $waiver->signer_email,
+                    'customer_name' => $estimate->inquiry_id !== null ? $estimate->customer_name : (string) $waiver->signer_name,
+                    'customer_email' => $estimate->inquiry_id !== null ? $estimate->customer_email : (string) $waiver->signer_email,
                     'currency' => $settings->currency,
                     'tax_basis_points' => Estimate::cents((string) ($settings->tax_rate ?? '0')),
                     'published_at' => now(),

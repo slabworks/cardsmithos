@@ -1,6 +1,8 @@
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import FormField from '@/components/form-field';
+import InquiryDetails from '@/components/estimates/inquiry-details';
+import type { EstimateInquiryDetails } from '@/types/estimate';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -33,6 +35,7 @@ type CatalogHit = {
 
 type Props = {
     cards: DraftCard[];
+    inquiryDetails?: Record<number, EstimateInquiryDetails | null>;
     tcgs: Option[];
     catalogGames: string[];
     currency: string;
@@ -77,6 +80,7 @@ export function blankCard(tcg = 'pokemon'): DraftCard {
 
 export default function EstimateCardEditor({
     cards,
+    inquiryDetails,
     tcgs,
     catalogGames,
     currency,
@@ -99,6 +103,9 @@ export default function EstimateCardEditor({
                 <EstimateCardRow
                     key={card.key}
                     card={card}
+                    inquiryDetails={
+                        card.id ? (inquiryDetails?.[card.id] ?? null) : null
+                    }
                     index={index}
                     tcgs={tcgs}
                     catalogGames={catalogGames}
@@ -123,6 +130,7 @@ export default function EstimateCardEditor({
 
 function EstimateCardRow({
     card,
+    inquiryDetails,
     index,
     tcgs,
     catalogGames,
@@ -133,6 +141,7 @@ function EstimateCardRow({
     onRemove,
 }: {
     card: DraftCard;
+    inquiryDetails: EstimateInquiryDetails | null;
     index: number;
     tcgs: Option[];
     catalogGames: string[];
@@ -210,6 +219,7 @@ function EstimateCardRow({
                     Remove
                 </Button>
             </div>
+            <InquiryDetails details={inquiryDetails} />
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                 {card.image_url ? (
                     <img

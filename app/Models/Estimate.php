@@ -18,7 +18,8 @@ use Illuminate\Support\Str;
 /**
  * @property int $id
  * @property int $team_id
- * @property int $service_waiver_id
+ * @property int|null $service_waiver_id
+ * @property int|null $inquiry_id
  * @property int|null $user_id
  * @property string $token
  * @property EstimateStatus $status
@@ -38,13 +39,15 @@ use Illuminate\Support\Str;
  * @property int|null $approved_tax_cents
  * @property int|null $approved_total_cents
  * @property-read Team $team
- * @property-read ServiceWaiver $waiver
+ * @property-read ServiceWaiver|null $waiver
+ * @property-read Inquiry|null $inquiry
  * @property-read User|null $creator
  * @property-read Collection<int, EstimateItem> $items
  * @property-read int $items_count
  */
 #[Fillable([
     'service_waiver_id',
+    'inquiry_id',
     'user_id',
     'status',
     'currency',
@@ -100,6 +103,12 @@ class Estimate extends Model
     public function waiver(): BelongsTo
     {
         return $this->belongsTo(ServiceWaiver::class, 'service_waiver_id');
+    }
+
+    /** @return BelongsTo<Inquiry, $this> */
+    public function inquiry(): BelongsTo
+    {
+        return $this->belongsTo(Inquiry::class);
     }
 
     /** @return BelongsTo<User, $this> */

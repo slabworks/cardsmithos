@@ -1,3 +1,4 @@
+import InquiryDetails from '@/components/estimates/inquiry-details';
 import { Head, useForm } from '@inertiajs/react';
 import { ArrowRight, Check, CheckCircle2 } from 'lucide-react';
 import FormField from '@/components/form-field';
@@ -188,6 +189,9 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                                         .join(' · ')}
                                                 </span>
                                             </h2>
+                                            <InquiryDetails
+                                                details={item.inquiryDetails}
+                                            />
                                         </div>
                                     </div>
                                     <div className="flex flex-col items-start gap-3 sm:items-end">

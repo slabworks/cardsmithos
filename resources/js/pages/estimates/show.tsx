@@ -7,6 +7,8 @@ import EstimateCardEditor, {
     type DraftCard,
 } from '@/components/estimates/card-editor';
 import Heading from '@/components/heading';
+import InquiryDetails from '@/components/estimates/inquiry-details';
+import { show as inquiryShow } from '@/routes/inquiries';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +21,7 @@ import type { Estimate, EstimateWaiver } from '@/types/estimate';
 
 type Props = {
     estimate: Estimate;
-    waiver: EstimateWaiver;
+    waiver: EstimateWaiver | null;
     tcgs: Option[];
     catalogGames: string[];
 };
@@ -50,11 +52,26 @@ export default function EstimatesShow({
                         </Badge>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Button variant="outline" asChild>
-                            <Link href={waiverShow([slug, waiver.id])}>
-                                Waiver #{waiver.id}
-                            </Link>
-                        </Button>
+                        {estimate.inquiryId ? (
+                            <Button variant="outline" asChild>
+                                <Link
+                                    href={inquiryShow([
+                                        slug,
+                                        estimate.inquiryId,
+                                    ])}
+                                >
+                                    Source inquiry
+                                </Link>
+                            </Button>
+                        ) : null}
+                        {waiver ? (
+                            <Button variant="outline" asChild>
+                                <Link href={waiverShow([slug, waiver.id])}>
+                                    Waiver #{waiver.id}
+                                </Link>
+                            </Button>
+                        ) : null}
+
                         {draft ? (
                             <ConfirmDeleteDialog
                                 form={destroy.form([slug, estimate.id])}
@@ -69,6 +86,13 @@ export default function EstimatesShow({
                     </div>
                 </div>
 
+                {!waiver ? (
+                    <p className="bg-muted rounded-lg p-4 text-sm">
+                        This estimate started from an inquiry. You can send it
+                        for approval now. Link a signed waiver from the inquiry
+                        before repair work begins.
+                    </p>
+                ) : null}
                 {draft ? (
                     <DraftEditor
                         key={estimate.items.map((item) => item.id).join(',')}
@@ -92,7 +116,7 @@ function DraftEditor({
     catalogGames,
 }: {
     estimate: Estimate;
-    waiver: EstimateWaiver;
+    waiver: EstimateWaiver | null;
     tcgs: Option[];
     catalogGames: string[];
 }) {
@@ -115,11 +139,11 @@ function DraftEditor({
     return (
         <div className="space-y-6">
             <p className="text-muted-foreground text-sm">
-                Add the cards to quote. You can start from the waiver roster,
-                then set a fee for each card.
+                Review the cards and customer reported damage, then set a fee
+                for each card.
             </p>
             <div className="flex flex-wrap gap-2">
-                {waiver.cardCount > 0 ? (
+                {(waiver?.cardCount ?? 0) > 0 ? (
                     <Form
                         {...roster.form([slug, estimate.id])}
                         options={{ preserveScroll: true }}
@@ -129,17 +153,18 @@ function DraftEditor({
                                 variant="outline"
                                 disabled={processing || form.isDirty}
                             >
-                                Add {waiver.cardCount} cards from the waiver
+                                Add {waiver?.cardCount ?? 0} cards from the
+                                waiver
                             </Button>
                         )}
                     </Form>
                 ) : (
                     <p className="text-muted-foreground text-sm">
-                        This waiver did not list any cards.
+                        No waiver cards are available to add.
                     </p>
                 )}
             </div>
-            {form.isDirty && waiver.cardCount > 0 ? (
+            {form.isDirty && (waiver?.cardCount ?? 0) > 0 ? (
                 <p className="text-muted-foreground text-xs">
                     Save your card changes before adding the waiver roster.
                 </p>
@@ -158,6 +183,12 @@ function DraftEditor({
                     cards={form.data.items}
                     tcgs={tcgs}
                     catalogGames={catalogGames}
+                    inquiryDetails={Object.fromEntries(
+                        estimate.items.map((item) => [
+                            item.id,
+                            item.inquiryDetails,
+                        ]),
+                    )}
                     currency={estimate.currency}
                     errors={errors}
                     disabled={form.processing}
@@ -210,8 +241,8 @@ function DraftEditor({
                         )}
                     </strong>
                     , including {estimate.taxBasisPoints / 100}% tax. Tax and
-                    the recipient email are taken from the shop and the waiver
-                    when you send.
+                    the recipient email are confirmed when you send. Approval
+                    does not replace the signed repair waiver.
                 </p>
                 <Form
                     {...send.form([slug, estimate.id])}
@@ -316,6 +347,7 @@ function SentEstimate({ estimate }: { estimate: Estimate }) {
                             ) : null}
                             <div className="min-w-0 flex-1 space-y-2">
                                 <h2 className="font-semibold">{item.name}</h2>
+                                <InquiryDetails details={item.inquiryDetails} />
                                 <p className="text-muted-foreground text-xs">
                                     {[
                                         item.tcgLabel,

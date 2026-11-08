@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Tcg $tcg
  * @property string|null $collector_number
  * @property string|null $set_name
+ * @property array{issues: list<string>, notes: ?string, photos: list<array{id: int, annotations: list<array{x: float, y: float, label: string}>}>}|null $inquiry_details
  * @property int $fee_cents
  * @property EstimateDecision|null $decision
  * @property-read Estimate $estimate
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'collector_number',
     'set_name',
     'fee_cents',
+    'inquiry_details',
     'decision',
 ])]
 class EstimateItem extends Model
@@ -55,6 +57,7 @@ class EstimateItem extends Model
     protected function casts(): array
     {
         return [
+            'inquiry_details' => 'array',
             'tcg' => Tcg::class,
             'decision' => EstimateDecision::class,
             'fee_cents' => 'integer',

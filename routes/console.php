@@ -26,3 +26,10 @@ Schedule::command('cards:send-treatment-reminders')
     ->everyMinute()
     ->withoutOverlapping(5)
     ->onOneServer();
+
+Schedule::command('shipping:refresh-prices')
+    ->dailyAt('06:00')
+    ->timezone('UTC')
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->description('Refresh published Canada Post box prices');
