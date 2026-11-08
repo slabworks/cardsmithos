@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { Plus, Search, Users } from 'lucide-react';
 import { useState } from 'react';
 import ClickableTableRow from '@/components/clickable-table-row';
+import PrintCustomerNames from '@/components/print-customer-names';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -25,9 +26,14 @@ import type { CustomerListItem, Paginated } from '@/types';
 type Props = {
     customers: Paginated<CustomerListItem>;
     filters: { search: string };
+    printCustomers: Pick<CustomerListItem, 'id' | 'name'>[];
 };
 
-export default function CustomersIndex({ customers, filters }: Props) {
+export default function CustomersIndex({
+    customers,
+    filters,
+    printCustomers,
+}: Props) {
     const slug = useCurrentTeamSlug();
     const { schedule } = useDebouncedVisit();
     const [search, setSearch] = useState(filters.search);
@@ -49,30 +55,34 @@ export default function CustomersIndex({ customers, filters }: Props) {
                     </Button>
                 </div>
 
-                <div className="flex max-w-md items-center gap-2">
-                    <div className="relative flex-1">
-                        <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                        <Input
-                            name="search"
-                            value={search}
-                            placeholder="Search name, email, handle"
-                            className="pl-9"
-                            onChange={(event) => {
-                                const next = event.target.value;
-                                setSearch(next);
-                                schedule(
-                                    index.url(slug, {
-                                        query: next ? { search: next } : {},
-                                    }),
-                                );
-                            }}
-                        />
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex w-full max-w-md items-center gap-2">
+                        <div className="relative flex-1">
+                            <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                            <Input
+                                name="search"
+                                value={search}
+                                placeholder="Search name, email, handle"
+                                className="pl-9"
+                                onChange={(event) => {
+                                    const next = event.target.value;
+                                    setSearch(next);
+                                    schedule(
+                                        index.url(slug, {
+                                            query: next ? { search: next } : {},
+                                        }),
+                                    );
+                                }}
+                            />
+                        </div>
+                        {search ? (
+                            <Button variant="ghost" asChild>
+                                <Link href={index(slug)}>Clear</Link>
+                            </Button>
+                        ) : null}
                     </div>
-                    {search ? (
-                        <Button variant="ghost" asChild>
-                            <Link href={index(slug)}>Clear</Link>
-                        </Button>
-                    ) : null}
+
+                    <PrintCustomerNames customers={printCustomers} />
                 </div>
 
                 {customers.data.length === 0 ? (
