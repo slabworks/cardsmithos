@@ -18,6 +18,9 @@ import PendingInvitationsModal from '@/components/pending-invitations-modal';
 import RevenueProjectionChart, {
     type RevenueProjection,
 } from '@/components/revenue-projection-chart';
+import SubmissionProfitWidget, {
+    type SubmissionProfit,
+} from '@/components/submission-profit-widget';
 import SubmissionsTable from '@/components/submissions/submissions-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -49,6 +52,7 @@ type Props = {
     recentSubmissions: SubmissionSummary[];
     currency: string;
     revenueProjection: RevenueProjection;
+    submissionProfit: SubmissionProfit;
 };
 
 function StatCard({
@@ -89,6 +93,7 @@ export default function Dashboard({
     recentSubmissions,
     currency,
     revenueProjection,
+    submissionProfit,
 }: Props) {
     const slug = useCurrentTeamSlug();
     const { billing: billingState } = usePage().props;
@@ -228,6 +233,12 @@ export default function Dashboard({
                         </div>
                     </CardContent>
                 </CardPanel>
+
+                <SubmissionProfitWidget
+                    summary={submissionProfit}
+                    currency={currency}
+                    slug={slug}
+                />
 
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">

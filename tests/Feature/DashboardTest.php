@@ -3,6 +3,7 @@
 use App\Enums\TeamRole;
 use App\Models\BusinessSettings;
 use App\Models\Card;
+use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Shipment;
 use App\Models\Submission;
@@ -328,4 +329,99 @@ test('revenue this month keeps tax and drops the shipping share of the payment',
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('stats.revenueThisMonth', '56.50'));
+});
+
+test('submission profit allocates monthly non shipping expenses across paid submissions', function () {
+    $this->travelTo('2026-10-07');
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $first = Submission::factory()->for($team)->create();
+    $second = Submission::factory()->for($team)->create();
+    Submission::factory()->for($team)->create();
+    Card::factory()->for($first)->manualFee(100)->create();
+    Shipment::factory()->for($first)->create(['amount' => '20.00']);
+    Payment::factory()->for($first)->create(['amount' => '60.00', 'paid_at' => '2026-09-20']);
+    Payment::factory()->for($first)->create(['amount' => '60.00', 'paid_at' => '2026-10-07']);
+    Payment::factory()->for($second)->create(['amount' => '100.00', 'paid_at' => '2026-10-07']);
+    Payment::factory()->oneOff()->for($team)->create(['amount' => '500.00', 'paid_at' => '2026-10-07']);
+    Expense::factory()->for($team)->create([
+        'amount' => '30.01', 'category' => 'supplies', 'occurred_at' => '2026-10-01',
+    ]);
+    Expense::factory()->for($team)->create([
+        'amount' => '20.00', 'category' => 'shipping', 'occurred_at' => '2026-10-01',
+    ]);
+    Expense::factory()->for($team)->create([
+        'amount' => '200.00', 'category' => 'supplies', 'occurred_at' => '2026-09-30',
+    ]);
+    $otherSubmission = Submission::factory()->create();
+    Payment::factory()->for($otherSubmission)->create(['amount' => '500.00', 'paid_at' => '2026-10-07']);
+    Expense::factory()->create(['amount' => '999.00', 'category' => 'supplies', 'occurred_at' => '2026-10-01']);
+
+    $this->actingAs($user)->get(route('dashboard', $team))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submissionProfit.count', 2)
+            ->where('submissionProfit.average', '60.00')
+            ->where('submissionProfit.total', '119.99')
+            ->where('submissionProfit.expenses', '30.01')
+            ->has('submissionProfit.submissions', 2)
+            ->where('submissionProfit.submissions.0.id', $second->id)
+            ->where('submissionProfit.submissions.0.revenue', '100.00')
+            ->where('submissionProfit.submissions.0.expenses', '15.01')
+            ->where('submissionProfit.submissions.0.profit', '84.99')
+            ->where('submissionProfit.submissions.1.revenue', '50.00')
+            ->where('submissionProfit.submissions.1.expenses', '15.00')
+            ->where('submissionProfit.submissions.1.profit', '35.00'));
+});
+
+test('submission profit is unavailable without submission payments this month', function () {
+    $this->travelTo('2026-10-07');
+    $user = User::factory()->create();
+    Payment::factory()->oneOff()->for($user->currentTeam)->create(['amount' => '500.00', 'paid_at' => '2026-10-07']);
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    Payment::factory()->for($submission)->create(['amount' => '100.00', 'paid_at' => '2026-09-30']);
+
+    $this->actingAs($user)->get(route('dashboard', $user->currentTeam))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submissionProfit.average', null)
+            ->where('submissionProfit.count', 0)
+            ->where('submissionProfit.total', '0.00')
+            ->has('submissionProfit.submissions', 0));
+});
+
+test('submission profit includes losses and tax in line with dashboard revenue', function () {
+    $this->travelTo('2026-10-07');
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    BusinessSettings::factory()->for($team)->withTax(13)->create();
+    $submission = Submission::factory()->for($team)->create();
+    Card::factory()->for($submission)->manualFee(100)->create();
+    Shipment::factory()->for($submission)->create(['amount' => '20.00']);
+    Payment::factory()->for($submission)->create(['amount' => '66.50', 'paid_at' => '2026-10-07']);
+    Expense::factory()->for($team)->create([
+        'amount' => '100.00', 'category' => 'supplies', 'occurred_at' => '2026-10-07',
+    ]);
+
+    $this->actingAs($user)->get(route('dashboard', $team))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submissionProfit.average', '-43.50')
+            ->where('submissionProfit.total', '-43.50')
+            ->where('submissionProfit.submissions.0.profit', '-43.50'));
+});
+
+test('submission profit average includes submissions beyond the eight displayed', function () {
+    $this->travelTo('2026-10-07');
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $older = Submission::factory()->for($team)->create();
+    Payment::factory()->for($older)->create(['amount' => '90.00', 'paid_at' => '2026-10-07']);
+    Submission::factory()->for($team)->count(8)->create()->each(function (Submission $submission): void {
+        Payment::factory()->for($submission)->create(['amount' => '45.00', 'paid_at' => '2026-10-07']);
+    });
+
+    $this->actingAs($user)->get(route('dashboard', $team))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submissionProfit.count', 9)
+            ->where('submissionProfit.total', '450.00')
+            ->where('submissionProfit.average', '50.00')
+            ->has('submissionProfit.submissions', 8));
 });
