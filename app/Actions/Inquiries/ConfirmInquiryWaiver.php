@@ -53,6 +53,7 @@ class ConfirmInquiryWaiver
             $inquiry->confirmed_by = $user->id;
             $inquiry->confirmed_at = now();
             $inquiry->save();
+            $inquiry->estimates()->whereNull('service_waiver_id')->update(['service_waiver_id' => $waiver->id]);
         });
     }
 }

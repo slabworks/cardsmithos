@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Enums\CardIssue;
 use App\Models\Estimate;
 use App\Models\EstimateItem;
+use App\Models\Media;
 
 trait PresentsEstimates
 {
+    use PresentsShopResources;
+
     /** @return array<string, mixed> */
     protected function estimatePayload(Estimate $estimate): array
     {
+        $estimate->loadMissing('inquiry.media');
+
         return [
             'id' => $estimate->id,
+            'inquiryId' => $estimate->inquiry_id,
             'status' => $estimate->status->value,
             'statusLabel' => $estimate->status->label(),
             'currency' => $estimate->currency->value,
@@ -43,7 +50,30 @@ trait PresentsEstimates
                 'setName' => $item->set_name,
                 'feeCents' => $item->fee_cents,
                 'decision' => $item->decision?->value,
+                'inquiryDetails' => $this->estimateInquiryDetails($estimate, $item),
             ])->values(),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function estimateInquiryDetails(Estimate $estimate, EstimateItem $item): ?array
+    {
+        $details = $item->inquiry_details;
+        if ($details === null) {
+            return null;
+        }
+        $photos = [];
+        foreach ($details['photos'] as $reference) {
+            $media = $estimate->inquiry?->media->firstWhere('id', $reference['id']);
+            if ($media instanceof Media) {
+                $photos[] = ['id' => $media->id, 'url' => $this->cardPhotoUrl($media), 'annotations' => $reference['annotations']];
+            }
+        }
+
+        return [
+            'issueLabels' => array_map(fn (string $issue): string => CardIssue::tryFrom($issue)?->label() ?? $issue, $details['issues']),
+            'notes' => $details['notes'],
+            'photos' => $photos,
         ];
     }
 }

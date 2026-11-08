@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -17,7 +18,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int $team_id
  * @property string $name
  * @property string $email
- * @property list<array{catalog_card_id?: int|null, name: string, tcg: string, collector_number?: string|null, set_name?: string|null, notes?: string|null}> $cards
+ * @property list<array{catalog_card_id?: int|null, name: string, tcg: string, collector_number?: string|null, set_name?: string|null, notes?: string|null, issues?: list<string>}> $cards
  * @property int|null $service_waiver_id
  * @property int|null $customer_id
  * @property int|null $confirmed_by
@@ -54,6 +55,12 @@ class Inquiry extends Model implements HasMedia
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return HasMany<Estimate, $this> */
+    public function estimates(): HasMany
+    {
+        return $this->hasMany(Estimate::class);
     }
 
     public function registerMediaCollections(): void

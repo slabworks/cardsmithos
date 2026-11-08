@@ -19,6 +19,7 @@ use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InquiryController;
+use App\Http\Controllers\InquiryEstimateController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PackageCodeController;
 use App\Http\Controllers\PaymentController;
@@ -121,6 +122,7 @@ Route::prefix('{current_team}')
             ->name('shop.mailing-address.update');
 
         Route::resource('inquiries', InquiryController::class)->only(['index', 'show']);
+        Route::post('inquiries/{inquiry}/estimates', [InquiryEstimateController::class, 'store'])->name('inquiries.estimates.store');
         Route::post('inquiries/{inquiry}/confirm', [InquiryController::class, 'confirm'])->name('inquiries.confirm');
 
         Route::resource('customers', CustomerController::class);

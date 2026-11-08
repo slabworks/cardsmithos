@@ -24,8 +24,8 @@ test('a guest can submit catalog cards and separate damage photos without creati
         'email' => 'Alex@Example.com',
         'instagram_handle' => '@alex',
         'cards' => [
-            ['catalog_card_id' => $card->id, 'name' => 'Untrusted name', 'tcg' => 'pokemon', 'photos' => [UploadedFile::fake()->image('front.jpg')]],
-            ['name' => 'Manual card', 'tcg' => 'other', 'notes' => 'Back corner damage', 'photos' => [UploadedFile::fake()->image('back.png')]],
+            ['catalog_card_id' => $card->id, 'name' => 'Untrusted name', 'tcg' => 'pokemon', 'issues' => ['edge_lifts', 'whitening'], 'photos' => [UploadedFile::fake()->image('front.jpg')]],
+            ['name' => 'Manual card', 'tcg' => 'other', 'issues' => ['whitening'], 'notes' => 'Back corner damage', 'photos' => [UploadedFile::fake()->image('back.png')]],
         ],
     ])->assertRedirect(route('inquiry.received', $shop->store_slug))->assertSessionHasNoErrors();
 
@@ -36,6 +36,8 @@ test('a guest can submit catalog cards and separate damage photos without creati
         ->and($inquiry->cards[0]['name'])->toBe($card->name)
         ->and($inquiry->cards[0]['catalog_card_id'])->toBe($card->id)
         ->and($inquiry->cards[1]['notes'])->toBe('Back corner damage')
+        ->and($inquiry->cards[0]['issues'])->toBe(['edge_lifts', 'whitening'])
+        ->and($inquiry->cards[1]['issues'])->toBe(['whitening'])
         ->and($inquiry->customer_id)->toBeNull();
     $this->assertDatabaseCount('customers', 0);
     $photos = $inquiry->getMedia(Inquiry::PHOTOS_COLLECTION);
@@ -189,7 +191,7 @@ test('guest review and confirmation require login', function () {
 /** @return array<string, mixed> */
 function inquiryInput(): array
 {
-    return ['name' => 'Alex', 'email' => 'alex@example.com', 'cards' => [['name' => 'Charizard', 'tcg' => 'pokemon']]];
+    return ['name' => 'Alex', 'email' => 'alex@example.com', 'cards' => [['name' => 'Charizard', 'tcg' => 'pokemon', 'issues' => ['dents']]]];
 }
 
 test('the public catalog search returns card images without revealing shop records', function () {
@@ -217,6 +219,7 @@ test('review shows catalog images and damage photos on the correct cards', funct
     $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $inquiry]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('inquiry.cards.0.imageUrl', fn ($url) => is_string($url) && str_contains($url, 'catalog/front.jpg'))
+            ->where('inquiry.cards.0.issueLabels', [])
             ->has('inquiry.cards.0.photos', 0)
             ->has('inquiry.cards.1.photos', 1)
             ->where('inquiry.cards.1.photos.0.id', $photo->id));
@@ -304,4 +307,110 @@ test('an invalid inquiry does not notify the shop owner', function () {
 
     Notification::assertNothingSent();
     $this->assertDatabaseCount('inquiries', 0);
+});
+
+test('damage pins are saved with their photo and shown to the owning shop', function () {
+    Storage::fake('s3');
+    Notification::fake();
+    config(['media-library.disk_name' => 's3']);
+    $owner = User::factory()->create();
+    $shop = BusinessSettings::factory()->listed()->for($owner->currentTeam)->create();
+    $pins = [['x' => 0.25, 'y' => 0.75, 'label' => 'Crease near corner']];
+    $input = inquiryInput();
+    $input['cards'][0]['photos'] = [UploadedFile::fake()->image('front.jpg'), UploadedFile::fake()->image('back.jpg')];
+    $input['cards'][0]['photo_annotations'] = [1 => [['x' => '0.25', 'y' => '0.75', 'label' => 'Crease near corner']]];
+
+    $this->post(route('inquiry.store', $shop->store_slug), $input)
+        ->assertRedirect(route('inquiry.received', $shop->store_slug))->assertSessionHasNoErrors();
+
+    $inquiry = Inquiry::query()->sole();
+    $photos = $inquiry->getMedia(Inquiry::PHOTOS_COLLECTION);
+    expect($photos[0]->getCustomProperty('annotations'))->toBe([]);
+    expect($photos[1]->getCustomProperty('annotations'))->toBe($pins);
+    expect($inquiry->cards[0])->not->toHaveKey('photo_annotations');
+    $this->actingAs($owner)->get(route('inquiries.show', [$owner->currentTeam, $inquiry]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('inquiry.cards.0.photos.0.annotations', [])
+            ->where('inquiry.cards.0.photos.1.annotations.0.label', 'Crease near corner')
+            ->where('inquiry.cards.0.photos.1.annotations.0.x', 0.25));
+    Notification::assertSentTo($owner, InquirySubmitted::class);
+});
+
+test('invalid damage pins cannot be saved', function (array $pins, string $error, bool $upload) {
+    Notification::fake();
+    Storage::fake('s3');
+    config(['media-library.disk_name' => 's3']);
+    $shop = BusinessSettings::factory()->listed()->create();
+    $input = inquiryInput();
+    $input['cards'][0]['photo_annotations'] = [0 => $pins];
+    if ($upload) {
+        $input['cards'][0]['photos'] = [UploadedFile::fake()->image('front.jpg')];
+    }
+
+    $this->post(route('inquiry.store', $shop->store_slug), $input)->assertSessionHasErrors($error);
+
+    $this->assertDatabaseCount('inquiries', 0);
+    $this->assertDatabaseCount('media', 0);
+    Notification::assertNothingSent();
+})->with([
+    'outside photo' => [[['x' => 1.1, 'y' => 0.5, 'label' => 'Crease']], 'cards.0.photo_annotations.0.0.x', true],
+    'missing description' => [[['x' => 0.1, 'y' => 0.5, 'label' => '']], 'cards.0.photo_annotations.0.0.label', true],
+    'unknown properties' => [[['x' => 0.1, 'y' => 0.5, 'label' => 'Crease', 'completed' => true]], 'cards.0.photo_annotations.0.0', true],
+    'too many pins' => [array_fill(0, 31, ['x' => 0.1, 'y' => 0.5, 'label' => 'Crease']), 'cards.0.photo_annotations.0', true],
+    'no uploaded photo' => [[['x' => 0.1, 'y' => 0.5, 'label' => 'Crease']], 'cards.0.photo_annotations.0', false],
+]);
+
+test('customers must select valid issues for every card and explain other issues', function (array $changes, string $error, ?string $message) {
+    Notification::fake();
+    $shop = BusinessSettings::factory()->listed()->create();
+    $input = inquiryInput();
+    $input['cards'][0] = array_replace($input['cards'][0], $changes);
+    if ($changes === []) {
+        unset($input['cards'][0]['issues']);
+    }
+
+    $response = $this->post(route('inquiry.store', $shop->store_slug), $input);
+
+    $response->assertSessionHasErrors($message === null ? [$error] : [$error => $message]);
+    $this->assertDatabaseCount('inquiries', 0);
+    Notification::assertNothingSent();
+})->with([
+    'no selection' => [[], 'cards.0.issues', 'Select at least one issue for each card.'],
+    'empty selection' => [['issues' => []], 'cards.0.issues', 'Select at least one issue for each card.'],
+    'unknown issue' => [['issues' => ['unlisted']], 'cards.0.issues.0', 'Select a listed card issue.'],
+    'duplicate selection' => [['issues' => ['dents', 'dents']], 'cards.0.issues', 'Select each issue only once.'],
+    'non list selection' => [['issues' => ['damage' => 'dents']], 'cards.0.issues', null],
+    'text instead of list' => [['issues' => 'dents'], 'cards.0.issues', null],
+    'other without description' => [['issues' => ['other']], 'cards.0.notes', 'Describe the other issue with this card.'],
+    'other with blank description' => [['issues' => ['other'], 'notes' => '   '], 'cards.0.notes', 'Describe the other issue with this card.'],
+]);
+
+test('every card needs its own issue selection', function () {
+    $shop = BusinessSettings::factory()->listed()->create();
+    $input = inquiryInput();
+    $input['cards'][] = ['name' => 'Second card', 'tcg' => 'pokemon'];
+
+    $this->post(route('inquiry.store', $shop->store_slug), $input)
+        ->assertSessionHasErrors(['cards.1.issues' => 'Select at least one issue for each card.']);
+
+    $this->assertDatabaseCount('inquiries', 0);
+});
+
+test('issue selections and other descriptions are available to the shop reviewing an inquiry', function () {
+    Notification::fake();
+    $owner = User::factory()->create();
+    $shop = BusinessSettings::factory()->listed()->for($owner->currentTeam)->create();
+    $input = inquiryInput();
+    $input['cards'][0]['issues'] = ['edge_lifts', 'warping', 'other'];
+    $input['cards'][0]['notes'] = 'Ink transfer on the back.';
+
+    $this->post(route('inquiry.store', $shop->store_slug), $input)
+        ->assertRedirect(route('inquiry.received', $shop->store_slug))->assertSessionHasNoErrors();
+
+    $inquiry = Inquiry::query()->sole();
+    expect($inquiry->cards[0]['issues'])->toBe(['edge_lifts', 'warping', 'other']);
+    expect($inquiry->cards[0]['notes'])->toBe('Ink transfer on the back.');
+    $this->actingAs($owner)->get(route('inquiries.show', [$owner->currentTeam, $inquiry]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('inquiry.cards.0.issueLabels', ['Edge lifts', 'Warping / curling', 'Other issue']));
 });

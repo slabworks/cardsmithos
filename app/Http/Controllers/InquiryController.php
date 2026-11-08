@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Inquiries\ConfirmInquiryWaiver;
+use App\Enums\CardIssue;
 use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Models\CatalogCard;
 use App\Models\Inquiry;
 use App\Models\Media;
 use App\Models\Team;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -52,11 +54,13 @@ class InquiryController extends Controller
                 'customer' => $inquiry->customer?->only(['id', 'name']),
                 'cards' => collect($inquiry->cards)->map(function (array $card, int $index) use ($inquiry, $catalog): array {
                     return [...$card,
+                        'issueLabels' => array_map(fn (string $issue): string => CardIssue::tryFrom($issue)?->label() ?? $issue, $card['issues'] ?? []),
                         'imageUrl' => $catalog->get($card['catalog_card_id'] ?? null)?->imageUrl(),
                         'photos' => $inquiry->media->filter(fn (Media $media) => (int) $media->getCustomProperty('card_index') === $index)
                             ->map(fn (Media $media) => [
                                 'id' => $media->id,
                                 'url' => $this->cardPhotoUrl($media),
+                                'annotations' => $media->getCustomProperty('annotations', []),
                             ])->values(),
                     ];
                 }),
@@ -66,8 +70,12 @@ class InquiryController extends Controller
                 ->latest('signed_at')->get(['id', 'signer_name', 'signed_at', 'customer_id']),
             'customers' => $current_team->customers()->whereRaw('LOWER(TRIM(email)) = ?', [$inquiry->email])
                 ->get(['id', 'name']),
-            'estimates' => $inquiry->service_waiver_id === null ? [] : $current_team->estimates()
-                ->where('service_waiver_id', $inquiry->service_waiver_id)->get(['id', 'status']),
+            'estimates' => $current_team->estimates()->where(function (Builder $query) use ($inquiry): void {
+                $query->where('inquiry_id', $inquiry->id);
+                if ($inquiry->service_waiver_id !== null) {
+                    $query->orWhere('service_waiver_id', $inquiry->service_waiver_id);
+                }
+            })->latest('id')->get(['id', 'status', 'inquiry_id']),
         ]);
     }
 
