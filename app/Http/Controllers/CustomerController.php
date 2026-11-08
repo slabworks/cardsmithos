@@ -46,6 +46,7 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/index', [
             'customers' => $customers,
+            'printCustomers' => $current_team->customers()->orderBy('name')->get(['id', 'name']),
             'filters' => ['search' => $search],
         ]);
     }

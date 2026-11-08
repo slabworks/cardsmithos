@@ -25,7 +25,25 @@ test('a teammate sees only their shop customers', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('customers/index')
             ->has('customers.data', 1)
-            ->where('customers.data.0.name', 'Ash Ketchum'));
+            ->where('customers.data.0.name', 'Ash Ketchum')
+            ->has('printCustomers', 1)
+            ->where('printCustomers.0.name', 'Ash Ketchum'));
+});
+
+test('print selection includes all shop customer names beyond the current page and search', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    Customer::factory()->for($team)->count(21)->create(['name' => 'Brock']);
+    $ash = Customer::factory()->for($team)->create(['name' => 'Ash']);
+    Customer::factory()->create(['name' => 'Other Shop Customer']);
+
+    $this->actingAs($user)
+        ->get(route('customers.index', [$team, 'search' => 'Brock']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('customers.data', 20)
+            ->has('printCustomers', 22)
+            ->where('printCustomers.0', ['id' => $ash->id, 'name' => 'Ash'])
+            ->where('printCustomers.21.name', 'Brock'));
 });
 
 test('customers can be searched by name, email, or handle', function () {
