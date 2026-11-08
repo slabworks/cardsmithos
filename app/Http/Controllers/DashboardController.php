@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CardStatus;
+use App\Enums\ExpenseCategory;
 use App\Enums\SubmissionStatus;
 use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Models\Card;
@@ -108,8 +109,68 @@ class DashboardController extends Controller
                 'projectedTotal' => $projectedRevenue,
             ],
             'recentSubmissions' => $recentSubmissions,
+            'submissionProfit' => $this->submissionProfit($current_team, $monthStart, $monthEnd),
             'currency' => $current_team->businessSettings?->currency->value ?? 'USD',
         ]);
+    }
+
+    /**
+     * @return array{month: string, count: int, average: ?string, total: string, expenses: string, submissions: list<array{id: int, customerName: string, revenue: string, expenses: string, profit: string}>}
+     */
+    private function submissionProfit(Team $team, string $from, string $to): array
+    {
+        $submissions = $team->submissions()
+            ->whereHas('payments', fn ($query) => $query->whereBetween('paid_at', [$from, $to])->where('team_id', $team->id))
+            ->with('customer:id,name')
+            ->withSum(['payments as collected_this_month' => fn ($query) => $query
+                ->whereBetween('paid_at', [$from, $to])->where('team_id', $team->id)], 'amount')
+            ->withSum(['payments as collected_total' => fn ($query) => $query->where('team_id', $team->id)], 'amount')
+            ->withSum('cards as fees_total', 'estimated_fee')
+            ->withSum('shipments as shipping_total', 'amount')
+            ->orderByDesc('id')
+            ->get();
+
+        $expenses = (int) round((float) $team->expenses()
+            ->whereBetween('occurred_at', [$from, $to])
+            ->where('category', '!=', ExpenseCategory::Shipping->value)
+            ->sum('amount') * 100);
+        $count = $submissions->count();
+        $share = $count > 0 ? intdiv($expenses, $count) : 0;
+        $remainder = $count > 0 ? $expenses % $count : 0;
+        $taxRate = (float) ($team->businessSettings->tax_rate ?? 0);
+        $total = 0;
+        $rows = [];
+
+        foreach ($submissions as $index => $submission) {
+            $fees = (float) $submission->getAttribute('fees_total');
+            $shipping = (float) $submission->getAttribute('shipping_total');
+            $bill = round($fees + $shipping + round($fees * $taxRate / 100, 2), 2);
+            $revenue = (int) round($this->revenueNetOfShipping(
+                (float) $submission->getAttribute('collected_this_month'),
+                (float) $submission->getAttribute('collected_total'),
+                $shipping,
+                $bill,
+            ) * 100);
+            $allocatedExpenses = $share + ($index < $remainder ? 1 : 0);
+            $profit = $revenue - $allocatedExpenses;
+            $total += $profit;
+            $rows[] = [
+                'id' => $submission->id,
+                'customerName' => $submission->customer->name,
+                'revenue' => number_format($revenue / 100, 2, '.', ''),
+                'expenses' => number_format($allocatedExpenses / 100, 2, '.', ''),
+                'profit' => number_format($profit / 100, 2, '.', ''),
+            ];
+        }
+
+        return [
+            'month' => now()->format('F Y'),
+            'count' => $count,
+            'average' => $count > 0 ? number_format($total / $count / 100, 2, '.', '') : null,
+            'total' => number_format($total / 100, 2, '.', ''),
+            'expenses' => number_format($expenses / 100, 2, '.', ''),
+            'submissions' => array_slice($rows, 0, 8),
+        ];
     }
 
     /**
