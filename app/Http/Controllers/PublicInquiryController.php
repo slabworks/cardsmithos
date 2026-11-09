@@ -58,7 +58,10 @@ class PublicInquiryController extends Controller
         $catalog = CatalogCard::query()->with('catalogSet')
             ->whereIn('id', array_filter(array_column($rows, 'catalog_card_id')))->get()->keyBy('id');
         $cards = array_map(function (array $row) use ($catalog): array {
-            $card = Arr::except($row, ['photos', 'photo_annotations']);
+            $card = [
+                'name' => $row['card_name'],
+                ...Arr::except($row, ['card_name', 'photos', 'photo_annotations']),
+            ];
             $printing = $catalog->get($card['catalog_card_id'] ?? null);
             if ($printing) {
                 $card = array_merge($card, [

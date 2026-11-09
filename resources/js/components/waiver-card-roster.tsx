@@ -1,4 +1,5 @@
 import { useHttp } from '@inertiajs/react';
+import { X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import FormField from '@/components/form-field';
 import InquiryPhotoAnnotations from '@/components/inquiry-photo-annotations';
@@ -16,6 +17,8 @@ export type WaiverCard = {
     set_name: string | null;
     notes: string | null;
 };
+
+type CardInput = Omit<WaiverCard, 'name'> & { card_name: string };
 
 type CatalogHit = {
     id: number;
@@ -93,7 +96,7 @@ function RosterRow({
     const rowRef = useRef<HTMLDivElement>(null);
     const [step, setStep] = useState(0);
     const [photoCount, setPhotoCount] = useState(0);
-    const stepLabels = ['Card details', 'Damage', 'Photos & annotations'];
+    const stepLabels = ['Card', 'Damage', 'Photos'];
 
     const errorKey = Object.keys(errors).find((key) =>
         key.startsWith(`cards.${index}.`),
@@ -129,7 +132,16 @@ function RosterRow({
                         : '',
                 );
             }
-            if (!control.reportValidity()) return;
+            if (!control.checkValidity()) {
+                let disclosure = control.closest('details');
+                while (disclosure) {
+                    disclosure.open = true;
+                    disclosure =
+                        disclosure.parentElement?.closest('details') ?? null;
+                }
+                control.reportValidity();
+                return;
+            }
         }
         if (step < 2) {
             setStep(step + 1);
@@ -143,9 +155,9 @@ function RosterRow({
         }
     }
 
-    const [card, setCard] = useState<WaiverCard>({
+    const [card, setCard] = useState<CardInput>({
         catalog_card_id: null,
-        name: '',
+        card_name: '',
         tcg: 'pokemon',
         collector_number: '',
         set_name: '',
@@ -171,12 +183,16 @@ function RosterRow({
         let active = true;
         setResults([]);
         setStatus('');
-        if (!searchable || card.catalog_card_id !== null || !card.name.trim())
+        if (
+            !searchable ||
+            card.catalog_card_id !== null ||
+            !card.card_name.trim()
+        )
             return;
         const timer = window.setTimeout(() => {
             setStatus('Searching…');
             transformRef.current(() => ({
-                q: card.name.trim(),
+                q: card.card_name.trim(),
                 tcg: card.tcg,
             }));
             void postRef
@@ -209,38 +225,50 @@ function RosterRow({
             active = false;
             window.clearTimeout(timer);
         };
-    }, [card.name, card.tcg, card.catalog_card_id, searchable, searchUrl]);
+    }, [card.card_name, card.tcg, card.catalog_card_id, searchable, searchUrl]);
 
     const prefix = `cards[${index}]`;
     const id = `roster-${rowId}`;
     return (
-        <div ref={rowRef} className="space-y-4 rounded-md border p-4">
+        <div
+            ref={rowRef}
+            className={
+                wizard && !complete
+                    ? 'space-y-4'
+                    : 'space-y-4 rounded-xl border p-4'
+            }
+        >
             <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-medium">
+                <h3 className="min-w-0 flex-1 text-sm font-medium wrap-break-word">
                     Card {index + 1}
-                    {wizard && complete && card.name ? ` · ${card.name}` : ''}
+                    {wizard && complete && card.card_name
+                        ? ` · ${card.card_name}`
+                        : ''}
                 </h3>
                 {wizard && complete ? (
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="min-h-11 shrink-0"
+                        aria-label={`Edit card ${index + 1}`}
                         onClick={() => {
                             setStep(0);
                             onCompleteChange?.(rowId, false);
                         }}
                     >
-                        Edit card {index + 1}
+                        Edit
                     </Button>
                 ) : null}
                 <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
+                    className="size-11 shrink-0"
                     onClick={onRemove}
                     aria-label={`Remove card ${index + 1}`}
                 >
-                    Remove
+                    <X className="size-4" aria-hidden="true" />
                 </Button>
             </div>
             {wizard && complete ? (
@@ -263,43 +291,28 @@ function RosterRow({
                         ))}
                     </div>
                     <p className="text-muted-foreground text-xs">
-                        {photoCount} photo{photoCount === 1 ? '' : 's'} · Ready
-                        to send
+                        {photoCount} photo{photoCount === 1 ? '' : 's'}
                     </p>
                 </div>
             ) : null}
             <div hidden={wizard && complete} className="space-y-4">
                 {wizard ? (
-                    <div className="space-y-3">
-                        <p aria-live="polite" className="text-sm font-medium">
-                            <span className="text-muted-foreground">
-                                Step {step + 1} of {stepLabels.length}
-                            </span>
-                            <span
-                                aria-hidden="true"
-                                className="text-muted-foreground px-2"
+                    <ol
+                        aria-label={`Card ${index + 1} progress`}
+                        className="grid grid-cols-3 gap-2 text-center text-xs"
+                    >
+                        {stepLabels.map((label, position) => (
+                            <li
+                                key={label}
+                                aria-current={
+                                    step === position ? 'step' : undefined
+                                }
+                                className={`border-b-2 pb-2 ${position <= step ? 'border-primary font-medium' : 'border-muted text-muted-foreground'}`}
                             >
-                                ·
-                            </span>
-                            {stepLabels[step]}
-                        </p>
-                        <div
-                            role="progressbar"
-                            aria-label={`Card ${index + 1} progress`}
-                            aria-valuemin={1}
-                            aria-valuemax={stepLabels.length}
-                            aria-valuenow={step + 1}
-                            aria-valuetext={`Step ${step + 1} of ${stepLabels.length}: ${stepLabels[step]}`}
-                            className="bg-muted h-1 overflow-hidden rounded-full"
-                        >
-                            <div
-                                className="bg-primary h-full rounded-full transition-[width] motion-reduce:transition-none"
-                                style={{
-                                    width: `${((step + 1) / stepLabels.length) * 100}%`,
-                                }}
-                            />
-                        </div>
-                    </div>
+                                {label}
+                            </li>
+                        ))}
+                    </ol>
                 ) : null}
                 <div
                     data-card-step="0"
@@ -317,6 +330,7 @@ function RosterRow({
                         error={errors[`cards.${index}.tcg`]}
                     >
                         <NativeSelect
+                            className={wizard ? 'h-12 text-base' : undefined}
                             id={`${id}-game`}
                             name={`${prefix}[tcg]`}
                             value={card.tcg}
@@ -339,30 +353,37 @@ function RosterRow({
                         </NativeSelect>
                     </FormField>
                     <FormField
-                        id={`${id}-name`}
+                        id={`${id}-card_name`}
                         label="Card"
                         error={
-                            errors[`cards.${index}.name`] ??
+                            errors[`cards.${index}.card_name`] ??
                             errors[`cards.${index}.catalog_card_id`]
                         }
                         hint={
-                            searchable
-                                ? 'Search by name, number, or set, or enter details manually.'
-                                : 'Enter your card details manually.'
+                            wizard
+                                ? undefined
+                                : searchable
+                                  ? 'Search by name, number, or set, or enter details manually.'
+                                  : 'Enter your card details manually.'
                         }
                     >
                         <Input
-                            id={`${id}-name`}
-                            name={`${prefix}[name]`}
+                            className={wizard ? 'h-12' : undefined}
+                            id={`${id}-card_name`}
+                            name={`${prefix}[card_name]`}
                             required
                             maxLength={255}
-                            value={card.name}
+                            value={card.card_name}
                             autoComplete="off"
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            {...{ writingsuggestions: 'false' }}
                             placeholder="Charizard 4/102 Base Set"
                             onChange={(event) => {
                                 setCard({
                                     ...card,
-                                    name: event.target.value,
+                                    card_name: event.target.value,
                                     catalog_card_id: null,
                                     set_name: '',
                                     collector_number: '',
@@ -371,7 +392,10 @@ function RosterRow({
                             }}
                         />
                     </FormField>
-                    <p role="status" className="text-muted-foreground text-sm">
+                    <p
+                        role="status"
+                        className="text-muted-foreground text-sm empty:hidden"
+                    >
                         {status}
                     </p>
                     {results.length ? (
@@ -385,7 +409,7 @@ function RosterRow({
                                             setCard({
                                                 ...card,
                                                 catalog_card_id: hit.id,
-                                                name: hit.name,
+                                                card_name: hit.name,
                                                 tcg: hit.tcg,
                                                 collector_number:
                                                     hit.printedNumber ??
@@ -427,50 +451,76 @@ function RosterRow({
                     {imageUrl ? (
                         <img
                             src={imageUrl}
-                            alt={card.name}
+                            alt={card.card_name}
                             className="w-24 rounded object-contain"
                         />
                     ) : null}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField
-                            id={`${id}-set`}
-                            label="Set"
-                            error={errors[`cards.${index}.set_name`]}
+                    <details
+                        open={
+                            !wizard ||
+                            Boolean(
+                                errors[`cards.${index}.set_name`] ||
+                                errors[`cards.${index}.collector_number`],
+                            ) ||
+                            undefined
+                        }
+                    >
+                        <summary
+                            className={
+                                wizard
+                                    ? 'text-muted-foreground min-h-11 cursor-pointer py-3 text-sm'
+                                    : 'hidden'
+                            }
                         >
-                            <Input
+                            Set & number{' '}
+                            <span className="text-xs">(optional)</span>
+                        </summary>
+                        <div className="grid grid-cols-2 gap-3">
+                            <FormField
                                 id={`${id}-set`}
-                                name={`${prefix}[set_name]`}
-                                maxLength={255}
-                                value={card.set_name ?? ''}
-                                onChange={(event) =>
-                                    setCard({
-                                        ...card,
-                                        set_name: event.target.value,
-                                        catalog_card_id: null,
-                                    })
-                                }
-                            />
-                        </FormField>
-                        <FormField
-                            id={`${id}-number`}
-                            label="Collector number"
-                            error={errors[`cards.${index}.collector_number`]}
-                        >
-                            <Input
+                                label="Set"
+                                error={errors[`cards.${index}.set_name`]}
+                            >
+                                <Input
+                                    id={`${id}-set`}
+                                    className={wizard ? 'h-12' : undefined}
+                                    name={`${prefix}[set_name]`}
+                                    maxLength={255}
+                                    value={card.set_name ?? ''}
+                                    onChange={(event) =>
+                                        setCard({
+                                            ...card,
+                                            set_name: event.target.value,
+                                            catalog_card_id: null,
+                                        })
+                                    }
+                                />
+                            </FormField>
+                            <FormField
                                 id={`${id}-number`}
-                                name={`${prefix}[collector_number]`}
-                                maxLength={255}
-                                value={card.collector_number ?? ''}
-                                onChange={(event) =>
-                                    setCard({
-                                        ...card,
-                                        collector_number: event.target.value,
-                                        catalog_card_id: null,
-                                    })
+                                label="Number"
+                                error={
+                                    errors[`cards.${index}.collector_number`]
                                 }
-                            />
-                        </FormField>
-                    </div>
+                            >
+                                <Input
+                                    id={`${id}-number`}
+                                    className={wizard ? 'h-12' : undefined}
+                                    name={`${prefix}[collector_number]`}
+                                    maxLength={255}
+                                    value={card.collector_number ?? ''}
+                                    onChange={(event) =>
+                                        setCard({
+                                            ...card,
+                                            collector_number:
+                                                event.target.value,
+                                            catalog_card_id: null,
+                                        })
+                                    }
+                                />
+                            </FormField>
+                        </div>
+                    </details>
                 </div>
                 <div
                     data-card-step="1"
@@ -479,24 +529,17 @@ function RosterRow({
                 >
                     {issueOptions.length > 0 ? (
                         <fieldset
-                            aria-describedby={`${id}-issues-hint ${id}-issues-error`}
+                            aria-describedby={`${id}-issues-error`}
                             className="space-y-3"
                         >
                             <legend className="text-sm font-medium">
-                                What’s wrong with this card? (required)
+                                What needs fixing?
                             </legend>
-                            <p
-                                id={`${id}-issues-hint`}
-                                className="text-muted-foreground text-sm"
-                            >
-                                Select all issues you can see. Use the photos
-                                and notes below to show the shop the details.
-                            </p>
-                            <div className="grid gap-2 sm:grid-cols-2">
+                            <div className="grid grid-cols-2 gap-2">
                                 {issueOptions.map((issue, issueIndex) => (
                                     <label
                                         key={issue.value}
-                                        className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${selectedIssues.includes(issue.value) ? 'border-primary bg-primary/5' : ''}`}
+                                        className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${selectedIssues.includes(issue.value) ? 'border-primary bg-primary/5' : ''}`}
                                     >
                                         <input
                                             type="checkbox"
@@ -535,7 +578,7 @@ function RosterRow({
                             <p
                                 id={`${id}-issues-error`}
                                 role="alert"
-                                className="text-destructive text-sm"
+                                className="text-destructive text-sm empty:hidden"
                             >
                                 {
                                     Object.entries(errors).find(
@@ -553,8 +596,8 @@ function RosterRow({
                         id={`${id}-notes`}
                         label={
                             selectedIssues.includes('other')
-                                ? 'Describe the other issue (required)'
-                                : 'Condition notes (optional)'
+                                ? 'Describe the issue'
+                                : 'Notes (optional)'
                         }
                         error={errors[`cards.${index}.notes`]}
                     >
@@ -564,7 +607,7 @@ function RosterRow({
                             name={`${prefix}[notes]`}
                             maxLength={2000}
                             rows={3}
-                            placeholder="For example: crease near the top edge, whitening on the back corners…"
+                            placeholder="Anything else?"
                             value={card.notes ?? ''}
                             onChange={(event) =>
                                 setCard({ ...card, notes: event.target.value })
@@ -596,17 +639,23 @@ function RosterRow({
                     ) : null}
                 </div>
                 {wizard ? (
-                    <div className="flex items-center justify-between gap-3 border-t pt-4">
+                    <div className="bg-background sticky bottom-0 z-10 flex gap-3 border-t py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                        {step > 0 ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="text-foreground min-h-12 min-w-20 shrink-0 appearance-none"
+                                onClick={() => setStep(step - 1)}
+                            >
+                                Back
+                            </Button>
+                        ) : null}
                         <Button
                             type="button"
-                            variant="outline"
-                            disabled={step === 0}
-                            onClick={() => setStep(step - 1)}
+                            className="min-h-12 flex-1 appearance-none text-base"
+                            onClick={continueStep}
                         >
-                            Back
-                        </Button>
-                        <Button type="button" onClick={continueStep}>
-                            {step === 2 ? 'Done — add this card' : 'Continue'}
+                            {step === 2 ? 'Save card' : 'Continue'}
                         </Button>
                     </div>
                 ) : null}
@@ -640,16 +689,20 @@ export default function WaiverCardRoster(props: Props) {
     }, [ready, props.wizard, props.onReadyChange]);
     return (
         <fieldset disabled={props.disabled} className="space-y-4">
-            <legend className="text-lg font-semibold">
+            <legend
+                className={props.wizard ? 'sr-only' : 'text-lg font-semibold'}
+            >
                 {props.damagePhotos
                     ? 'Cards to review'
                     : 'Cards you’re sending (optional)'}
             </legend>
-            <p className="text-muted-foreground text-sm">
-                {props.damagePhotos
-                    ? 'Find your cards in the catalog or enter their details manually. Add each copy separately, with notes and photos of its damage.'
-                    : 'List the cards in this package and any damage you’d like us to know about. Add each copy separately. Your list is saved when you sign the waiver.'}
-            </p>
+            {!props.wizard ? (
+                <p className="text-muted-foreground text-sm">
+                    {props.damagePhotos
+                        ? 'Find a card or enter its details.'
+                        : 'List the cards in this package and any damage you’d like us to know about. Add each copy separately. Your list is saved when you sign the waiver.'}
+                </p>
+            ) : null}
             {rows.map((rowId, index) => (
                 <RosterRow
                     key={rowId}
@@ -666,19 +719,22 @@ export default function WaiverCardRoster(props: Props) {
             {props.errors.cards ? (
                 <p className="text-destructive text-sm">{props.errors.cards}</p>
             ) : null}
-            <Button
-                type="button"
-                variant="outline"
-                disabled={
-                    rows.length >= (props.damagePhotos ? 20 : 100) ||
-                    (props.wizard && !ready && rows.length > 0)
-                }
-                onClick={() => setRows([...rows, nextId.current++])}
-            >
-                {props.wizard && rows.length > 0
-                    ? 'Add another card'
-                    : 'Add a card'}
-            </Button>
+            {!props.wizard || ready || rows.length === 0 ? (
+                <Button
+                    type="button"
+                    variant="outline"
+                    className={props.wizard ? 'min-h-12 w-full' : undefined}
+                    disabled={
+                        rows.length >= (props.damagePhotos ? 20 : 100) ||
+                        (props.wizard && !ready && rows.length > 0)
+                    }
+                    onClick={() => setRows([...rows, nextId.current++])}
+                >
+                    {props.wizard && rows.length > 0
+                        ? '+ Add another card'
+                        : 'Add a card'}
+                </Button>
+            ) : null}
         </fieldset>
     );
 }

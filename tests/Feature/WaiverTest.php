@@ -868,13 +868,17 @@ test('customers can sign with multiple copies and manual cards and the shop can 
     $waiver = ServiceWaiver::factory()->create(['team_id' => $user->currentTeam->id]);
     $catalogCard = CatalogCard::factory()->create();
     $cards = [
-        ['catalog_card_id' => $catalogCard->id, 'name' => 'Charizard', 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Crease at top edge'],
-        ['catalog_card_id' => $catalogCard->id, 'name' => 'Charizard', 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Whitening on back'],
-        ['catalog_card_id' => null, 'name' => 'Unlisted promo', 'tcg' => 'other', 'collector_number' => null, 'set_name' => null, 'notes' => null],
+        ['name' => 'Charizard', 'catalog_card_id' => $catalogCard->id, 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Crease at top edge'],
+        ['name' => 'Charizard', 'catalog_card_id' => $catalogCard->id, 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Whitening on back'],
+        ['name' => 'Unlisted promo', 'catalog_card_id' => null, 'tcg' => 'other', 'collector_number' => null, 'set_name' => null, 'notes' => null],
     ];
 
     $this->post(signedWaiverUrl($waiver, 'waiver.sign'), [
-        'signer_name' => 'Ash Ketchum', 'signer_email' => 'ash@example.com', 'agreed' => '1', 'cards' => $cards,
+        'signer_name' => 'Ash Ketchum', 'signer_email' => 'ash@example.com', 'agreed' => '1', 'cards' => [
+            ['catalog_card_id' => $catalogCard->id, 'card_name' => 'Charizard', 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Crease at top edge'],
+            ['catalog_card_id' => $catalogCard->id, 'card_name' => 'Charizard', 'tcg' => 'pokemon', 'collector_number' => '4/102', 'set_name' => 'Base Set', 'notes' => 'Whitening on back'],
+            ['catalog_card_id' => null, 'card_name' => 'Unlisted promo', 'tcg' => 'other', 'collector_number' => null, 'set_name' => null, 'notes' => null],
+        ],
     ])->assertRedirect(signedWaiverUrl($waiver));
 
     expect($waiver->fresh()->card_roster)->toBe($cards);
@@ -896,12 +900,13 @@ test('invalid card rosters do not sign the waiver', function (array $cards, stri
         ->and($waiver->fresh()->card_roster)->toBeNull();
     Notification::assertNothingSent();
 })->with([
-    'missing name' => [[['tcg' => 'pokemon']], 'cards.0.name'],
-    'invalid game' => [[['name' => 'Card', 'tcg' => 'invalid']], 'cards.0.tcg'],
-    'missing catalog card' => [[['name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 999999]], 'cards.0.catalog_card_id'],
-    'long notes' => [[['name' => 'Card', 'tcg' => 'pokemon', 'notes' => str_repeat('x', 2001)]], 'cards.0.notes'],
-    'unexpected field' => [[['name' => 'Card', 'tcg' => 'pokemon', 'team_id' => 1]], 'cards.0'],
-    'too many cards' => [array_fill(0, 101, ['name' => 'Card', 'tcg' => 'pokemon']), 'cards'],
+    'missing name' => [[['tcg' => 'pokemon']], 'cards.0.card_name'],
+    'long card name' => [[['card_name' => str_repeat('x', 256), 'tcg' => 'pokemon']], 'cards.0.card_name'],
+    'invalid game' => [[['card_name' => 'Card', 'tcg' => 'invalid']], 'cards.0.tcg'],
+    'missing catalog card' => [[['card_name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 999999]], 'cards.0.catalog_card_id'],
+    'long notes' => [[['card_name' => 'Card', 'tcg' => 'pokemon', 'notes' => str_repeat('x', 2001)]], 'cards.0.notes'],
+    'unexpected field' => [[['card_name' => 'Card', 'tcg' => 'pokemon', 'team_id' => 1]], 'cards.0'],
+    'too many cards' => [array_fill(0, 101, ['card_name' => 'Card', 'tcg' => 'pokemon']), 'cards'],
 ]);
 
 test('waiver customers can search the same catalog without signing in', function () {
@@ -981,9 +986,9 @@ test('the waiver signed email lists the submitted cards and condition notes for 
         'signer_email' => 'ash@example.com',
         'agreed' => true,
         'cards' => [
-            ['name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => "Crease at top\n<script>alert(1)</script>"],
-            ['name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => 'Back corner whitening'],
-            ['name' => 'Unlisted promo', 'tcg' => 'other'],
+            ['card_name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => "Crease at top\n<script>alert(1)</script>"],
+            ['card_name' => 'Charizard <Holo>', 'tcg' => 'pokemon', 'set_name' => 'Base Set', 'collector_number' => '4/102', 'notes' => 'Back corner whitening'],
+            ['card_name' => 'Unlisted promo', 'tcg' => 'other'],
         ],
     ])->assertRedirect();
 

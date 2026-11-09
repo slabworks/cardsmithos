@@ -6,7 +6,11 @@ import { dashboard, home, login, register } from '@/routes';
 import { index as directory } from '@/routes/directory';
 
 export default function PublicLayout({ children }: PropsWithChildren) {
-    const { auth, currentTeam } = usePage().props;
+    const {
+        component,
+        props: { auth, currentTeam },
+    } = usePage();
+    const isInquiryForm = component === 'inquiry/create';
 
     return (
         <div className="bg-background text-foreground flex min-h-svh flex-col">
@@ -19,30 +23,36 @@ export default function PublicLayout({ children }: PropsWithChildren) {
                         <AppLogoIcon className="size-6" />
                         CardsmithOS
                     </Link>
-                    <nav className="flex items-center gap-2 text-sm">
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={directory()}>Directory</Link>
-                        </Button>
-                        {auth.user && currentTeam ? (
-                            <Button size="sm" asChild>
-                                <Link href={dashboard(currentTeam.slug)}>
-                                    Dashboard
-                                </Link>
+                    {!isInquiryForm ? (
+                        <nav className="flex items-center gap-2 text-sm">
+                            <Button variant="ghost" size="sm" asChild>
+                                <Link href={directory()}>Directory</Link>
                             </Button>
-                        ) : (
-                            <>
-                                <Button variant="ghost" size="sm" asChild>
-                                    <Link href={login()}>Log in</Link>
-                                </Button>
+                            {auth.user && currentTeam ? (
                                 <Button size="sm" asChild>
-                                    <Link href={register()}>Start free</Link>
+                                    <Link href={dashboard(currentTeam.slug)}>
+                                        Dashboard
+                                    </Link>
                                 </Button>
-                            </>
-                        )}
-                    </nav>
+                            ) : (
+                                <>
+                                    <Button variant="ghost" size="sm" asChild>
+                                        <Link href={login()}>Log in</Link>
+                                    </Button>
+                                    <Button size="sm" asChild>
+                                        <Link href={register()}>
+                                            Start free
+                                        </Link>
+                                    </Button>
+                                </>
+                            )}
+                        </nav>
+                    ) : null}
                 </div>
             </header>
-            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+            <main
+                className={`mx-auto w-full max-w-5xl flex-1 px-4 ${isInquiryForm ? 'py-3 sm:py-6' : 'py-8'}`}
+            >
                 {children}
             </main>
         </div>

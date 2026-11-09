@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { useState, type PropsWithChildren } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { useRef, useState } from 'react';
 import FormField from '@/components/form-field';
 import InquiryShippingEstimator, {
     type ShippingPrices,
@@ -20,32 +21,6 @@ type Props = {
     shippingPrices: ShippingPrices;
 };
 
-function InquirySection({
-    number,
-    title,
-    description,
-    children,
-}: PropsWithChildren<{ number: string; title: string; description: string }>) {
-    return (
-        <section
-            aria-labelledby={`inquiry-section-${number}`}
-            className="grid gap-5 border-t pt-8 md:grid-cols-[220px_1fr]"
-        >
-            <div className="space-y-2">
-                <p className="text-muted-foreground text-sm">{number}</p>
-                <h2
-                    id={`inquiry-section-${number}`}
-                    className="text-2xl font-semibold tracking-tight"
-                >
-                    {title}
-                </h2>
-                <p className="text-muted-foreground text-sm">{description}</p>
-            </div>
-            <div className="min-w-0 space-y-5">{children}</div>
-        </section>
-    );
-}
-
 export default function CreateInquiry({
     shop,
     contact,
@@ -55,35 +30,92 @@ export default function CreateInquiry({
     shippingPrices,
 }: Props) {
     const [cardsReady, setCardsReady] = useState(false);
+    const [step, setStep] = useState(0);
+    const [name, setName] = useState(contact?.name ?? '');
+    const [email, setEmail] = useState(contact?.email ?? '');
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const detailsRef = useRef<HTMLFieldSetElement>(null);
+    const steps = ['Your cards', 'Your details', 'Ready to send'];
+
+    function goToStep(next: number) {
+        setStep(next);
+        requestAnimationFrame(() => {
+            headingRef.current?.focus({ preventScroll: true });
+            headingRef.current?.scrollIntoView({ block: 'start' });
+        });
+    }
+
+    function continueFromDetails() {
+        for (const input of detailsRef.current?.querySelectorAll('input') ??
+            []) {
+            input.setCustomValidity(
+                input.value.trim() ? '' : 'Please fill out this field.',
+            );
+            if (!input.reportValidity()) return;
+        }
+        goToStep(2);
+    }
 
     return (
         <>
             <Head title={`Inquiry · ${shop.name}`} />
-            <div className="space-y-8 pb-8">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="mx-auto max-w-lg space-y-5 pb-4">
+                <div className="flex items-center justify-between gap-4">
                     <Link
                         href={show(shop.slug)}
-                        className="text-sm font-medium underline underline-offset-4"
+                        className="text-muted-foreground flex min-h-11 min-w-0 items-center gap-2 text-sm"
                     >
-                        Back to {shop.name}
+                        <ArrowLeft
+                            className="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span className="truncate">{shop.name}</span>
                     </Link>
-                    <span className="bg-muted rounded-full px-3 py-1 text-xs">
-                        No account needed
-                    </span>
+                    <ol
+                        aria-label="Inquiry progress"
+                        className="flex shrink-0 gap-1.5"
+                    >
+                        {steps.map((label, index) => (
+                            <li
+                                key={label}
+                                aria-current={
+                                    step === index ? 'step' : undefined
+                                }
+                                className={`h-1.5 w-6 rounded-full ${index <= step ? 'bg-primary' : 'bg-muted'}`}
+                            >
+                                <span className="sr-only">
+                                    {index + 1}. {label}
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
                 </div>
-                <header className="max-w-2xl space-y-3">
-                    <p className="text-primary text-xs font-bold tracking-widest uppercase">
-                        {shop.name} / Customer care
-                    </p>
-                    <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-                        Let’s see what we can restore.
+                <header>
+                    <h1
+                        id="inquiry-heading"
+                        ref={headingRef}
+                        tabIndex={-1}
+                        className="scroll-mt-4 text-2xl font-semibold tracking-tight outline-none"
+                    >
+                        {steps[step]}
                     </h1>
-                    <p className="text-muted-foreground text-lg">
-                        Show us your cards. Tell us what matters. We’ll help you
-                        find the next step.
-                    </p>
                 </header>
-                <Form {...store.form(shop.slug)} className="space-y-10">
+                <Form
+                    {...store.form(shop.slug)}
+                    noValidate
+                    className="space-y-6"
+                    onBefore={() => step === 2 && cardsReady}
+                    onError={(errors) =>
+                        goToStep(
+                            Object.keys(errors).some(
+                                (key) =>
+                                    key === 'cards' || key.startsWith('cards.'),
+                            )
+                                ? 0
+                                : 1,
+                        )
+                    }
+                >
                     {({ errors, processing, progress }) => (
                         <>
                             {Object.keys(errors).length > 0 ? (
@@ -91,21 +123,13 @@ export default function CreateInquiry({
                                     role="alert"
                                     className="text-destructive rounded-lg border border-current p-4 text-sm"
                                 >
-                                    Please check the highlighted fields below
-                                    before sending your inquiry.
+                                    Please check the highlighted fields.
                                 </p>
                             ) : null}
-                            <InquirySection
-                                number="01"
-                                title="Your cards & photos"
-                                description="Add each card separately so its details, condition notes, and damage photos stay together."
+                            <section
+                                hidden={step !== 0}
+                                aria-labelledby="inquiry-heading"
                             >
-                                <p className="text-muted-foreground text-sm">
-                                    Match the exact set and collector number in
-                                    the catalog, or enter the details manually.
-                                    Include front and back photos, then a
-                                    close-up of any damage in angled light.
-                                </p>
                                 <WaiverCardRoster
                                     searchUrl={search.url(shop.slug)}
                                     tcgs={tcgs}
@@ -117,91 +141,151 @@ export default function CreateInquiry({
                                     wizard
                                     onReadyChange={setCardsReady}
                                 />
-                            </InquirySection>
-                            <InquirySection
-                                number="02"
-                                title="Your details"
-                                description="Tell the shop how to reach you about your cards."
+                            </section>
+                            <section
+                                hidden={step !== 1}
+                                aria-labelledby="inquiry-heading"
                             >
                                 <fieldset
+                                    ref={detailsRef}
                                     disabled={processing}
-                                    className="grid gap-4 sm:grid-cols-2"
+                                    className="grid gap-4"
                                 >
                                     <FormField
                                         id="name"
-                                        label="Your name"
+                                        label="Name"
                                         error={errors.name}
                                     >
                                         <Input
                                             id="name"
                                             name="name"
+                                            className="h-12 text-base"
                                             autoComplete="name"
                                             required
                                             maxLength={255}
-                                            defaultValue={contact?.name}
+                                            value={name}
+                                            onChange={(event) => {
+                                                event.target.setCustomValidity(
+                                                    '',
+                                                );
+                                                setName(event.target.value);
+                                            }}
                                         />
                                     </FormField>
                                     <FormField
                                         id="email"
-                                        label="Email address"
+                                        label="Email"
                                         error={errors.email}
-                                        hint="Use this email when signing your waiver so the shop can connect your records."
                                     >
                                         <Input
                                             id="email"
                                             name="email"
                                             type="email"
+                                            className="h-12 text-base"
                                             autoComplete="email"
                                             required
                                             maxLength={255}
-                                            defaultValue={contact?.email}
+                                            value={email}
+                                            onChange={(event) => {
+                                                event.target.setCustomValidity(
+                                                    '',
+                                                );
+                                                setEmail(event.target.value);
+                                            }}
                                         />
                                     </FormField>
                                 </fieldset>
-                            </InquirySection>
-                            <InquirySection
-                                number="03"
-                                title="Shipping"
-                                description="Plan ahead, but wait for the shop’s instructions before sending your cards."
+                            </section>
+                            <section
+                                hidden={step !== 2}
+                                aria-labelledby="inquiry-heading"
+                                className="space-y-4"
                             >
-                                <InquiryShippingEstimator
-                                    prices={shippingPrices}
-                                />
-                            </InquirySection>
-                            <InquirySection
-                                number="04"
-                                title="Review & send"
-                                description="A conversation before a commitment."
-                            >
+                                <div className="bg-muted rounded-xl p-4 text-sm">
+                                    <p className="font-medium">{name}</p>
+                                    <p className="text-muted-foreground break-all">
+                                        {email}
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        variant="link"
+                                        className="h-11 px-0"
+                                        onClick={() => goToStep(1)}
+                                    >
+                                        Edit
+                                    </Button>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="min-h-11 w-full"
+                                    onClick={() => goToStep(0)}
+                                >
+                                    Edit cards
+                                </Button>
+                                <details className="rounded-xl border p-4">
+                                    <summary className="cursor-pointer py-2 text-sm font-medium">
+                                        Shipping estimate
+                                    </summary>
+                                    <div className="pt-4">
+                                        <InquiryShippingEstimator
+                                            prices={shippingPrices}
+                                        />
+                                    </div>
+                                </details>
                                 <p className="text-muted-foreground text-sm">
-                                    Check your card details, photos, and email
-                                    above. Include what you’d like improved in
-                                    each card’s condition notes.
+                                    We’ll email you next steps. Don’t ship yet.
                                 </p>
-                                <p className="text-muted-foreground text-sm">
-                                    The shop will review your inquiry before any
-                                    work is agreed. Sending this form does not
-                                    authorize repairs. Repair outcomes and
-                                    grading results cannot be promised.
-                                </p>
+                                <details className="text-muted-foreground text-xs">
+                                    <summary className="flex min-h-11 cursor-pointer items-center underline underline-offset-4">
+                                        Before you send
+                                    </summary>
+                                    <p className="pb-3">
+                                        Sending an inquiry doesn’t authorize
+                                        repairs. Repair and grading results
+                                        aren’t guaranteed.
+                                    </p>
+                                </details>
                                 {progress ? (
                                     <p role="status" className="text-sm">
                                         Uploading photos: {progress.percentage}%
                                     </p>
                                 ) : null}
-                                {!cardsReady ? (
-                                    <p className="text-muted-foreground text-sm">
-                                        Finish the card wizard above before
-                                        sending your inquiry.
-                                    </p>
-                                ) : null}
                                 <Button
                                     type="submit"
+                                    className="min-h-12 w-full text-base"
                                     disabled={processing || !cardsReady}
                                 >
                                     {processing ? 'Sending…' : 'Send inquiry'}
                                 </Button>
-                            </InquirySection>
+                            </section>
+                            {step === 1 || (step === 0 && cardsReady) ? (
+                                <div className="bg-background sticky bottom-0 flex gap-3 border-t py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                                    {step > 0 ? (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="text-foreground min-h-12 min-w-20 shrink-0 appearance-none"
+                                            disabled={processing}
+                                            onClick={() => goToStep(step - 1)}
+                                        >
+                                            Back
+                                        </Button>
+                                    ) : null}
+                                    <Button
+                                        type="button"
+                                        className="min-h-12 flex-1 appearance-none text-base"
+                                        disabled={processing || !cardsReady}
+                                        onClick={() =>
+                                            step === 0
+                                                ? goToStep(1)
+                                                : continueFromDetails()
+                                        }
+                                    >
+                                        Continue
+                                    </Button>
+                                </div>
+                            ) : null}
                         </>
                     )}
                 </Form>
