@@ -59,18 +59,16 @@ function PhotoEditor({
 
     return (
         <div className="space-y-3 rounded-lg border p-3">
-            <p className="text-sm font-medium">
-                Photo {index + 1}: {file.name}
-            </p>
-            <p className="text-muted-foreground text-sm">
-                Tap the damage to add a pin, then describe it below. Keyboard
-                users can press the photo button to place a pin in the centre
-                and adjust its position.
+            <p className="text-sm font-medium">Photo {index + 1}</p>
+            <p id={`${id}-keyboard-hint`} className="sr-only">
+                Press the photo to add a pin in the centre. Use Adjust position
+                to move it.
             </p>
             <button
                 type="button"
                 disabled={pins.length >= 30}
                 aria-label={`Place damage pin on photo ${index + 1}`}
+                aria-describedby={`${id}-keyboard-hint`}
                 className="block max-w-full cursor-crosshair text-left"
                 onClick={(event) => {
                     const bounds = event.currentTarget.getBoundingClientRect();
@@ -117,7 +115,7 @@ function PhotoEditor({
                     >
                         <FormField
                             id={`${id}-${pinIndex}-label`}
-                            label={`Damage pin ${pinIndex + 1}`}
+                            label={`Pin ${pinIndex + 1}`}
                         >
                             <Input
                                 id={`${id}-${pinIndex}-label`}
@@ -130,55 +128,61 @@ function PhotoEditor({
                                         label: event.target.value,
                                     })
                                 }
-                                placeholder="For example: crease at the top edge"
+                                placeholder="Describe the damage"
                             />
                         </FormField>
-                        <div className="grid grid-cols-2 gap-3">
-                            {(['x', 'y'] as const).map((axis) => (
-                                <FormField
-                                    key={axis}
-                                    id={`${id}-${pinIndex}-${axis}`}
-                                    label={
-                                        axis === 'x'
-                                            ? 'Horizontal position (%)'
-                                            : 'Vertical position (%)'
-                                    }
-                                >
-                                    <Input
+                        <details>
+                            <summary className="text-muted-foreground min-h-11 cursor-pointer py-3 text-sm">
+                                Adjust position
+                            </summary>
+                            <div className="grid grid-cols-2 gap-3">
+                                {(['x', 'y'] as const).map((axis) => (
+                                    <FormField
+                                        key={axis}
                                         id={`${id}-${pinIndex}-${axis}`}
-                                        type="number"
-                                        min={0}
-                                        max={100}
-                                        step={1}
-                                        value={Math.round(pin[axis] * 100)}
-                                        onChange={(event) =>
-                                            changePin(pinIndex, {
-                                                [axis]:
-                                                    Math.min(
-                                                        100,
-                                                        Math.max(
-                                                            0,
-                                                            Number(
-                                                                event.target
-                                                                    .value,
-                                                            ),
-                                                        ),
-                                                    ) / 100,
-                                            })
+                                        label={
+                                            axis === 'x'
+                                                ? 'Horizontal (%)'
+                                                : 'Vertical (%)'
                                         }
-                                    />
-                                    <input
-                                        type="hidden"
-                                        name={`${prefix}[photo_annotations][${index}][${pinIndex}][${axis}]`}
-                                        value={pin[axis]}
-                                    />
-                                </FormField>
-                            ))}
-                        </div>
+                                    >
+                                        <Input
+                                            id={`${id}-${pinIndex}-${axis}`}
+                                            type="number"
+                                            min={0}
+                                            max={100}
+                                            step={1}
+                                            value={Math.round(pin[axis] * 100)}
+                                            onChange={(event) =>
+                                                changePin(pinIndex, {
+                                                    [axis]:
+                                                        Math.min(
+                                                            100,
+                                                            Math.max(
+                                                                0,
+                                                                Number(
+                                                                    event.target
+                                                                        .value,
+                                                                ),
+                                                            ),
+                                                        ) / 100,
+                                                })
+                                            }
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name={`${prefix}[photo_annotations][${index}][${pinIndex}][${axis}]`}
+                                            value={pin[axis]}
+                                        />
+                                    </FormField>
+                                ))}
+                            </div>
+                        </details>
                         <Button
                             type="button"
                             variant="ghost"
                             size="sm"
+                            className="min-h-11"
                             aria-label={`Remove damage pin ${pinIndex + 1}`}
                             onClick={() =>
                                 setPins((current) =>
@@ -193,9 +197,8 @@ function PhotoEditor({
                     </li>
                 ))}
             </ol>
-            <p role="status" className="text-muted-foreground text-xs">
-                {pins.length} of 30 damage pins added. Pins are saved when you
-                send your inquiry.
+            <p role="status" className="sr-only">
+                {pins.length} of 30 pins added.
             </p>
         </div>
     );
@@ -216,13 +219,14 @@ export default function InquiryPhotoAnnotations({
         <div className="space-y-4">
             <FormField
                 id={id}
-                label="Photos of your card (optional)"
-                hint="Up to 6 JPG, PNG, or WebP images, 5 MB each. Selecting files again replaces these photos and their pins."
+                label="Photos (optional)"
+                hint="Front, back & damage. Up to 6 photos, 5 MB each."
                 error={error}
             >
                 <Input
                     id={id}
                     type="file"
+                    className="h-12 py-2"
                     name={`${prefix}[photos][]`}
                     accept="image/jpeg,image/png,image/webp"
                     multiple
@@ -252,6 +256,12 @@ export default function InquiryPhotoAnnotations({
             {files.length > 6 ? (
                 <p role="alert" className="text-destructive text-sm">
                     Choose no more than 6 photos.
+                </p>
+            ) : null}
+            {files.length > 0 ? (
+                <p className="text-muted-foreground text-xs">
+                    Tap a photo to mark damage. Choosing new files replaces
+                    these photos.
                 </p>
             ) : null}
             {files.slice(0, 6).map((file, index) =>

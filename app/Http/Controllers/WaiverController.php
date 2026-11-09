@@ -12,6 +12,7 @@ use App\Notifications\Waivers\WaiverSigned;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -74,7 +75,10 @@ class WaiverController extends Controller
         abort_if($serviceWaiver->isExpired(), 410, 'This waiver link has expired.');
 
         $serviceWaiver->update([
-            'card_roster' => $request->validated('cards', []),
+            'card_roster' => array_map(fn (array $card): array => [
+                'name' => $card['card_name'],
+                ...Arr::except($card, ['card_name']),
+            ], $request->validated('cards', [])),
             'signed_at' => now(),
             'signer_name' => $request->validated('signer_name'),
             'signer_email' => $request->validated('signer_email'),

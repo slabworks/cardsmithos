@@ -24,8 +24,8 @@ test('a guest can submit catalog cards and separate damage photos without creati
         'email' => 'Alex@Example.com',
         'instagram_handle' => '@alex',
         'cards' => [
-            ['catalog_card_id' => $card->id, 'name' => 'Untrusted name', 'tcg' => 'pokemon', 'issues' => ['edge_lifts', 'whitening'], 'photos' => [UploadedFile::fake()->image('front.jpg')]],
-            ['name' => 'Manual card', 'tcg' => 'other', 'issues' => ['whitening'], 'notes' => 'Back corner damage', 'photos' => [UploadedFile::fake()->image('back.png')]],
+            ['catalog_card_id' => $card->id, 'card_name' => 'Untrusted name', 'tcg' => 'pokemon', 'issues' => ['edge_lifts', 'whitening'], 'photos' => [UploadedFile::fake()->image('front.jpg')]],
+            ['card_name' => 'Manual card', 'tcg' => 'other', 'issues' => ['whitening'], 'notes' => 'Back corner damage', 'photos' => [UploadedFile::fake()->image('back.png')]],
         ],
     ])->assertRedirect(route('inquiry.received', $shop->store_slug))->assertSessionHasNoErrors();
 
@@ -35,6 +35,8 @@ test('a guest can submit catalog cards and separate damage photos without creati
         ->and($inquiry->email)->toBe('alex@example.com')
         ->and($inquiry->cards[0]['name'])->toBe($card->name)
         ->and($inquiry->cards[0]['catalog_card_id'])->toBe($card->id)
+        ->and($inquiry->cards[1]['name'])->toBe('Manual card')
+        ->and($inquiry->cards[1])->not->toHaveKey('card_name')
         ->and($inquiry->cards[1]['notes'])->toBe('Back corner damage')
         ->and($inquiry->cards[0]['issues'])->toBe(['edge_lifts', 'whitening'])
         ->and($inquiry->cards[1]['issues'])->toBe(['whitening'])
@@ -76,10 +78,12 @@ test('invalid inquiry data is rejected without saving records', function (array 
     $this->assertDatabaseCount('inquiries', 0);
 })->with([
     'required contact and cards' => [['name' => '', 'email' => '', 'cards' => []], ['name', 'email', 'cards']],
+    'missing card name' => [['cards' => [['tcg' => 'pokemon', 'issues' => ['dents']]]], ['cards.0.card_name' => 'Enter a card name.']],
+    'long card name' => [['cards' => [['card_name' => str_repeat('x', 256), 'tcg' => 'pokemon', 'issues' => ['dents']]]], ['cards.0.card_name']],
     'invalid email' => [['email' => 'not-an-email'], ['email']],
-    'missing catalog card' => [['cards' => [['name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 99999]]], ['cards.0.catalog_card_id']],
-    'invalid game' => [['cards' => [['name' => 'Card', 'tcg' => 'invalid']]], ['cards.0.tcg']],
-    'too many cards' => [['cards' => array_fill(0, 21, ['name' => 'Card', 'tcg' => 'pokemon'])], ['cards']],
+    'missing catalog card' => [['cards' => [['card_name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 99999]]], ['cards.0.catalog_card_id']],
+    'invalid game' => [['cards' => [['card_name' => 'Card', 'tcg' => 'invalid']]], ['cards.0.tcg']],
+    'too many cards' => [['cards' => array_fill(0, 21, ['card_name' => 'Card', 'tcg' => 'pokemon'])], ['cards']],
 ]);
 
 test('damage uploads reject non-images and oversized files', function (string $kind) {
@@ -191,7 +195,7 @@ test('guest review and confirmation require login', function () {
 /** @return array<string, mixed> */
 function inquiryInput(): array
 {
-    return ['name' => 'Alex', 'email' => 'alex@example.com', 'cards' => [['name' => 'Charizard', 'tcg' => 'pokemon', 'issues' => ['dents']]]];
+    return ['name' => 'Alex', 'email' => 'alex@example.com', 'cards' => [['card_name' => 'Charizard', 'tcg' => 'pokemon', 'issues' => ['dents']]]];
 }
 
 test('the public catalog search returns card images without revealing shop records', function () {
@@ -388,7 +392,7 @@ test('customers must select valid issues for every card and explain other issues
 test('every card needs its own issue selection', function () {
     $shop = BusinessSettings::factory()->listed()->create();
     $input = inquiryInput();
-    $input['cards'][] = ['name' => 'Second card', 'tcg' => 'pokemon'];
+    $input['cards'][] = ['card_name' => 'Second card', 'tcg' => 'pokemon'];
 
     $this->post(route('inquiry.store', $shop->store_slug), $input)
         ->assertSessionHasErrors(['cards.1.issues' => 'Select at least one issue for each card.']);
