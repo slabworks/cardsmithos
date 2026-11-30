@@ -7,6 +7,7 @@ use App\Models\CatalogCard;
 use App\Models\CatalogSet;
 use Carbon\Exceptions\InvalidFormatException;
 use Closure;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -203,7 +204,16 @@ class SyncCatalog
             return false;
         }
 
-        $response = $this->client->download($url);
+        try {
+            $response = $this->client->download($url);
+        } catch (RequestException $exception) {
+            if ($exception->response->notFound()) {
+                return false;
+            }
+
+            throw $exception;
+        }
+
         $path = 'catalog/'.$card->game->value.'/'.$card->external_id;
 
         Storage::disk('s3')->put($path, $response->body(), [

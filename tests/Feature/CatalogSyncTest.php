@@ -64,6 +64,29 @@ test('the catalog import keeps english and japanese cards and stores each front 
     });
 });
 
+test('a missing card image lets the import finish the set', function () {
+    $luffy = catalogCard('OP01-001', 'Monkey D. Luffy');
+    $missingImage = 'https://images.scrydex.com/onepiece/OP01-001/large';
+    $luffy['images'][0]['large'] = $missingImage;
+    $catalog = [
+        'one_piece' => [
+            'sets' => [catalogExpansion('OP01', 'Romance Dawn', 'EN', 2)],
+            'cards' => ['OP01' => [$luffy, catalogCard('OP01-002', 'Trafalgar Law')]],
+        ],
+    ];
+
+    config(['services.scrydex.images' => true]);
+    Http::fake([$missingImage => Http::response('Could not fetch the image', 404)]);
+    fakeCatalogSync($catalog);
+
+    $this->artisan('catalog:sync')->assertSuccessful();
+
+    $this->assertDatabaseHas(CatalogCard::class, ['external_id' => 'OP01-001', 'image_path' => null]);
+    Storage::disk('s3')->assertMissing('catalog/one_piece/OP01-001');
+    Storage::disk('s3')->assertExists('catalog/one_piece/OP01-002');
+    expect(CatalogSet::query()->where('external_id', 'OP01')->value('synced_at'))->not->toBeNull();
+});
+
 test('disabling scrydex images skips image downloads', function () {
     config(['services.scrydex.images' => false]);
 
