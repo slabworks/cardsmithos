@@ -15,13 +15,6 @@ Schedule::command('todos:send-reminders')
     ->withoutOverlapping(10)
     ->onOneServer();
 
-Schedule::command('catalog:sync --exclude=magic')
-    ->dailyAt('00:00')
-    ->withoutOverlapping(1440)
-    ->onOneServer()
-    ->runInBackground()
-    ->description('Import new Scrydex cards, excluding Magic');
-
 Schedule::command('cards:send-treatment-reminders')
     ->everyMinute()
     ->withoutOverlapping(5)

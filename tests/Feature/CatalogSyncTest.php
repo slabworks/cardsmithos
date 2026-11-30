@@ -219,13 +219,11 @@ test('pokemon is synced before the other games when the run is limited', functio
         ->and(catalogUrlCount($log, '/lorcana/'))->toBe(0);
 });
 
-test('the nightly import pulls every catalog game except magic', function () {
+test('the catalog import only runs on demand', function () {
     $event = collect(app(Schedule::class)->events())
         ->first(fn ($event) => str_contains((string) $event->command, 'catalog:sync'));
 
-    expect($event)->not->toBeNull()
-        ->and($event->expression)->toBe('0 0 * * *')
-        ->and($event->command)->toContain('--exclude=magic');
+    expect($event)->toBeNull();
 });
 
 test('excluding magic still imports the other games', function () {
