@@ -1,10 +1,12 @@
 import { useForm } from '@inertiajs/react';
-import { ImagePlus, Upload, X } from 'lucide-react';
+import { Camera, ImagePlus, Upload, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
-import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import type { Option } from '@/types';
+
+type QueuedPhoto = { file: File; uploadId: string };
 
 type Props = {
     action: string;
@@ -12,127 +14,229 @@ type Props = {
     onUploadingChange: (uploading: boolean) => void;
 };
 
+const maxBatchSize = 10;
+const maxFileBytes = 10 * 1024 * 1024;
+const accept = 'image/jpeg,image/png,image/webp,image/heic,.heic';
+
+function queuePhoto(file: File): QueuedPhoto {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const uploadId = Array.from(bytes, (byte) =>
+        byte.toString(16).padStart(2, '0'),
+    ).join('');
+    return { file, uploadId };
+}
+
 export default function PhotoUpload({
     action,
     kinds,
     onUploadingChange,
 }: Props) {
-    const inputRef = useRef<HTMLInputElement>(null);
+    const input = useRef<HTMLInputElement>(null);
+    const camera = useRef<HTMLInputElement>(null);
     const id = useId();
-    const form = useForm<{ photos: File[]; kind: string }>({
+    const [dragging, setDragging] = useState(false);
+    const [requestError, setRequestError] = useState('');
+    const form = useForm<{ photos: QueuedPhoto[]; kind: string }>({
         photos: [],
         kind: kinds?.[0]?.value ?? '',
     });
-    const tooMany = form.data.photos.length > 10;
-    const oversized = form.data.photos.some(
-        (file) => file.size > 10 * 1024 * 1024,
-    );
+
+    const files = form.data.photos;
+    const invalidBatch =
+        files.length > maxBatchSize ||
+        files.some(({ file }) => file.size > maxFileBytes);
+
+    function upload() {
+        setRequestError('');
+        form.clearErrors();
+        form.transform(({ photos, kind }) => ({
+            kind,
+            photos: photos.map((photo) => photo.file),
+            upload_ids: photos.map((photo) => photo.uploadId),
+        }));
+        form.post(action, {
+            preserveScroll: true,
+            onStart: () => onUploadingChange(true),
+            onSuccess: () => form.setData('photos', []),
+            onFinish: () => onUploadingChange(false),
+            onNetworkError: () => {
+                setRequestError(
+                    'Connection interrupted. Retry to finish uploading these photos.',
+                );
+                return false;
+            },
+            onHttpException: (response) => {
+                setRequestError(
+                    response.status === 413
+                        ? 'This upload exceeds the server limit. Remove some photos and try again.'
+                        : 'The upload could not be confirmed. Retry to finish uploading these photos.',
+                );
+                return false;
+            },
+        });
+    }
+
+    function addFiles(selected: File[]) {
+        if (form.processing || selected.length === 0) return;
+        const next = [...files, ...selected.map(queuePhoto)];
+        form.setData('photos', next);
+        form.clearErrors();
+        setRequestError('');
+        if (
+            !kinds &&
+            files.length === 0 &&
+            next.length <= maxBatchSize &&
+            next.every(({ file }) => file.size <= maxFileBytes)
+        ) {
+            upload();
+        }
+    }
+
+    function readInput(element: HTMLInputElement) {
+        addFiles(Array.from(element.files ?? []));
+        element.value = '';
+    }
 
     return (
         <form
-            className="space-y-4 rounded-xl border border-dashed p-4"
+            className={cn(
+                'space-y-3 rounded-xl border border-dashed p-4',
+                dragging && 'border-primary bg-accent',
+            )}
             onSubmit={(event) => {
                 event.preventDefault();
+                if (files.length && !invalidBatch && !form.processing) upload();
+            }}
+            onDragOver={(event) => {
+                if (!event.dataTransfer.types.includes('Files')) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = form.processing
+                    ? 'none'
+                    : 'copy';
+                setDragging(!form.processing);
+            }}
+            onDragLeave={(event) => {
                 if (
-                    !form.data.photos.length ||
-                    tooMany ||
-                    oversized ||
-                    form.processing
+                    !event.currentTarget.contains(
+                        event.relatedTarget as Node | null,
+                    )
                 )
-                    return;
-                form.post(action, {
-                    preserveScroll: true,
-                    onStart: () => onUploadingChange(true),
-                    onFinish: () => onUploadingChange(false),
-                    onSuccess: () => form.reset('photos'),
-                });
+                    setDragging(false);
+            }}
+            onDrop={(event) => {
+                event.preventDefault();
+                setDragging(false);
+                addFiles(Array.from(event.dataTransfer.files));
+            }}
+            onPaste={(event) => {
+                if (!event.clipboardData.files.length) return;
+                event.preventDefault();
+                addFiles(Array.from(event.clipboardData.files));
             }}
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
-                    <h3 className="text-sm font-medium">Add photos</h3>
+                    <h3 className="text-sm font-semibold">
+                        {kinds ? 'Add portal photos' : 'Add private photos'}
+                    </h3>
                     <p
                         id={`${id}-help`}
-                        className="text-muted-foreground text-xs"
+                        className="text-muted-foreground max-w-sm text-xs"
                     >
-                        Choose up to 10 photos, then review and upload. JPG,
-                        PNG, WebP or HEIC. 10 MB each.
+                        {kinds
+                            ? 'Choose, drop or paste images, then review before sharing.'
+                            : 'Choose, drop or paste images to upload to this card.'}{' '}
+                        Up to 10 JPG, PNG, WebP or HEIC files, 10 MB each.
                     </p>
                 </div>
-                <input
-                    ref={inputRef}
-                    type="file"
-                    aria-label="Choose photos"
-                    accept="image/jpeg,image/png,image/webp,image/heic"
-                    multiple
-                    className="hidden"
-                    disabled={form.processing}
-                    onChange={(event) => {
-                        const files = Array.from(event.target.files ?? []);
-                        form.setData('photos', [...form.data.photos, ...files]);
-                        form.clearErrors();
-                        event.target.value = '';
-                    }}
-                />
-                <Button
-                    type="button"
-                    variant="outline"
-                    disabled={form.processing}
-                    aria-describedby={`${id}-help`}
-                    onClick={() => inputRef.current?.click()}
-                >
-                    <ImagePlus />
-                    Choose photos
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    <input
+                        ref={input}
+                        type="file"
+                        accept={accept}
+                        aria-label="Choose photos"
+                        multiple
+                        hidden
+                        disabled={form.processing}
+                        onChange={(event) => readInput(event.currentTarget)}
+                    />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={form.processing}
+                        aria-describedby={`${id}-help`}
+                        onClick={() => input.current?.click()}
+                    >
+                        <ImagePlus /> Choose photos
+                    </Button>
+                    <input
+                        ref={camera}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        aria-label="Camera photo"
+                        hidden
+                        disabled={form.processing}
+                        onChange={(event) => readInput(event.currentTarget)}
+                    />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="hidden pointer-coarse:inline-flex"
+                        disabled={form.processing}
+                        onClick={() => camera.current?.click()}
+                    >
+                        <Camera /> Take photo
+                    </Button>
+                </div>
             </div>
-            {form.data.photos.length > 0 ? (
+            {files.length > 0 && (
                 <>
-                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {form.data.photos.map((file, index) => (
+                    <ul className="flex flex-wrap gap-2">
+                        {files.map(({ file, uploadId }, index) => (
                             <li
-                                key={`${file.name}-${file.lastModified}-${index}`}
-                                className="relative min-w-0 rounded-lg border p-2"
+                                key={uploadId}
+                                className="relative flex w-28 flex-col gap-1 rounded-lg border p-1.5"
                             >
                                 <PhotoPreview file={file} />
-                                <p
-                                    className="mt-2 truncate text-xs"
+                                <span
+                                    className="truncate text-xs"
                                     title={file.name}
                                 >
                                     {file.name}
-                                </p>
-                                <p className="text-muted-foreground text-xs">
-                                    {(file.size / 1024 / 1024).toFixed(1)} MB
-                                </p>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="icon"
-                                    className="absolute top-1 right-1 size-7"
-                                    aria-label={`Remove ${file.name} from upload`}
-                                    disabled={form.processing}
-                                    onClick={() => {
-                                        form.setData(
-                                            'photos',
-                                            form.data.photos.filter(
-                                                (_, position) =>
-                                                    position !== index,
-                                            ),
-                                        );
-                                        form.clearErrors();
-                                    }}
-                                >
-                                    <X className="size-4" />
-                                </Button>
+                                </span>
+                                {!form.processing && (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="icon"
+                                        className="absolute top-1 right-1 size-6"
+                                        aria-label={`Remove ${file.name} from upload`}
+                                        onClick={() => {
+                                            form.setData(
+                                                'photos',
+                                                files.filter(
+                                                    (_, position) =>
+                                                        position !== index,
+                                                ),
+                                            );
+                                            form.clearErrors();
+                                            setRequestError('');
+                                        }}
+                                    >
+                                        <X />
+                                    </Button>
+                                )}
                             </li>
                         ))}
                     </ul>
-                    {kinds ? (
-                        <div className="space-y-2">
+                    {kinds && (
+                        <div className="space-y-1">
                             <label
                                 htmlFor={`${id}-kind`}
                                 className="text-sm font-medium"
                             >
-                                Photo type for this batch
+                                Photo type
                             </label>
                             <NativeSelect
                                 id={`${id}-kind`}
@@ -149,44 +253,47 @@ export default function PhotoUpload({
                                 ))}
                             </NativeSelect>
                         </div>
-                    ) : null}
-                    {tooMany ? (
+                    )}
+                    {files.length > maxBatchSize && (
                         <p role="alert" className="text-destructive text-sm">
-                            Upload up to 10 photos at a time. Remove{' '}
-                            {form.data.photos.length - 10} to continue.
+                            Remove {files.length - maxBatchSize} to upload this
+                            batch.
                         </p>
-                    ) : null}
-                    {oversized ? (
-                        <p role="alert" className="text-destructive text-sm">
-                            Remove photos larger than 10 MB before uploading.
-                        </p>
-                    ) : null}
-                    {form.progress ? (
-                        <progress
-                            aria-label="Photo upload progress"
-                            className="w-full"
-                            value={form.progress.percentage}
-                            max={100}
-                        />
-                    ) : null}
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-muted-foreground text-xs">
+                    )}
+                    {files
+                        .filter(({ file }) => file.size > maxFileBytes)
+                        .map(({ file, uploadId }) => (
+                            <p
+                                key={uploadId}
+                                role="alert"
+                                className="text-destructive text-sm"
+                            >
+                                {file.name} exceeds 10 MB. Remove it to
+                                continue.
+                            </p>
+                        ))}
+                    {form.processing ? (
+                        <div role="status" className="space-y-1 text-sm">
+                            {form.progress?.percentage === 100
+                                ? 'Saving photos…'
+                                : `Uploading photos… ${form.progress?.percentage ?? 0}%`}
+                            <progress
+                                aria-label="Photo upload progress"
+                                className="block w-full"
+                                value={form.progress?.percentage}
+                                max={100}
+                            />
+                        </div>
+                    ) : (
+                        <Button type="submit" disabled={invalidBatch}>
+                            <Upload />{' '}
                             {kinds
-                                ? 'Visible to the customer after upload.'
-                                : 'Only visible to your team.'}
-                        </p>
-                        <Button
-                            type="submit"
-                            disabled={form.processing || tooMany || oversized}
-                        >
-                            {form.processing ? <Spinner /> : <Upload />}
-                            {form.processing
-                                ? `Uploading ${form.progress?.percentage ?? 0}%`
-                                : `Upload ${form.data.photos.length} photo${form.data.photos.length === 1 ? '' : 's'}`}
+                                ? 'Share on customer portal'
+                                : 'Upload private photos'}
                         </Button>
-                    </div>
+                    )}
                 </>
-            ) : null}
+            )}
             {Object.entries(form.errors).map(([field, message]) => (
                 <p
                     key={field}
@@ -196,11 +303,18 @@ export default function PhotoUpload({
                     {message}
                 </p>
             ))}
-            {form.recentlySuccessful ? (
-                <p role="status" className="text-sm">
-                    Photos uploaded.
+            {requestError && (
+                <p role="alert" className="text-destructive text-sm">
+                    {requestError}
                 </p>
-            ) : null}
+            )}
+            {form.recentlySuccessful && files.length === 0 && (
+                <p role="status" className="text-sm">
+                    {kinds
+                        ? 'Photos shared on the customer portal.'
+                        : 'Private photos added.'}
+                </p>
+            )}
         </form>
     );
 }
@@ -208,7 +322,6 @@ export default function PhotoUpload({
 function PhotoPreview({ file }: { file: File }) {
     const [url, setUrl] = useState<string>();
     const [failed, setFailed] = useState(false);
-
     useEffect(() => {
         const preview = URL.createObjectURL(file);
         setUrl(preview);
@@ -217,14 +330,14 @@ function PhotoPreview({ file }: { file: File }) {
     }, [file]);
 
     return failed ? (
-        <div className="bg-muted text-muted-foreground flex h-28 items-center justify-center rounded text-xs">
-            Preview unavailable
+        <div className="bg-muted text-muted-foreground flex h-16 items-center justify-center rounded text-xs">
+            No preview
         </div>
     ) : (
         <img
             src={url}
-            alt={file.name}
-            className="bg-muted h-28 w-full rounded object-contain"
+            alt=""
+            className="bg-muted h-16 w-full rounded object-contain"
             onError={() => setFailed(true)}
         />
     );

@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BusinessSettingsController;
 use App\Http\Controllers\CardController;
 use App\Http\Controllers\CardCustomerPhotoController;
@@ -17,6 +16,8 @@ use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EstimateController;
+use App\Http\Controllers\EstimateSubmissionController;
+use App\Http\Controllers\EstimateWaiverController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\InquiryEstimateController;
@@ -29,11 +30,13 @@ use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPortalLinkController;
+use App\Http\Controllers\SubmissionWaiverController;
 use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\TodoController;
 use App\Http\Controllers\WaiverController;
+use App\Http\Middleware\EnsureInquiriesEnabled;
 use App\Http\Middleware\EnsureTeamMembership;
-use App\Http\Middleware\EnsureTeamSubscribed;
+use App\Http\Middleware\EnsureTodosEnabled;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -50,7 +53,7 @@ Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('directory', [DirectoryController::class, 'index'])->name('directory.index');
 Route::get('c/{slug}', [DirectoryController::class, 'show'])->name('directory.show');
 
-Route::prefix('c/{slug}/inquiry')->name('inquiry.')->group(function () {
+Route::prefix('c/{slug}/inquiry')->name('inquiry.')->middleware(EnsureInquiriesEnabled::class)->group(function () {
     Route::get('/', [PublicInquiryController::class, 'create'])->name('create');
     Route::post('/', [PublicInquiryController::class, 'store'])->middleware('throttle:5,1,inquiry-submit:')->name('store');
     Route::post('cards/search', [PublicInquiryController::class, 'searchCards'])->middleware('throttle:60,1,inquiry-search:')->name('search');
@@ -74,6 +77,9 @@ Route::get('portal/{submission:portal_token}', [CustomerPortalController::class,
 Route::get('estimate/{estimate:token}', [CustomerEstimateController::class, 'show'])
     ->middleware('throttle:60,1')
     ->name('estimate.show');
+Route::post('estimate/{estimate:token}/waiver', [CustomerEstimateController::class, 'waiver'])
+    ->middleware([EnsureInquiriesEnabled::class, 'throttle:10,1'])
+    ->name('estimate.waiver');
 Route::post('estimate/{estimate:token}/response', [CustomerEstimateController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('estimate.respond');
@@ -88,26 +94,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Shop: billing is reachable even when locked out
+| Shop workspace
 |--------------------------------------------------------------------------
 */
 
 Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class])
-    ->group(function () {
-        Route::get('billing', [BillingController::class, 'show'])->name('billing.show');
-        Route::post('billing/checkout', [BillingController::class, 'checkout'])->name('billing.checkout');
-        Route::post('billing/portal', [BillingController::class, 'portal'])->name('billing.portal');
-    });
-
-/*
-|--------------------------------------------------------------------------
-| Shop: everything else requires an active trial or subscription
-|--------------------------------------------------------------------------
-*/
-
-Route::prefix('{current_team}')
-    ->middleware(['auth', 'verified', EnsureTeamMembership::class, EnsureTeamSubscribed::class])
     ->scopeBindings()
     ->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -121,9 +113,12 @@ Route::prefix('{current_team}')
             ->middleware(RequirePassword::class)
             ->name('shop.mailing-address.update');
 
-        Route::resource('inquiries', InquiryController::class)->only(['index', 'show']);
-        Route::post('inquiries/{inquiry}/estimates', [InquiryEstimateController::class, 'store'])->name('inquiries.estimates.store');
-        Route::post('inquiries/{inquiry}/confirm', [InquiryController::class, 'confirm'])->name('inquiries.confirm');
+        Route::middleware(EnsureInquiriesEnabled::class)->group(function () {
+            Route::resource('inquiries', InquiryController::class)->only(['index', 'show']);
+            Route::post('inquiries/{inquiry}/estimates', [InquiryEstimateController::class, 'store'])->name('inquiries.estimates.store');
+            Route::post('inquiries/{inquiry}/waiver', [InquiryController::class, 'prepareWaiver'])->name('inquiries.waiver.store');
+            Route::post('inquiries/{inquiry}/confirm', [InquiryController::class, 'confirm'])->name('inquiries.confirm');
+        });
 
         Route::resource('customers', CustomerController::class);
         Route::get('customers/{customer}/communications', [CustomerCommunicationController::class, 'index'])->name('customers.communications.index');
@@ -138,6 +133,7 @@ Route::prefix('{current_team}')
             ->name('waivers.shipping-instructions');
 
         Route::resource('submissions', SubmissionController::class)->except(['edit']);
+        Route::post('submissions/{submission}/waiver', [SubmissionWaiverController::class, 'store'])->name('submissions.waiver.store');
         Route::post('submissions/{submission}/portal-link', [SubmissionPortalLinkController::class, 'store'])
             ->name('submissions.portal-link.store');
 
@@ -147,9 +143,15 @@ Route::prefix('{current_team}')
             ->middleware('throttle:60,1')
             ->name('estimates.waivers');
         Route::resource('estimates', EstimateController::class)->except(['edit']);
+        Route::post('estimates/{estimate}/submission', [EstimateSubmissionController::class, 'store'])->name('estimates.submission.store');
+        Route::post('estimates/{estimate}/waiver', [EstimateWaiverController::class, 'store'])->name('estimates.waiver.store');
+        Route::post('estimates/{estimate}/waiver/send', [EstimateWaiverController::class, 'send'])
+            ->middleware('throttle:5,1')
+            ->name('estimates.waiver.send');
         Route::post('estimates/{estimate}/send', [EstimateController::class, 'send'])
             ->middleware('throttle:5,1')
             ->name('estimates.send');
+        Route::post('estimates/{estimate}/publish', [EstimateController::class, 'publish'])->name('estimates.publish');
         Route::post('estimates/{estimate}/roster', [EstimateController::class, 'import'])
             ->name('estimates.roster');
 
@@ -189,7 +191,8 @@ Route::prefix('{current_team}')
         Route::delete('payments/{payment}', [PaymentController::class, 'destroyOneOff'])->name('payments.destroy');
 
         Route::resource('expenses', ExpenseController::class)->except(['show']);
-        Route::resource('todos', TodoController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::resource('todos', TodoController::class)->only(['index', 'store', 'update', 'destroy'])
+            ->middleware(EnsureTodosEnabled::class);
     });
 
 Route::middleware(['auth'])->group(function () {

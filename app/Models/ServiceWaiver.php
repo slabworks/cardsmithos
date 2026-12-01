@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $signer_ip
  * @property string|null $signer_user_agent
  * @property string|null $agreement_text
- * @property list<array{catalog_card_id: ?int, name: string, tcg: string, collector_number: ?string, set_name: ?string, notes: ?string}>|null $card_roster
+ * @property list<array{catalog_card_id?: ?int, name: string, tcg: string, collector_number?: ?string, set_name?: ?string, notes?: ?string}>|null $card_roster
  * @property string|null $package_code
  * @property Carbon|null $shipping_instructions_sent_at
  * @property Carbon|null $created_at
@@ -67,6 +67,17 @@ class ServiceWaiver extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return HasMany<Inquiry, $this> */
+    public function inquiries(): HasMany
+    {
+        return $this->hasMany(Inquiry::class);
+    }
+
+    public function pendingInquiryEmail(): ?string
+    {
+        return $this->inquiries()->where('team_id', $this->team_id)->whereNull('confirmed_at')->value('email');
     }
 
     /** @return HasMany<Estimate, $this> */

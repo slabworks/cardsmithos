@@ -20,6 +20,7 @@ function publishedBoxTable(): string
 }
 
 test('published shipping prices refresh atomically and appear on the inquiry page without another fetch', function () {
+    config(['cardsmithos.inquiries.enabled' => true]);
     $this->travelTo(now()->setDate(2026, 11, 10));
     Http::preventStrayRequests();
     Http::fake([CanadaPostBoxPrices::SOURCE_URL => Http::response(publishedBoxTable())]);
@@ -66,6 +67,7 @@ test('failed shipping checks retain all previous prices and the last successful 
 })->with(['timeout', 'http error', 'missing table', 'changed columns', 'ambiguous table', 'invalid price', 'changed weight limit', 'missing dimensions']);
 
 test('inquiries use dated baseline prices when no successful refresh is cached', function () {
+    config(['cardsmithos.inquiries.enabled' => true]);
     Http::preventStrayRequests();
     Http::fake();
     Cache::forget(CanadaPostBoxPrices::CACHE_KEY);
@@ -82,6 +84,7 @@ test('inquiries use dated baseline prices when no successful refresh is cached',
 });
 
 test('shipping price checks run daily with a single server lock and no overlap', function () {
+    config(['cardsmithos.inquiries.enabled' => true]);
     $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command ?? '', 'shipping:refresh-prices'));
 
     expect($event)->not->toBeNull()

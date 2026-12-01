@@ -3,7 +3,40 @@
 use App\Models\Todo;
 use App\Models\User;
 use App\Notifications\Todos\TodoReminder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Notification;
+
+beforeEach(function () {
+    config(['cardsmithos.todos.enabled' => true]);
+});
+
+test('the reminder schedule runs only when to-dos are enabled', function (bool $enabled) {
+    config(['cardsmithos.todos.enabled' => $enabled]);
+    $reminders = collect(app(Schedule::class)->events())
+        ->sole(fn ($event) => str_contains($event->command ?? '', 'todos:send-reminders'));
+
+    expect($reminders->filtersPass(app()))->toBe($enabled);
+})->with([false, true]);
+
+test('due reminders stay pending until to-dos are enabled again', function () {
+    Notification::fake();
+    $this->travelTo('2026-09-28 15:00:00');
+    $author = User::factory()->create();
+    $todo = Todo::factory()->for($author->currentTeam)->create([
+        'user_id' => $author->id,
+        'remind_on' => '2026-09-28',
+    ]);
+
+    config(['cardsmithos.todos.enabled' => false]);
+    $this->artisan('todos:send-reminders')->assertSuccessful();
+
+    Notification::assertNothingSent();
+    expect($todo->fresh()->reminder_sent_at)->toBeNull();
+
+    config(['cardsmithos.todos.enabled' => true]);
+    $this->artisan('todos:send-reminders')->assertSuccessful();
+    Notification::assertSentTo($author, TodoReminder::class);
+});
 
 test('the reminder emails whoever added the to-do when that day has arrived', function () {
     $this->travelTo('2026-09-28 15:00:00');

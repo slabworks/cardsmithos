@@ -1,5 +1,5 @@
 import type { Auth } from '@/types/auth';
-import type { BillingSummary, Team } from '@/types/teams';
+import type { Team } from '@/types/teams';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -28,12 +28,13 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             discordInviteUrl: string;
+            inquiriesEnabled: boolean;
+            todosEnabled: boolean;
             csrfToken: string;
             auth: Auth;
             sidebarOpen: boolean;
             currentTeam: Team | null;
             teams: Team[];
-            billing: BillingSummary | null;
             seo: SeoMeta;
             [key: string]: unknown;
         };

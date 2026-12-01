@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Card;
+use App\Models\Media;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -145,6 +146,24 @@ test('only images are accepted', function () {
     expect($card->getMedia(Card::PHOTOS_COLLECTION))->toHaveCount(0);
 });
 
+test('an upload outside the photo limits rejects the entire batch', function (int $count, int $lastSize, string $field) {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    $card = Card::factory()->for($submission)->create();
+    $photos = array_map(fn (int $i) => UploadedFile::fake()->image("card-{$i}.jpg"), range(1, $count));
+    $photos[$count - 1]->size($lastSize);
+
+    $this->actingAs($user)
+        ->post(route('submissions.cards.photos.store', [$user->currentTeam, $submission, $card]), ['photos' => $photos])
+        ->assertSessionHasErrors($field);
+
+    expect($card->media()->exists())->toBeFalse();
+    Storage::disk('public')->assertEmpty();
+})->with([
+    'an eleventh photo' => [11, 1, 'photos'],
+    'a photo larger than 10 MiB' => [2, 10241, 'photos.1'],
+]);
+
 test('a teammate can remove a photo', function () {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
@@ -171,3 +190,78 @@ test('a photo belonging to another card cannot be removed through this card', fu
 
     expect($otherCard->fresh()->getMedia(Card::PHOTOS_COLLECTION))->toHaveCount(1);
 });
+
+test('retrying a partial or unconfirmed batch stores each selected photo once', function (string $route, string $collection) {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    $card = Card::factory()->for($submission)->create();
+    $url = route($route, [$user->currentTeam, $submission, $card]);
+    $batch = fn () => [
+        'kind' => 'in_progress',
+        'photos' => [UploadedFile::fake()->image('front.jpg'), UploadedFile::fake()->image('back.jpg')],
+        'upload_ids' => [str_repeat('a', 32), str_repeat('b', 32)],
+    ];
+    $failOnce = true;
+    Media::created(function (Media $media) use (&$failOnce) {
+        if ($failOnce && $media->file_name === 'back.jpg') {
+            $failOnce = false;
+            throw new RuntimeException('Simulated interrupted upload.');
+        }
+    });
+
+    $this->actingAs($user)->post($url, $batch())->assertServerError();
+    $firstPhoto = $card->media()->sole();
+    expect($firstPhoto->file_name)->toBe('front.jpg');
+
+    $this->post($url, $batch())->assertSessionHasNoErrors()->assertRedirect();
+    $this->post($url, $batch())->assertSessionHasNoErrors()->assertRedirect();
+    $saved = $card->getMedia($collection)->values();
+    expect($saved->pluck('file_name')->all())->toBe(['front.jpg', 'back.jpg'])
+        ->and($saved->first()->id)->toBe($firstPhoto->id);
+    if ($collection === Card::CUSTOMER_PHOTOS_COLLECTION) {
+        expect($saved->last()->getCustomProperty('kind'))->toBe('in_progress');
+    }
+})->with([
+    'private' => ['submissions.cards.photos.store', Card::PHOTOS_COLLECTION],
+    'customer portal' => ['submissions.cards.customer-photos.store', Card::CUSTOMER_PHOTOS_COLLECTION],
+]);
+
+test('a newly selected photo and uploads to another card or visibility are independent', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    $card = Card::factory()->for($submission)->create();
+    $other = Card::factory()->for($submission)->create();
+    $this->actingAs($user);
+    $upload = function (Card $target, string $route, string $id) use ($user, $submission): void {
+        $this->post(route($route, [$user->currentTeam, $submission, $target]), [
+            'kind' => 'in_progress', 'photos' => [UploadedFile::fake()->image('front.jpg')], 'upload_ids' => [$id],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+    };
+
+    $id = str_repeat('a', 32);
+    $upload($card, 'submissions.cards.photos.store', $id);
+    $upload($card, 'submissions.cards.photos.store', str_repeat('b', 32));
+    $upload($other, 'submissions.cards.photos.store', $id);
+    $upload($card, 'submissions.cards.customer-photos.store', $id);
+
+    expect($card->getMedia(Card::PHOTOS_COLLECTION))->toHaveCount(2)
+        ->and($other->getMedia(Card::PHOTOS_COLLECTION))->toHaveCount(1)
+        ->and($card->getMedia(Card::CUSTOMER_PHOTOS_COLLECTION))->toHaveCount(1);
+});
+
+test('invalid or unpaired upload identifiers are rejected before saving files', function (array $ids, string $field) {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    $card = Card::factory()->for($submission)->create();
+
+    $this->actingAs($user)->post(route('submissions.cards.photos.store', [$user->currentTeam, $submission, $card]), [
+        'photos' => [UploadedFile::fake()->image('front.jpg'), UploadedFile::fake()->image('back.jpg')],
+        'upload_ids' => $ids,
+    ])->assertSessionHasErrors($field);
+
+    expect($card->media()->exists())->toBeFalse();
+})->with([
+    'wrong number' => [[str_repeat('a', 32)], 'upload_ids'],
+    'duplicate' => [[str_repeat('a', 32), str_repeat('a', 32)], 'upload_ids.0'],
+    'malformed' => [[str_repeat('a', 32), 'unusable'], 'upload_ids.1'],
+]);

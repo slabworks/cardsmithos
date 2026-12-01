@@ -49,25 +49,9 @@ export type TeamPermissions = {
     canRemoveMember: boolean;
     canCreateInvitation: boolean;
     canCancelInvitation: boolean;
-    canManageBilling: boolean;
 };
 
 export type RoleOption = {
     value: TeamRole;
     label: string;
-};
-
-export type BillingSummary = {
-    hasAccess: boolean;
-    onTrial: boolean;
-    trialEndsAt: string | null;
-    subscribed: boolean;
-};
-
-export type BillingDetails = BillingSummary & {
-    status: string | null;
-    onGracePeriod: boolean;
-    endsAt: string | null;
-    cardBrand: string | null;
-    cardLastFour: string | null;
 };

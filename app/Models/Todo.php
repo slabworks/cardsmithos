@@ -30,6 +30,11 @@ class Todo extends Model
     /** @use HasFactory<TodoFactory> */
     use HasFactory;
 
+    public static function enabled(): bool
+    {
+        return (bool) config('cardsmithos.todos.enabled');
+    }
+
     /**
      * @return BelongsTo<Team, $this>
      */

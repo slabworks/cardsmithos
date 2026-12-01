@@ -1,6 +1,7 @@
 import InquiryDetails from '@/components/estimates/inquiry-details';
-import { Head, useForm } from '@inertiajs/react';
+import { Form, Head, useForm } from '@inertiajs/react';
 import { ArrowRight, Check, CheckCircle2 } from 'lucide-react';
+import { useRef } from 'react';
 import FormField from '@/components/form-field';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +18,9 @@ type Props = {
     estimate: Estimate;
     canRespond: boolean;
     respondUrl: string;
+    waiverSigningUrl: string | null;
+    waiverLinkExpired: boolean;
+    requestWaiverUrl: string | null;
 };
 
 export default function CustomerEstimate(props: Props) {
@@ -28,9 +32,19 @@ export default function CustomerEstimate(props: Props) {
     );
 }
 
-function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
+function EstimateReview({
+    shop,
+    estimate,
+    canRespond,
+    respondUrl,
+    waiverSigningUrl,
+    waiverLinkExpired,
+    requestWaiverUrl,
+}: Props) {
+    const emailInput = useRef<HTMLInputElement>(null);
     const form = useForm({
         signer_name: '',
+        customer_email: estimate.customerEmail ?? '',
         accepted: false,
         customer_note: '',
         decisions: estimate.items.map((item) => ({
@@ -80,8 +94,9 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                 : 'Approve the cards in this quote'}
                         </h1>
                         <p className="text-muted-foreground max-w-2xl">
-                            Hi {estimate.customerName}. Review the fee for each
-                            card. You can approve some cards and decline others.
+                            {responded
+                                ? `Hi ${estimate.customerName}. Keep this link for a copy of your quote and decisions.`
+                                : `Hi ${estimate.customerName}. Review the fee for each card. You can approve some cards and decline others.`}
                         </p>
                     </div>
                     <Badge variant={responded ? 'default' : 'secondary'}>
@@ -120,6 +135,38 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                 {formatDate(estimate.respondedAt)}. No payment
                                 has been taken.
                             </p>
+                            {waiverSigningUrl ? (
+                                <Button asChild className="mt-4">
+                                    <a href={waiverSigningUrl}>
+                                        Continue to service waiver{' '}
+                                        <ArrowRight />
+                                    </a>
+                                </Button>
+                            ) : requestWaiverUrl ? (
+                                <Form
+                                    method="post"
+                                    action={requestWaiverUrl}
+                                    className="mt-4"
+                                >
+                                    {({ processing }) => (
+                                        <Button disabled={processing}>
+                                            Continue to service waiver{' '}
+                                            <ArrowRight />
+                                        </Button>
+                                    )}
+                                </Form>
+                            ) : waiverLinkExpired ? (
+                                <p className="mt-2 text-sm">
+                                    Your waiver link has expired. Ask the shop
+                                    to renew it, then return here to sign.
+                                </p>
+                            ) : approved.length > 0 ? (
+                                <p className="mt-2 text-sm">
+                                    The shop will follow up about your approved
+                                    cards. Wait for mailing instructions before
+                                    sending them.
+                                </p>
+                            ) : null}
                         </div>
                     </div>
                 ) : null}
@@ -277,11 +324,17 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                         </h2>
                         {canRespond ? (
                             <form
+                                id="estimate-response"
                                 className="space-y-4"
                                 onSubmit={(event) => {
                                     event.preventDefault();
                                     form.post(respondUrl, {
                                         preserveScroll: true,
+                                        onError: (errors) => {
+                                            if (errors.customer_email) {
+                                                emailInput.current?.focus();
+                                            }
+                                        },
                                     });
                                 }}
                             >
@@ -307,6 +360,47 @@ function EstimateReview({ shop, estimate, canRespond, respondUrl }: Props) {
                                         }
                                         required
                                         maxLength={255}
+                                    />
+                                </FormField>
+                                <FormField
+                                    id="customer-email"
+                                    label={
+                                        estimate.customerEmail
+                                            ? 'Your email address'
+                                            : 'Your email address (required)'
+                                    }
+                                >
+                                    <Input
+                                        ref={emailInput}
+                                        id="customer-email"
+                                        name="customer_email"
+                                        type="email"
+                                        autoComplete="email"
+                                        required={!estimate.customerEmail}
+                                        readOnly={Boolean(
+                                            estimate.customerEmail,
+                                        )}
+                                        maxLength={255}
+                                        aria-invalid={Boolean(
+                                            errors.customer_email,
+                                        )}
+                                        aria-describedby={
+                                            errors.customer_email
+                                                ? 'customer-email-error'
+                                                : undefined
+                                        }
+                                        value={form.data.customer_email}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'customer_email',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                    <InputError
+                                        id="customer-email-error"
+                                        role="alert"
+                                        message={errors.customer_email}
                                     />
                                 </FormField>
                                 <FormField

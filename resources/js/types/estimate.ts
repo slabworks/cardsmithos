@@ -30,7 +30,7 @@ export type Estimate = {
     currency: string;
     taxBasisPoints: number;
     customerName: string;
-    customerEmail: string;
+    customerEmail: string | null;
     terms: string;
     publishedAt: string | null;
     expiresAt: string | null;
@@ -49,7 +49,12 @@ export type Estimate = {
 };
 
 export type EstimateWaiver = {
+    customerId: number | null;
     id: number;
+    isSigned: boolean;
+    isExpired: boolean;
+    shippingInstructionsSentAt: string | null;
+    signingUrl: string | null;
     signerName: string | null;
     signerEmail: string | null;
     cardCount: number;
@@ -60,7 +65,7 @@ export type EstimateSummary = {
     status: string;
     statusLabel: string;
     customerName: string;
-    customerEmail: string;
+    customerEmail: string | null;
     waiverId: number | null;
     inquiryId: number | null;
     cardsCount: number;

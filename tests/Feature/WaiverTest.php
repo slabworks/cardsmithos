@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\Waivers\ShippingInstructions;
 use App\Notifications\Waivers\ShippingInstructionsSent;
 use App\Notifications\Waivers\WaiverSigned;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\Mime\Email;
@@ -228,7 +229,7 @@ test('signing a waiver does not email shipping instructions when the shop turned
             ->where('waiver.shippingInstructionsSent', false));
 });
 
-test('signing a waiver does not email shipping instructions when the shop has no mailing address', function () {
+test('a shop with a missing mailing address is notified and can send shipping instructions after adding it', function () {
     Notification::fake();
 
     $owner = User::factory()->create();
@@ -244,11 +245,24 @@ test('signing a waiver does not email shipping instructions when the shop has no
         'agreed' => true,
     ])->assertRedirect();
 
-    Notification::assertSentTo($owner, WaiverSigned::class);
+    Notification::assertSentTo($owner, WaiverSigned::class, function (WaiverSigned $notification) use ($owner): bool {
+        $message = $notification->toMail($owner);
+        $body = strtolower(implode(' ', [...$message->introLines, ...$message->outroLines]));
+
+        return str_contains($body, 'mailing address') && str_contains($body, 'shipping instructions');
+    });
     Notification::assertNotSentTo($owner, ShippingInstructionsSent::class);
     Notification::assertSentOnDemandTimes(ShippingInstructions::class, 0);
 
     expect($waiver->fresh()->shipping_instructions_sent_at)->toBeNull();
+
+    $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])
+        ->patch(route('shop.mailing-address.update', $waiver->team), ['mailing_address' => '123 Repair Lane'])
+        ->assertSessionHasNoErrors();
+    $this->post(route('waivers.shipping-instructions', [$waiver->team, $waiver]))->assertRedirect();
+
+    Notification::assertSentOnDemand(ShippingInstructions::class, fn (ShippingInstructions $notice, array $channels, object $signer): bool => $signer->routes['mail'] === 'ash@pallet.town' && $notice->waiver->is($waiver));
+    expect($waiver->fresh()->shipping_instructions_sent_at)->not->toBeNull();
 });
 
 test('signing a waiver still emails shipping instructions when the shop has no owner', function () {
@@ -643,7 +657,7 @@ test('a teammate can email shipping instructions to the signer of a signed waive
             && $channels === ['mail']
             && $mail->subject === 'Ship your cards to Slabworks'
             && str_contains($lines, 'class="panel"')
-            && str_contains($lines, '123 Repair Lane<br>Toronto, ON M5V 1A1')
+            && str_contains($lines, "123 Repair Lane<br>\nToronto, ON M5V 1A1")
             && str_contains($html, 'class="panel"')
             && str_contains($html, '123 Repair Lane<br')
             && str_contains($lines, 'Shipping and insurance are supplied by you')
@@ -687,6 +701,34 @@ test('a signed waiver shows that shipping instructions have not been emailed', f
         ->assertInertia(fn (Assert $page) => $page
             ->component('waivers/show')
             ->where('waiver.shippingInstructionsSentAt', null));
+});
+
+test('each shipping confirmation shows the same destination as the customer instructions even after an address change', function () {
+    config(['queue.default' => 'database']);
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+    $firstAddress = "123 Repair Lane\nSuite 4\nKingston, ON K7L 1A1";
+    $secondAddress = "24 Restorer Road\nUnit 9\nToronto, ON M5V 1A1";
+    $settings = $team->settings();
+    $settings->update(['mailing_address' => $firstAddress]);
+    $waiver = ServiceWaiver::factory()->for($team)->signed()->create(['signer_email' => 'ash@example.com']);
+    $sendInstructions = route('waivers.shipping-instructions', [$team, $waiver]);
+
+    $this->actingAs($owner)->post($sendInstructions)->assertRedirect();
+    $settings->update(['mailing_address' => $secondAddress]);
+    $this->post($sendInstructions)->assertRedirect();
+    $this->artisan('queue:work', ['database', '--stop-when-empty' => true, '--sleep' => 0, '--memory' => 0])->assertSuccessful();
+
+    $messages = Mail::mailer('array')->getSymfonyTransport()->messages()
+        ->map(fn ($sent): Email => $sent->getOriginalMessage());
+    foreach ([$owner->email, $waiver->signer_email] as $recipient) {
+        $received = $messages->filter(fn (Email $message): bool => $message->getTo()[0]->getAddress() === $recipient)->values();
+        expect($received)->toHaveCount(2);
+        foreach ([$firstAddress, $secondAddress] as $index => $address) {
+            expect($received[$index]->getTextBody())->toContain($address);
+            expect($received[$index]->getHtmlBody())->toContain(...explode("\n", $address));
+        }
+    }
 });
 
 test('emailing shipping instructions again records the latest time', function () {

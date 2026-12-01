@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Submissions\StoreCardPhotos;
 use App\Enums\CustomerPhotoKind;
 use App\Http\Requests\StoreCardCustomerPhotoRequest;
 use App\Models\Card;
@@ -15,20 +16,16 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class CardCustomerPhotoController extends Controller
 {
-    public function store(StoreCardCustomerPhotoRequest $request, Team $current_team, Submission $submission, Card $card): RedirectResponse
+    public function store(StoreCardCustomerPhotoRequest $request, Team $current_team, Submission $submission, Card $card, StoreCardPhotos $storePhotos): RedirectResponse
     {
         Gate::authorize('update', $card);
 
         $kind = CustomerPhotoKind::from($request->validated('kind'));
 
-        /** @var list<UploadedFile> $photos */
+        /** @var array<array-key, UploadedFile> $photos */
         $photos = $request->file('photos', []);
 
-        foreach ($photos as $photo) {
-            $card->addMedia($photo)
-                ->withCustomProperties(['kind' => $kind->value])
-                ->toMediaCollection(Card::CUSTOMER_PHOTOS_COLLECTION);
-        }
+        $storePhotos->handle($card, array_values($photos), $request->validated('upload_ids', []), $kind);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Portal photos uploaded.')]);
 

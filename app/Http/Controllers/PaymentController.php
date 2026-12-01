@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Currency;
 use App\Enums\PaymentMethod;
 use App\Http\Requests\StorePaymentRequest;
 use App\Http\Requests\UpdatePaymentRequest;
@@ -50,7 +51,14 @@ class PaymentController extends Controller
         Gate::authorize('viewAny', Payment::class);
 
         $filters = $this->filters($request);
-        $query = $this->filteredPayments($current_team, $filters);
+        $shopCurrency = $current_team->businessSettings->currency ?? Currency::Usd;
+        $currencies = $current_team->estimates()->whereHas('submission.payments')
+            ->where('currency', '!=', $shopCurrency)->distinct()->orderBy('currency')->toBase()->pluck('currency')->prepend($shopCurrency->value);
+        $requestedCurrency = $request->query('currency');
+        $currency = is_string($requestedCurrency) && $currencies->containsStrict($requestedCurrency)
+            ? Currency::from($requestedCurrency)
+            : $shopCurrency;
+        $query = $this->filteredPayments($current_team, $filters)->inCurrency($current_team, $currency);
         $byMethod = $this->totalsByMethod(clone $query);
         $count = array_sum(array_column($byMethod, 'count'));
 
@@ -73,6 +81,7 @@ class PaymentController extends Controller
             'hasAny' => $count > 0 || $this->teamHasPayments($current_team),
             'filters' => [
                 'period' => $filters['period'],
+                'currency' => $currency->value,
                 'from' => $filters['from']?->toDateString(),
                 'to' => $filters['to']?->toDateString(),
                 'method' => $filters['method']?->value,
@@ -82,7 +91,9 @@ class PaymentController extends Controller
             ],
             'periods' => $this->periodOptions(),
             'methods' => PaymentMethod::options(),
-            'currency' => $current_team->businessSettings?->currency->value ?? 'USD',
+            'currency' => $currency->value,
+            'currencies' => $currencies,
+            'shopCurrency' => $shopCurrency->value,
         ]);
     }
 
@@ -263,10 +274,9 @@ class PaymentController extends Controller
                 ->leftJoin('submissions', 'submissions.id', '=', 'payments.submission_id')
                 ->leftJoin('customers', 'customers.id', '=', 'submissions.customer_id'))
             ->where('payments.team_id', $team->id)
-            ->when($filters['from'] && $filters['to'], fn (Builder $query) => $query->whereBetween('payments.paid_at', [
-                $filters['from']->toDateString(),
-                $filters['to']->toDateString(),
-            ]))
+            ->when($filters['from'] && $filters['to'], fn (Builder $query) => $query
+                ->where('payments.paid_at', '>=', $filters['from']->toDateString())
+                ->where('payments.paid_at', '<', $filters['to']->copy()->addDay()->toDateString()))
             ->when($filters['method'], fn (Builder $query) => $query->where('payments.method', $filters['method']))
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $inner) use ($search) {

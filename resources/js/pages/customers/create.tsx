@@ -4,14 +4,20 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { create, index, store } from '@/routes/customers';
+import { create as createSubmission } from '@/routes/submissions';
 import type { Option } from '@/types';
 
 type Props = {
+    forSubmission: boolean;
     platforms: Option[];
     referralSources: Option[];
 };
 
-export default function CustomersCreate({ platforms, referralSources }: Props) {
+export default function CustomersCreate({
+    platforms,
+    referralSources,
+    forSubmission,
+}: Props) {
     const slug = useCurrentTeamSlug();
 
     return (
@@ -27,6 +33,13 @@ export default function CustomersCreate({ platforms, referralSources }: Props) {
                 <Form {...store.form(slug)} className="max-w-2xl space-y-8">
                     {({ errors, processing }) => (
                         <>
+                            {forSubmission && (
+                                <input
+                                    type="hidden"
+                                    name="next"
+                                    value="submission"
+                                />
+                            )}
                             <CustomerFormFields
                                 platforms={platforms}
                                 referralSources={referralSources}
@@ -34,10 +47,20 @@ export default function CustomersCreate({ platforms, referralSources }: Props) {
                             />
                             <div className="flex items-center gap-2">
                                 <Button type="submit" disabled={processing}>
-                                    Create customer
+                                    {forSubmission
+                                        ? 'Save and continue intake'
+                                        : 'Create customer'}
                                 </Button>
                                 <Button variant="ghost" asChild>
-                                    <Link href={index(slug)}>Cancel</Link>
+                                    <Link
+                                        href={
+                                            forSubmission
+                                                ? createSubmission(slug)
+                                                : index(slug)
+                                        }
+                                    >
+                                        Cancel
+                                    </Link>
                                 </Button>
                             </div>
                         </>

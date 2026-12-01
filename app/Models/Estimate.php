@@ -7,11 +7,13 @@ use App\Enums\EstimateDecision;
 use App\Enums\EstimateStatus;
 use Database\Factories\EstimateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -26,7 +28,7 @@ use Illuminate\Support\Str;
  * @property Currency $currency
  * @property int $tax_basis_points
  * @property string $customer_name
- * @property string $customer_email
+ * @property string|null $customer_email
  * @property string $terms
  * @property Carbon|null $published_at
  * @property Carbon|null $expires_at
@@ -40,6 +42,7 @@ use Illuminate\Support\Str;
  * @property int|null $approved_total_cents
  * @property-read Team $team
  * @property-read ServiceWaiver|null $waiver
+ * @property-read Submission|null $submission
  * @property-read Inquiry|null $inquiry
  * @property-read User|null $creator
  * @property-read Collection<int, EstimateItem> $items
@@ -115,6 +118,41 @@ class Estimate extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** @return HasOne<Submission, $this> */
+    public function submission(): HasOne
+    {
+        return $this->hasOne(Submission::class);
+    }
+
+    public function needsIntakeWaiver(): bool
+    {
+        return filled($this->customer_email) && $this->service_waiver_id === null && $this->status === EstimateStatus::Responded
+            && ($this->inquiry_id === null || ! Inquiry::enabled());
+    }
+
+    public function intakeWaiverForEmail(): ?ServiceWaiver
+    {
+        $email = $this->customer_email;
+        if ($this->status !== EstimateStatus::Responded || $this->service_waiver_id === null
+            || $email === null || ! filter_var($email, FILTER_VALIDATE_EMAIL)
+            || ! $this->items()->where('decision', EstimateDecision::Approved)->exists() || $this->submission()->exists()) {
+            return null;
+        }
+
+        return $this->waiver()->where('team_id', $this->team_id)
+            ->whereNull('signed_at')->where('expires_at', '>', now())
+            ->whereIn('customer_id', Customer::query()->select('id')->where('team_id', $this->team_id)->matchingEmail($email))
+            ->first();
+    }
+
+    /** @return Builder<ServiceWaiver> */
+    public function matchingIntakeWaivers(): Builder
+    {
+        return ServiceWaiver::query()->where('team_id', $this->team_id)
+            ->whereNotNull('signed_at')->whereRelation('customer', 'team_id', $this->team_id)
+            ->whereRaw('LOWER(TRIM(signer_email)) = ?', [mb_strtolower(trim((string) $this->customer_email))]);
     }
 
     /** @return HasMany<EstimateItem, $this> */

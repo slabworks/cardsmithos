@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Customer;
 use App\Models\Submission;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('a teammate can issue a new portal link and the old one stops working', function () {
     $user = User::factory()->create();
@@ -42,4 +44,44 @@ test('a submission from another shop cannot have its portal link reissued', func
         ->assertNotFound();
 
     expect($foreign->fresh()->portal_token)->toBe($token);
+});
+
+test('transferring a submission revokes the previous customer link and gives the new customer a working portal', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    $newCustomer = Customer::factory()->for($team)->create();
+    $originalUrl = $submission->portalUrl();
+
+    $this->actingAs($user)
+        ->patch(route('submissions.update', [$team, $submission]), ['customer_id' => $newCustomer->id])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    auth()->logout();
+    $this->get($originalUrl)->assertNotFound();
+    $this->get($submission->refresh()->portalUrl())
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submission.id', $submission->id)
+            ->where('customer.name', $newCustomer->name));
+});
+
+test('saving submission details for the same customer keeps their shared link working', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    $sharedUrl = $submission->portalUrl();
+
+    $this->actingAs($user)
+        ->patch(route('submissions.update', [$team, $submission]), [
+            'customer_id' => $submission->customer_id,
+            'notes' => 'Packaging received.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('submissions', ['id' => $submission->id, 'notes' => 'Packaging received.']);
+    auth()->logout();
+    $this->get($sharedUrl)->assertOk();
 });

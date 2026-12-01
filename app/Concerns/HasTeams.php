@@ -96,9 +96,9 @@ trait HasTeams
     /**
      * Determine if the user belongs to the given team.
      */
-    public function belongsToTeam(Team $team): bool
+    public function belongsToTeam(?Team $team): bool
     {
-        return $this->teams()->where('teams.id', $team->id)->exists();
+        return $team !== null && $this->teams()->where('teams.id', $team->id)->exists();
     }
 
     /**
@@ -181,7 +181,6 @@ trait HasTeams
             canRemoveMember: $role?->hasPermission(TeamPermission::RemoveMember) ?? false,
             canCreateInvitation: $role?->hasPermission(TeamPermission::CreateInvitation) ?? false,
             canCancelInvitation: $role?->hasPermission(TeamPermission::CancelInvitation) ?? false,
-            canManageBilling: $role?->hasPermission(TeamPermission::ManageBilling) ?? false,
         );
     }
 

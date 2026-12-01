@@ -118,7 +118,11 @@ export default function CardFormFields({
         minutesFromSeconds(card?.restoration_time),
     );
     const [manualFee, setManualFee] = useState(
-        card?.fee_is_manual ? (card.estimated_fee ?? '') : '',
+        card &&
+            (card.fee_is_manual ||
+                (shop.hourlyRate === null && shop.defaultFixedRate === null))
+            ? (card.estimated_fee ?? '')
+            : '',
     );
 
     const searchable = catalogGames.includes(tcg);
@@ -167,10 +171,15 @@ export default function CardFormFields({
         return () => window.clearTimeout(handle);
     }, [name, tcg, searchable, catalogCardId, slug]);
 
-    const hourly = Number(shop.hourlyRate ?? 0);
-    const flat = Number(shop.defaultFixedRate ?? 0);
     const computedFee =
-        rateType === 'hourly' ? (Number(minutes || 0) / 60) * hourly : flat;
+        rateType === 'hourly'
+            ? shop.hourlyRate !== null && minutes !== ''
+                ? (Number(minutes) / 60) * Number(shop.hourlyRate)
+                : null
+            : shop.defaultFixedRate === null
+              ? null
+              : Number(shop.defaultFixedRate);
+    const defaultFee = card?.quotedFee ?? computedFee;
 
     return (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -419,12 +428,16 @@ export default function CardFormFields({
 
                 <FormField
                     id="card-fee"
-                    label="Fee"
+                    label={`Fee (${shop.currency})`}
                     error={errors.estimated_fee}
                     hint={
-                        manualFee === ''
-                            ? `Leave blank to use the shop rate: ${formatMoney(computedFee, shop.currency)}`
-                            : 'Manual fee — the shop rate is ignored.'
+                        card?.quotedFee != null
+                            ? `Approved fee ${formatMoney(card.quotedFee, shop.currency)}. Clear the field to use it.`
+                            : manualFee !== ''
+                              ? 'Uses the entered amount.'
+                              : computedFee !== null
+                                ? `Shop rate applies when blank (${formatMoney(computedFee, shop.currency)}).`
+                                : `Enter a fee in ${shop.currency} or leave it unpriced.`
                     }
                 >
                     <Input
@@ -436,13 +449,17 @@ export default function CardFormFields({
                         inputMode="decimal"
                         value={manualFee}
                         onChange={(event) => setManualFee(event.target.value)}
-                        placeholder={computedFee.toFixed(2)}
+                        placeholder={
+                            defaultFee === null
+                                ? undefined
+                                : Number(defaultFee).toFixed(2)
+                        }
                     />
                 </FormField>
 
                 <FormField
                     id="card-declared-value"
-                    label="Declared value"
+                    label={`Declared value (${shop.currency})`}
                     error={errors.declared_value}
                     hint="What the customer says the card is worth. Stays off the bill."
                 >

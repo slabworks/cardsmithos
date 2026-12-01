@@ -18,7 +18,9 @@ class StoreEstimateRequest extends FormRequest
         }
 
         return [
-            'service_waiver_id' => ['required', 'integer', Rule::exists('service_waivers', 'id')->where('team_id', $team->id)],
+            'service_waiver_id' => ['nullable', 'integer', Rule::exists('service_waivers', 'id')->where('team_id', $team->id)],
+            'customer_name' => [Rule::excludeIf($this->filled('service_waiver_id')), 'required', 'string', 'max:255'],
+            'customer_email' => [Rule::excludeIf($this->filled('service_waiver_id')), 'nullable', 'email', 'max:255'],
             'import_cards' => ['boolean'],
         ];
     }

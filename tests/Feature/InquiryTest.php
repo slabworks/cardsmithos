@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    config(['cardsmithos.inquiries.enabled' => true]);
+});
+
 test('a guest can submit catalog cards and separate damage photos without creating a customer', function () {
     Storage::fake('s3');
     config(['media-library.disk_name' => 's3']);
@@ -230,12 +234,12 @@ test('review shows catalog images and damage photos on the correct cards', funct
     Storage::disk('s3')->assertExists($photo->getPathRelativeToRoot());
 });
 
-test('expired shops cannot review inquiries', function () {
+test('shops can review inquiries a year after signing up', function () {
     $user = User::factory()->create();
-    $user->currentTeam->update(['trial_ends_at' => now()->subDay()]);
+    $this->travel(1)->years();
     $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
 
-    $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $inquiry]))->assertRedirect(route('billing.show', $user->currentTeam));
+    $this->actingAs($user)->get(route('inquiries.show', [$user->currentTeam, $inquiry]))->assertOk();
 });
 
 test('a customer from another shop cannot be selected when confirming', function () {

@@ -1,19 +1,17 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import {
-    ArrowRight,
     FileSignature,
     Layers,
     Package,
     Plus,
     Receipt,
+    Search,
     TrendingUp,
     Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
-import EmptyState from '@/components/empty-state';
-import Heading from '@/components/heading';
 import PendingInvitationsModal from '@/components/pending-invitations-modal';
 import RevenueProjectionChart, {
     type RevenueProjection,
@@ -21,8 +19,6 @@ import RevenueProjectionChart, {
 import SubmissionProfitWidget, {
     type SubmissionProfit,
 } from '@/components/submission-profit-widget';
-import SubmissionsTable from '@/components/submissions/submissions-table';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Card as CardPanel,
@@ -32,24 +28,21 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
+import { Input } from '@/components/ui/input';
+import { index as cards } from '@/routes/cards';
 import { formatMoney } from '@/lib/format';
 import { dashboard } from '@/routes';
-import { show as billing } from '@/routes/billing';
 import { index as customers } from '@/routes/customers';
 import { index as expenses } from '@/routes/expenses';
+import { create as createEstimate } from '@/routes/estimates';
 import { index as payments } from '@/routes/payments';
-import { create, index } from '@/routes/submissions';
+import { index } from '@/routes/submissions';
 import { index as waivers } from '@/routes/waivers';
-import type {
-    DashboardInvitation,
-    DashboardStats,
-    SubmissionSummary,
-} from '@/types';
+import type { DashboardInvitation, DashboardStats } from '@/types';
 
 type Props = {
     pendingInvitations?: DashboardInvitation[];
     stats: DashboardStats;
-    recentSubmissions: SubmissionSummary[];
     currency: string;
     revenueProjection: RevenueProjection;
     submissionProfit: SubmissionProfit;
@@ -90,28 +83,14 @@ function StatCard({
 export default function Dashboard({
     pendingInvitations = [],
     stats,
-    recentSubmissions,
     currency,
     revenueProjection,
     submissionProfit,
 }: Props) {
     const slug = useCurrentTeamSlug();
-    const { billing: billingState } = usePage().props;
     const [showInvitations, setShowInvitations] = useState(
         pendingInvitations.length > 0,
     );
-
-    const trialDaysLeft =
-        billingState?.onTrial && billingState.trialEndsAt
-            ? Math.max(
-                  0,
-                  Math.ceil(
-                      (new Date(billingState.trialEndsAt).getTime() -
-                          Date.now()) /
-                          86_400_000,
-                  ),
-              )
-            : null;
 
     return (
         <>
@@ -122,52 +101,51 @@ export default function Dashboard({
                 onOpenChange={setShowInvitations}
             />
 
-            <div className="flex flex-col gap-6 p-4 md:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <Heading
-                        title="Dashboard"
-                        description="What's on the bench right now."
-                    />
-                    <Button asChild>
-                        <Link href={create(slug)}>
-                            <Plus /> New submission
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="sr-only">Dashboard</h1>
+                    <Form
+                        {...index.form(slug)}
+                        role="search"
+                        className="relative max-w-2xl min-w-0 flex-1 basis-72"
+                    >
+                        <Input
+                            type="search"
+                            name="search"
+                            maxLength={255}
+                            aria-label="Find a submission"
+                            placeholder="Submission #, customer, card, or tracking"
+                            className="h-10 pr-11"
+                        />
+                        <Button
+                            type="submit"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Search submissions"
+                            className="absolute top-1/2 right-0.5 -translate-y-1/2"
+                        >
+                            <Search aria-hidden="true" />
+                        </Button>
+                    </Form>
+                    <Button asChild size="lg">
+                        <Link href={createEstimate(slug)}>
+                            <Plus /> New estimate
                         </Link>
                     </Button>
-                </div>
-
-                {trialDaysLeft !== null ? (
-                    <Alert>
-                        <AlertTitle>
-                            {trialDaysLeft === 0
-                                ? 'Your trial ends today'
-                                : `${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left in your free trial`}
-                        </AlertTitle>
-                        <AlertDescription>
-                            <span>
-                                Subscribe any time to keep access after the
-                                trial.{' '}
-                                <Link
-                                    href={billing(slug)}
-                                    className="underline underline-offset-4"
-                                >
-                                    Manage billing
-                                </Link>
-                            </span>
-                        </AlertDescription>
-                    </Alert>
-                ) : null}
+                </header>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <StatCard
                         label="Open submissions"
                         value={stats.openSubmissions}
                         icon={Package}
-                        href={index(slug)}
+                        href={index(slug, { query: { status: 'open' } })}
                     />
                     <StatCard
                         label="Cards in progress"
                         value={stats.cardsInProgress}
                         icon={Layers}
+                        href={cards(slug, { query: { status: 'in_progress' } })}
                     />
                     <StatCard
                         label="Awaiting waiver"
@@ -176,7 +154,7 @@ export default function Dashboard({
                         href={waivers(slug, { query: { status: 'unsigned' } })}
                     />
                     <StatCard
-                        label="Revenue this month"
+                        label={`Revenue this month (${currency})`}
                         value={formatMoney(stats.revenueThisMonth, currency)}
                         icon={TrendingUp}
                         href={payments(slug)}
@@ -200,8 +178,8 @@ export default function Dashboard({
                         <div className="space-y-1">
                             <CardTitle>Projected monthly revenue</CardTitle>
                             <CardDescription>
-                                Net revenue collected this month, projected at
-                                the current daily pace.
+                                Net revenue collected in {currency} this month,
+                                projected at the current daily pace.
                             </CardDescription>
                         </div>
                         <div className="text-left sm:text-right">
@@ -239,36 +217,6 @@ export default function Dashboard({
                     currency={currency}
                     slug={slug}
                 />
-
-                <section className="space-y-3">
-                    <div className="flex items-center justify-between">
-                        <Heading variant="small" title="Recent submissions" />
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={index(slug)}>
-                                View all <ArrowRight />
-                            </Link>
-                        </Button>
-                    </div>
-                    {recentSubmissions.length === 0 ? (
-                        <EmptyState
-                            icon={Package}
-                            title="Nothing on the bench"
-                            description="Create a submission when a customer sends cards in."
-                            action={
-                                <Button asChild>
-                                    <Link href={create(slug)}>
-                                        <Plus /> New submission
-                                    </Link>
-                                </Button>
-                            }
-                        />
-                    ) : (
-                        <SubmissionsTable
-                            submissions={recentSubmissions}
-                            slug={slug}
-                        />
-                    )}
-                </section>
             </div>
         </>
     );

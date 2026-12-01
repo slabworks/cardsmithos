@@ -24,51 +24,7 @@ class TeamFactory extends Factory
             'name' => $name,
             'slug' => Str::slug($name),
             'is_personal' => false,
-            'trial_ends_at' => now()->addDays(config('cardsmithos.billing.trial_days')),
         ];
-    }
-
-    /**
-     * Indicate that the team's card-free trial has lapsed with no subscription.
-     */
-    public function trialExpired(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'trial_ends_at' => now()->subDay(),
-        ]);
-    }
-
-    /**
-     * Indicate that the team has an active Stripe subscription.
-     */
-    public function subscribed(): static
-    {
-        return $this->trialExpired()->afterCreating(function (Team $team) {
-            $team->subscriptions()->create([
-                'type' => 'default',
-                'stripe_id' => 'sub_'.Str::random(14),
-                'stripe_status' => 'active',
-                'stripe_price' => config('cardsmithos.billing.price_id'),
-                'quantity' => 1,
-            ]);
-        });
-    }
-
-    /**
-     * Indicate that the team's subscription has lapsed.
-     */
-    public function subscriptionCanceled(): static
-    {
-        return $this->trialExpired()->afterCreating(function (Team $team) {
-            $team->subscriptions()->create([
-                'type' => 'default',
-                'stripe_id' => 'sub_'.Str::random(14),
-                'stripe_status' => 'canceled',
-                'stripe_price' => config('cardsmithos.billing.price_id'),
-                'quantity' => 1,
-                'ends_at' => now()->subDay(),
-            ]);
-        });
     }
 
     /**

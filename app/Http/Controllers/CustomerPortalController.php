@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ShipmentDirection;
 use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Models\Card;
+use App\Models\Shipment;
 use App\Models\Submission;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,11 +36,24 @@ class CustomerPortalController extends Controller
                 'name' => $submission->customer->name,
             ],
             'submission' => [
+                'id' => $submission->id,
                 'status' => $submission->status->value,
                 'statusLabel' => $submission->status->label(),
                 'statusColor' => $submission->status->color(),
                 'createdAt' => $submission->created_at?->toISOString(),
             ],
+            'returns' => $submission->shipments()
+                ->where('direction', ShipmentDirection::Outbound)
+                ->where('shipped_at', '<', today()->addDay()->toDateString())
+                ->orderByDesc('shipped_at')
+                ->orderByDesc('id')
+                ->get(['id', 'shipped_at', 'carrier', 'tracking_number'])
+                ->map(fn (Shipment $shipment) => [
+                    'id' => $shipment->id,
+                    'shippedOn' => $shipment->shipped_at?->toDateString(),
+                    'carrier' => $shipment->carrier?->label(),
+                    'trackingNumber' => $shipment->tracking_number,
+                ]),
             'cards' => $submission->cards
                 ->map(fn (Card $card) => $this->portalCardPayload($card))
                 ->values(),

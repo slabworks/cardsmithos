@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View as ViewContract;
-use Laravel\Cashier\Cashier;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,7 +29,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        $this->configureBilling();
         $this->configureRouteBindings();
         $this->configureSeo();
     }
@@ -55,14 +53,6 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
-    }
-
-    /**
-     * The team (shop) is the Stripe customer, not the individual user.
-     */
-    protected function configureBilling(): void
-    {
-        Cashier::useCustomerModel(Team::class);
     }
 
     /**

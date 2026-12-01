@@ -93,6 +93,16 @@ test('a teammate can create a customer', function () {
         ->and($customer->address_country)->toBe('JP');
 });
 
+test('a customer created from intake returns to the submission with that customer selected', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+
+    $response = $this->actingAs($user)->post(route('customers.store', $team), ['name' => 'Gary Oak', 'next' => 'submission']);
+
+    $customer = $team->customers()->where('name', 'Gary Oak')->firstOrFail();
+    $response->assertRedirect(route('submissions.create', [$team, 'customer' => $customer->id]));
+});
+
 test('customer phone and address are stored encrypted and still shown', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;
@@ -346,15 +356,15 @@ test('a user outside the shop cannot list its customers', function () {
         ->assertForbidden();
 });
 
-test('a shop with a lapsed trial cannot create customers', function () {
+test('shops can keep adding customers a year after signing up', function () {
     $owner = User::factory()->create();
-    $team = Team::factory()->trialExpired()->create();
-    $team->members()->attach($owner, ['role' => 'owner']);
-    $owner->switchTeam($team);
+    $team = $owner->currentTeam;
+
+    $this->travel(1)->years();
 
     $this->actingAs($owner)
-        ->post(route('customers.store', $team), ['name' => 'Blocked'])
-        ->assertRedirect(route('billing.show', $team));
+        ->post(route('customers.store', $team), ['name' => 'New customer'])
+        ->assertSessionHasNoErrors();
 
-    $this->assertDatabaseMissing('customers', ['name' => 'Blocked']);
+    $this->assertDatabaseHas('customers', ['team_id' => $team->id, 'name' => 'New customer']);
 });

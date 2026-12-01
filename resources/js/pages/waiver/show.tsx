@@ -33,6 +33,9 @@ type Props = {
         agreementText: string;
     };
     shop: { name: string; contactEmail: string | null };
+    suggestedCards: WaiverCard[];
+    inquiryContact: { name: string; email: string } | null;
+    estimateContact: { name: string; email: string } | null;
     customer: { name: string; email: string | null } | null;
     signUrl: string | null;
     searchUrl: string | null;
@@ -44,11 +47,15 @@ export default function WaiverShow({
     waiver,
     shop,
     customer,
+    inquiryContact,
+    estimateContact,
+    suggestedCards,
     signUrl,
     searchUrl,
     tcgs,
     catalogGames,
 }: Props) {
+    const contact = estimateContact ?? customer ?? inquiryContact;
     return (
         <>
             <Head title={`Service waiver — ${shop.name}`} />
@@ -68,7 +75,7 @@ export default function WaiverShow({
                             {formatDate(waiver.signedAt)}.{' '}
                             {waiver.shippingInstructionsSent
                                 ? 'Shipping instructions and a package slip were emailed to you.'
-                                : `You're all set — ${shop.name} can begin work.`}
+                                : `${shop.name} has your signed waiver. Contact the shop to arrange delivery of your cards.`}
                         </AlertDescription>
                     </Alert>
                 ) : waiver.isExpired ? (
@@ -133,6 +140,7 @@ export default function WaiverShow({
                                     <>
                                         {searchUrl ? (
                                             <WaiverCardRoster
+                                                suggestedCards={suggestedCards}
                                                 searchUrl={searchUrl}
                                                 tcgs={tcgs}
                                                 catalogGames={catalogGames}
@@ -155,7 +163,7 @@ export default function WaiverShow({
                                                     required
                                                     autoComplete="name"
                                                     defaultValue={
-                                                        customer?.name ?? ''
+                                                        contact?.name ?? ''
                                                     }
                                                 />
                                             </FormField>
@@ -171,7 +179,7 @@ export default function WaiverShow({
                                                     required
                                                     autoComplete="email"
                                                     defaultValue={
-                                                        customer?.email ?? ''
+                                                        contact?.email ?? ''
                                                     }
                                                 />
                                             </FormField>

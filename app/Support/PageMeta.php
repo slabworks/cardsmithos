@@ -139,7 +139,7 @@ final class PageMeta
                         'description' => $description,
                         'offers' => [
                             '@type' => 'Offer',
-                            'price' => '29.00',
+                            'price' => '0.00',
                             'priceCurrency' => 'USD',
                         ],
                     ],

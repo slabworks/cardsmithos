@@ -34,10 +34,14 @@ class StoreShipmentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'amount' => $this->filled('amount') ? $this->input('amount') : 0,
-            'address_country' => $this->filled('address_country') ? strtoupper((string) $this->input('address_country')) : null,
-        ]);
+        if ($this->has('amount') && ! $this->filled('amount')) {
+            $this->merge(['amount' => 0]);
+        }
+
+        $country = $this->input('address_country');
+        if (is_string($country)) {
+            $this->merge(['address_country' => strtoupper($country)]);
+        }
 
         if ($this->has('carrier') && ! $this->filled('carrier')) {
             $this->merge(['carrier' => null]);

@@ -18,7 +18,7 @@ test('the home page includes default seo tags and branding assets', function () 
         ->assertSee('property="og:image:height" content="630"', false)
         ->assertSee('name="twitter:card" content="summary_large_image"', false)
         ->assertSee('"@type":"SoftwareApplication"', false)
-        ->assertSee('"price":"29.00"', false)
+        ->assertSee('"price":"0.00"', false)
         ->assertSee('/favicon.ico', false)
         ->assertSee('type="image/png"', false)
         ->assertSee('/apple-touch-icon.png', false);

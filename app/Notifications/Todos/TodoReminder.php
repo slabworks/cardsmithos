@@ -30,6 +30,11 @@ class TodoReminder extends Notification implements ShouldQueue
         return ['mail'];
     }
 
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return Todo::enabled();
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $todo = $this->todo->loadMissing('team');

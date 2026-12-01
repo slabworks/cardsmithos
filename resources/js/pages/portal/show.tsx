@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Layers, MessageCircle } from 'lucide-react';
+import { Layers, MessageCircle, Truck } from 'lucide-react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import CardPhotoMarkOverlay from '@/components/submissions/card-photo-mark-overlay';
@@ -37,11 +37,18 @@ type Props = {
     shop: { name: string; contactEmail: string | null };
     customer: { name: string };
     submission: {
+        id: number;
         status: string;
         statusLabel: string;
         statusColor: StatusColor;
         createdAt: string | null;
     };
+    returns: {
+        id: number;
+        shippedOn: string;
+        carrier: string | null;
+        trackingNumber: string | null;
+    }[];
     cards: PortalCard[];
 };
 
@@ -56,6 +63,7 @@ export default function PortalShow({
     shop,
     customer,
     submission,
+    returns,
     cards,
 }: Props) {
     return (
@@ -64,7 +72,9 @@ export default function PortalShow({
 
             <div className="flex flex-col gap-8">
                 <div className="space-y-3">
-                    <p className="text-muted-foreground text-sm">{shop.name}</p>
+                    <p className="text-muted-foreground text-sm">
+                        {shop.name} · Submission #{submission.id}
+                    </p>
                     <Heading
                         title={`Hi ${firstName(customer.name)}`}
                         description={`Progress on the cards you sent in${submission.createdAt ? ` on ${formatDate(submission.createdAt)}` : ''}.`}
@@ -73,6 +83,40 @@ export default function PortalShow({
                         {submission.statusLabel}
                     </StatusBadge>
                 </div>
+
+                {returns.length > 0 && (
+                    <section
+                        aria-label="Return shipping"
+                        className="bg-card space-y-3 rounded-xl border p-5"
+                    >
+                        <h2 className="flex items-center gap-2 font-semibold">
+                            <Truck className="size-5" /> Return shipping
+                        </h2>
+                        <ul className="divide-y">
+                            {returns.map((shipment) => (
+                                <li
+                                    key={shipment.id}
+                                    className="space-y-1 py-2 text-sm"
+                                >
+                                    <p>
+                                        Shipped {formatDate(shipment.shippedOn)}
+                                        {shipment.carrier
+                                            ? ` with ${shipment.carrier}`
+                                            : ''}
+                                    </p>
+                                    {shipment.trackingNumber && (
+                                        <p className="text-muted-foreground break-all">
+                                            Tracking{' '}
+                                            <span className="text-foreground font-mono select-all">
+                                                {shipment.trackingNumber}
+                                            </span>
+                                        </p>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 {cards.length === 0 ? (
                     <EmptyState

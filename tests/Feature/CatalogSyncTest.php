@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use League\Flysystem\UnableToWriteFile;
+
+beforeEach(function () {
+    config(['services.scrydex.images' => true]);
+});
 
 test('the catalog import keeps english and japanese cards and stores each front image once', function () {
     $catalog = [
@@ -76,7 +81,6 @@ test('a missing card image lets the import finish the set', function () {
         ],
     ];
 
-    config(['services.scrydex.images' => true]);
     Http::fake([$missingImage => Http::response('Could not fetch the image', 404)]);
     fakeCatalogSync($catalog);
 
@@ -86,6 +90,44 @@ test('a missing card image lets the import finish the set', function () {
     Storage::disk('s3')->assertMissing('catalog/one_piece/OP01-001');
     Storage::disk('s3')->assertExists('catalog/one_piece/OP01-002');
     expect(CatalogSet::query()->where('external_id', 'OP01')->value('synced_at'))->not->toBeNull();
+});
+
+test('cards without front artwork are imported without downloading their back image', function () {
+    $backOnly = catalogCard('OP01-001', 'Luffy');
+    $backOnly['images'][0]['type'] = 'back';
+    $noArtwork = catalogCard('OP01-002', 'Law');
+    unset($noArtwork['images']);
+    $catalog = ['one_piece' => [
+        'sets' => [catalogExpansion('OP01', 'Romance Dawn', 'EN', 2)],
+        'cards' => ['OP01' => [$backOnly, $noArtwork]],
+    ]];
+    $log = fakeCatalogSync($catalog);
+
+    $this->artisan('catalog:sync')->assertSuccessful();
+
+    expect(CatalogCard::query()->whereNull('image_path')->count())->toBe(2)
+        ->and(CatalogSet::query()->sole()->synced_at)->not->toBeNull()
+        ->and(catalogUrlCount($log, 'images.scrydex.com'))->toBe(0);
+    Storage::disk('s3')->assertEmpty();
+});
+
+test('the manual sync retries rate-limited artwork and stores the successful response', function () {
+    $card = catalogCard('OP01-001', 'Luffy');
+    $catalog = ['one_piece' => [
+        'sets' => [catalogExpansion('OP01', 'Romance Dawn', 'EN', 1)],
+        'cards' => ['OP01' => [$card]],
+    ]];
+    Http::fake([$card['images'][0]['large'] => Http::sequence()
+        ->push('Too many requests', 429)
+        ->push('recovered-image', 200, ['Content-Type' => 'image/jpeg'])]);
+    fakeCatalogSync($catalog);
+
+    $this->artisan('catalog:sync')->assertSuccessful();
+
+    $path = 'catalog/one_piece/OP01-001';
+    $this->assertDatabaseHas(CatalogCard::class, ['external_id' => 'OP01-001', 'image_path' => $path]);
+    expect(Storage::disk('s3')->get($path))->toBe('recovered-image')
+        ->and(CatalogSet::query()->sole()->synced_at)->not->toBeNull();
 });
 
 test('disabling scrydex images skips image downloads', function () {
@@ -107,6 +149,33 @@ test('disabling scrydex images skips image downloads', function () {
     expect(CatalogCard::query()->where('external_id', 'base1-4')->value('image_path'))->toBeNull()
         ->and(catalogUrlCount($log, 'images.scrydex.com'))->toBe(0)
         ->and(Storage::disk('s3')->exists('catalog/pokemon/base1-4'))->toBeFalse();
+});
+
+test('a failed image write leaves the set open for the next manual sync', function () {
+    $catalog = ['one_piece' => [
+        'sets' => [catalogExpansion('OP01', 'Romance Dawn', 'EN', 2)],
+        'cards' => ['OP01' => [catalogCard('OP01-001', 'Luffy'), catalogCard('OP01-002', 'Law')]],
+    ]];
+    $log = fakeCatalogSync($catalog);
+    $disk = Storage::disk('s3');
+    $path = 'catalog/one_piece/OP01-002';
+    // A directory at the file path makes the fake disk reject this write.
+    $disk->makeDirectory($path);
+
+    expect(fn () => $this->artisan('catalog:sync')->run())->toThrow(UnableToWriteFile::class);
+
+    $this->assertDatabaseHas(CatalogSet::class, ['external_id' => 'OP01', 'synced_at' => null]);
+    $this->assertDatabaseHas(CatalogCard::class, ['external_id' => 'OP01-002', 'image_path' => null]);
+    $disk->assertExists('catalog/one_piece/OP01-001');
+
+    $disk->deleteDirectory($path);
+    $this->artisan('catalog:sync')->assertSuccessful();
+
+    $disk->assertExists($path);
+    $this->assertDatabaseHas(CatalogCard::class, ['external_id' => 'OP01-002', 'image_path' => $path]);
+    expect(CatalogCard::query()->count())->toBe(2)
+        ->and(CatalogSet::query()->sole()->synced_at)->not->toBeNull()
+        ->and(catalogUrlCount($log, '/OP01-001/large'))->toBe(1);
 });
 
 test('a later run skips an unchanged set and imports a new one', function () {
@@ -141,6 +210,32 @@ test('a later run skips an unchanged set and imports a new one', function () {
         ->and(catalogUrlCount($log, '/base1-4/large'))->toBe($imageRequests)
         ->and(CatalogCard::query()->where('external_id', 'sv1-1')->exists())->toBeTrue()
         ->and(CatalogSet::query()->where('external_id', 'base1')->first()?->synced_at)->not->toBeNull();
+});
+
+test('two games can import the same external set and card identifiers independently', function () {
+    $catalog = [
+        'pokemon' => [
+            'sets' => [catalogExpansion('first', 'Base', 'EN', 1)],
+            'cards' => ['first' => [catalogCard('001', 'Bulbasaur')]],
+        ],
+        'lorcana' => [
+            'sets' => [catalogExpansion('first', 'First Chapter', 'EN', 1)],
+            'cards' => ['first' => [catalogCard('001', 'Ariel')]],
+        ],
+    ];
+    fakeCatalogSync($catalog);
+
+    $this->artisan('catalog:sync')->assertSuccessful();
+
+    $pokemon = CatalogSet::query()->where('game', Tcg::Pokemon)->sole();
+    $lorcana = CatalogSet::query()->where('game', Tcg::Lorcana)->sole();
+    $this->assertDatabaseHas(CatalogCard::class, [
+        'catalog_set_id' => $pokemon->id, 'name' => 'Bulbasaur', 'image_path' => 'catalog/pokemon/001',
+    ]);
+    $this->assertDatabaseHas(CatalogCard::class, [
+        'catalog_set_id' => $lorcana->id, 'name' => 'Ariel', 'image_path' => 'catalog/lorcana/001',
+    ]);
+    Storage::disk('s3')->assertExists(['catalog/pokemon/001', 'catalog/lorcana/001']);
 });
 
 test('checking a game for releases uses a bounded number of set lookups', function () {

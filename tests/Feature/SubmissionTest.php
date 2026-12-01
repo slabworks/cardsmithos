@@ -2,8 +2,11 @@
 
 use App\Enums\SubmissionStatus;
 use App\Models\BusinessSettings;
+use App\Models\Card;
 use App\Models\Customer;
+use App\Models\Estimate;
 use App\Models\ServiceWaiver;
+use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -28,6 +31,55 @@ test('a teammate sees only their shop submissions and can filter by status', fun
             ->has('submissions.data', 1)
             ->where('submissions.data.0.status', 'complete')
             ->where('filters.status', 'complete'));
+});
+
+test('the open work queue finds submission numbers, customers, cards and packages within the shop', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $customer = Customer::factory()->for($team)->create(['name' => 'Erika Green', 'email' => 'erika@celadon.test', 'handle' => '@leaftrainer']);
+    $submission = Submission::factory()->for($team)->for($customer)->create();
+    Submission::factory()->for($team)->for($customer)->status(SubmissionStatus::Complete)->create();
+    $foreign = Submission::factory()->create();
+
+    foreach ([$submission, $foreign] as $work) {
+        Card::factory()->for($work)->create(['name' => 'Oddish']);
+        Card::factory()->for($work)->create(['name' => 'Gloom']);
+        Card::factory()->for($work)->create(['name' => 'Vileplume', 'collector_number' => 'JUN-042']);
+        Shipment::factory()->for($work)->create(['tracking_number' => 'TRACK-CELADON']);
+    }
+
+    $this->actingAs($user);
+    foreach (["#{$submission->id}", 'leaftrainer', 'erika@celadon', 'Erika Green', 'vileplume', 'JUN-042', 'TRACK-CELADON'] as $search) {
+        $this->get(route('submissions.index', [$team, 'search' => $search, 'status' => 'open']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('submissions.data', 1)
+                ->where('submissions.data.0.id', $submission->id)
+                ->where('submissions.data.0.cardNames', ['Oddish', 'Gloom'])
+                ->where('submissions.data.0.cardsCount', 3));
+    }
+});
+
+test('intake finds customers outside its first ten choices and scopes direct selection to the shop', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    Customer::factory()->count(10)->for($team)->create(['name' => 'Earlier Customer']);
+    $target = Customer::factory()->for($team)->create(['name' => 'Zoe', 'handle' => '@raretrainer']);
+    ServiceWaiver::factory()->forCustomer($target)->signed()->create();
+    $foreign = Customer::factory()->create(['handle' => '@raretrainer']);
+
+    $this->actingAs($user)
+        ->get(route('submissions.create', [$team, 'customer' => $target->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('customers', 10)
+            ->where('customers.9.name', 'Earlier Customer')
+            ->where('selectedCustomer.id', $target->id)
+            ->where('selectedCustomer.hasSignedWaiver', true));
+
+    $this->get(route('submissions.create', [$team, 'search' => 'raretrainer', 'customer' => $foreign->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('customers', 1)
+            ->where('customers.0.email', $target->email)
+            ->where('selectedCustomer', null));
 });
 
 test('creating a submission does not issue a waiver', function () {
@@ -63,6 +115,42 @@ test('a submission cannot be created for another shop customer', function () {
     expect(Submission::query()->count())->toBe(0);
 });
 
+test('intake issues a single waiver per customer across retries and submissions', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    $next = Submission::factory()->for($team)->for($submission->customer)->create();
+    $this->actingAs($user);
+
+    foreach ([$submission, $submission, $next] as $work) {
+        $this->post(route('submissions.waiver.store', [$team, $work]))
+            ->assertRedirect(route('submissions.show', [$team, $work]));
+    }
+
+    $waiver = $submission->customer->serviceWaivers()->sole();
+    expect($waiver->team_id)->toBe($team->id)->and($waiver->isSigned())->toBeFalse();
+    $this->get(route('submissions.show', [$team, $next]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('waiver.id', $waiver->id)
+            ->where('waiver.signingUrl', fn ($url) => is_string($url)));
+
+    $this->post(route('submissions.waiver.store', [$team, Submission::factory()->create()]))->assertNotFound();
+});
+
+test('staff can load customer transfer choices on demand for a manual submission', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    Customer::factory()->create();
+
+    $this->actingAs($user)->get(route('submissions.show', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('customers')
+            ->reloadOnly('customers', fn (Assert $reload) => $reload
+                ->has('customers', 1)
+                ->where('customers.0.id', $submission->customer_id)));
+});
+
 test('the submission page includes cards, payments, shipments, waiver coverage, and totals', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;
@@ -90,6 +178,20 @@ test('the submission page includes cards, payments, shipments, waiver coverage, 
             ->where('totals.balance', '35.00'));
 });
 
+test('intake opens an existing unsigned waiver without unlocking repairs', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withExpiredWaiver()->create();
+    $waiver = ServiceWaiver::factory()->forCustomer($submission->customer)->create();
+    ServiceWaiver::factory()->create();
+
+    $this->actingAs($user)->get(route('submissions.show', [$user->currentTeam, $submission]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submission.waiverSigned', false)
+            ->where('waiver.id', $waiver->id)
+            ->where('waiver.isExpired', false)
+            ->where('sourceEstimateId', null));
+});
+
 test('the submission balance includes the shop tax rate when it is set', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;
@@ -109,6 +211,45 @@ test('the submission balance includes the shop tax rate when it is set', functio
             ->where('totals.taxRate', 13)
             ->where('totals.paid', '15.00')
             ->where('totals.balance', '40.20'));
+});
+
+test('a submission from a quote keeps its agreed currency and tax on the balance and invoices', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    BusinessSettings::factory()->for($team)->withTax(13)->create();
+    $estimate = Estimate::factory()->for($team)->create(['currency' => 'CAD', 'tax_basis_points' => 625]);
+    $submission = Submission::factory()->for($team)->for($estimate)->create();
+    $card = $submission->cards()->create(['name' => 'Pikachu', 'tcg' => 'pokemon', 'rate_type' => 'flat', 'estimated_fee' => '40.00', 'fee_is_manual' => true]);
+
+    $this->actingAs($user)->get(route('submissions.show', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sourceEstimateId', $estimate->id)
+            ->where('shop.currency', 'CAD')
+            ->where('totals.taxRate', 6.25)
+            ->where('totals.balance', '42.50'));
+    $this->get(route('submissions.cards.edit', [$team, $submission, $card]))
+        ->assertInertia(fn (Assert $page) => $page->where('shop.currency', 'CAD'));
+    $this->get(route('submissions.invoice.create', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('shop.currency', 'CAD')
+            ->where('defaults.tax_rate', 6.25)
+            ->where('defaults.items.0.unit_price', 40));
+    $this->get(route('customers.communications.index', [$team, $submission->customer]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submissions.0.invoice.currency', 'CAD')
+            ->where('submissions.0.invoice.balance', 42.5));
+});
+
+test('the customer who approved a quote stays attached to the submission', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->for(Estimate::factory()->for($team))->create();
+    $other = Customer::factory()->for($team)->create();
+
+    $this->actingAs($user)->patch(route('submissions.update', [$team, $submission]), [
+        'customer_id' => $other->id,
+    ])->assertSessionHasErrors('customer_id');
+    expect($submission->fresh()->customer_id)->toBe($submission->customer_id);
 });
 
 test('a submission cannot move into progress until the waiver is signed', function () {

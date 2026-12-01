@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Http\Requests\StoreCardRequest;
 use App\Http\Requests\UpdateCardRequest;
 use App\Models\Card;
+use App\Models\Inquiry;
 use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
@@ -87,12 +88,9 @@ class CardController extends Controller
 
         return Inertia::render('submissions/cards/edit', [
             'submission' => $this->submissionSummary($submission),
-            'card' => $this->cardPayload($card),
-            'shop' => [
-                'currency' => $settings?->currency->value ?? 'USD',
-                'hourlyRate' => $settings?->hourly_rate,
-                'defaultFixedRate' => $settings?->default_fixed_rate,
-            ],
+            'card' => [...$this->cardPayload($card), 'quotedFee' => $card->quotedFee()],
+            'inquiryDetails' => fn () => Inquiry::enabled() ? $this->sourceInquiryDetails($current_team, $submission, $card) : null,
+            'shop' => $this->submissionCardRates($submission, $settings),
             ...$this->workflowOptions(),
         ]);
     }
@@ -108,7 +106,7 @@ class CardController extends Controller
                 'fee_is_manual' => $request->feeIsManual(),
             ], $request));
 
-            $card->applyShopRate($current_team->businessSettings);
+            $card->applyShopRate($submission->cardRateSettings($current_team->businessSettings));
             $card->save();
 
             $this->startWorkIfNeeded($submission, $card);
@@ -125,12 +123,15 @@ class CardController extends Controller
 
         DB::transaction(function () use ($request, $current_team, $submission, $card): void {
             $card = Card::query()->lockForUpdate()->findOrFail($card->id);
-            $card->fill($this->applyCatalogCard([
-                ...$request->safe()->except(['customer_status', 'customer_steps_taken', 'customer_discussion']),
-                'fee_is_manual' => $request->feeIsManual(),
-            ], $request));
+            $card->fill($this->applyCatalogCard(
+                $request->safe()->except(['customer_status', 'customer_steps_taken', 'customer_discussion']),
+                $request,
+            ));
+            if ($request->has('estimated_fee')) {
+                $card->fee_is_manual = $request->feeIsManual();
+            }
 
-            $card->applyShopRate($current_team->businessSettings);
+            $card->applyShopRate($submission->cardRateSettings($current_team->businessSettings));
             $card->save();
 
             if ($card->status !== CardStatus::InProgress) {
@@ -155,6 +156,31 @@ class CardController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Card removed.')]);
 
         return back();
+    }
+
+    /** @return array<string, mixed>|null */
+    private function sourceInquiryDetails(Team $team, Submission $submission, Card $card): ?array
+    {
+        if ($submission->estimate_id === null || $card->estimate_item_id === null) {
+            return null;
+        }
+
+        $item = $card->estimateItem()
+            ->where('estimate_id', $submission->estimate_id)
+            ->whereRelation('estimate', 'team_id', $team->id)
+            ->first();
+
+        if ($item?->inquiry_details === null) {
+            return null;
+        }
+
+        $photoIds = array_column($item->inquiry_details['photos'], 'id');
+        $inquiry = $team->inquiries()
+            ->whereHas('estimates', fn ($query) => $query->whereKey($item->estimate_id))
+            ->with(['media' => fn ($media) => $media->where('collection_name', Inquiry::PHOTOS_COLLECTION)->whereKey($photoIds)])
+            ->first(['id']);
+
+        return $inquiry === null ? null : $this->estimateInquiryDetails($item, $inquiry->media->keyBy('id'));
     }
 
     private function syncCustomerUpdate(Card $card, UpdateCardRequest $request): void

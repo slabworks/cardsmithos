@@ -27,11 +27,12 @@ class UpdateEstimateRequest extends FormRequest
             }
 
             $catalogCardId = $item['catalog_card_id'] ?? null;
+            $title = $item['card_title'] ?? $item['name'] ?? null;
 
             $rows[] = [
                 'id' => isset($item['id']) ? (int) $item['id'] : null,
                 'catalog_card_id' => is_numeric($catalogCardId) ? (int) $catalogCardId : null,
-                'name' => is_string($item['name'] ?? null) ? $item['name'] : '',
+                'name' => is_string($title) ? $title : '',
                 'tcg' => is_string($item['tcg'] ?? null) ? $item['tcg'] : '',
                 'collector_number' => is_string($item['collector_number'] ?? null) ? $item['collector_number'] : null,
                 'set_name' => is_string($item['set_name'] ?? null) ? $item['set_name'] : null,
@@ -49,7 +50,8 @@ class UpdateEstimateRequest extends FormRequest
             'items' => ['present', 'array', 'max:100'],
             'items.*.id' => ['nullable', 'integer'],
             'items.*.catalog_card_id' => ['nullable', 'integer', 'exists:catalog_cards,id'],
-            'items.*.name' => ['required', 'string', 'max:255'],
+            'items.*.card_title' => ['required_without:items.*.name', 'string', 'max:255'],
+            'items.*.name' => ['required_without:items.*.card_title', 'string', 'max:255'],
             'items.*.tcg' => ['required', Rule::enum(Tcg::class)],
             'items.*.collector_number' => ['nullable', 'string', 'max:255'],
             'items.*.set_name' => ['nullable', 'string', 'max:255'],

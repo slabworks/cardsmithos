@@ -5,14 +5,21 @@ namespace App\Http\Controllers;
 use App\Actions\Waivers\EmailShippingInstructions;
 use App\Catalog\CatalogGames;
 use App\Catalog\SearchCatalogCards;
+use App\Enums\EstimateDecision;
+use App\Enums\EstimateStatus;
 use App\Enums\Tcg;
 use App\Http\Requests\SignWaiverRequest;
+use App\Models\Estimate;
+use App\Models\EstimateItem;
+use App\Models\Inquiry;
 use App\Models\ServiceWaiver;
 use App\Notifications\Waivers\WaiverSigned;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,6 +33,23 @@ class WaiverController extends Controller
         $serviceWaiver->load(['customer', 'team.businessSettings']);
 
         $settings = $serviceWaiver->team->businessSettings;
+        $inquiry = ! Inquiry::enabled() || $serviceWaiver->isSigned() || $serviceWaiver->customer_id !== null ? null
+            : $serviceWaiver->inquiries()->where('team_id', $serviceWaiver->team_id)->whereNull('confirmed_at')->first();
+        $quote = $serviceWaiver->isSigned() || $serviceWaiver->isExpired() ? null : $this->directEstimate($serviceWaiver);
+        if ($inquiry !== null) {
+            $estimates = $inquiry->estimates()->where('team_id', $serviceWaiver->team_id)
+                ->where('status', EstimateStatus::Responded)->limit(2)->get();
+            $quote = $estimates->count() === 1 ? $estimates->sole() : null;
+        }
+        $suggestedCards = $quote?->items()->where('decision', EstimateDecision::Approved)->get()
+            ->map(fn (EstimateItem $item): array => [
+                'catalog_card_id' => $item->catalog_card_id,
+                'name' => $item->name,
+                'tcg' => $item->tcg->value,
+                'collector_number' => $item->collector_number,
+                'set_name' => $item->set_name,
+                'notes' => $inquiry !== null ? ($item->inquiry_details['notes'] ?? null) : null,
+            ])->all() ?? [];
 
         return Inertia::render('waiver/show', [
             'waiver' => [
@@ -46,6 +70,12 @@ class WaiverController extends Controller
                 'name' => $serviceWaiver->customer->name,
                 'email' => $serviceWaiver->customer->email,
             ] : null,
+            'inquiryContact' => $inquiry?->only(['name', 'email']),
+            'estimateContact' => $quote !== null && $inquiry === null ? [
+                'name' => filled($quote->signer_name) ? $quote->signer_name : $quote->customer_name,
+                'email' => $quote->customer_email,
+            ] : null,
+            'suggestedCards' => $suggestedCards,
             'tcgs' => Tcg::options(),
             'catalogGames' => CatalogGames::enabled(),
             'searchUrl' => $serviceWaiver->isSigned() || $serviceWaiver->isExpired()
@@ -71,21 +101,31 @@ class WaiverController extends Controller
 
     public function sign(SignWaiverRequest $request, ServiceWaiver $serviceWaiver, EmailShippingInstructions $emailShippingInstructions): RedirectResponse
     {
-        abort_if($serviceWaiver->isSigned(), 410, 'This waiver has already been signed.');
-        abort_if($serviceWaiver->isExpired(), 410, 'This waiver link has expired.');
+        $serviceWaiver = DB::transaction(function () use ($serviceWaiver, $request): ServiceWaiver {
+            $serviceWaiver = ServiceWaiver::query()->lockForUpdate()->findOrFail($serviceWaiver->id);
+            abort_if($serviceWaiver->isSigned(), 410, 'This waiver has already been signed.');
+            abort_if($serviceWaiver->isExpired(), 410, 'This waiver link has expired.');
 
-        $serviceWaiver->update([
-            'card_roster' => array_map(fn (array $card): array => [
-                'name' => $card['card_name'],
-                ...Arr::except($card, ['card_name']),
-            ], $request->validated('cards', [])),
-            'signed_at' => now(),
-            'signer_name' => $request->validated('signer_name'),
-            'signer_email' => $request->validated('signer_email'),
-            'signer_ip' => $request->ip(),
-            'signer_user_agent' => substr((string) $request->userAgent(), 0, 1000),
-            'agreement_text' => config('cardsmithos.waiver.agreement_text'),
-        ]);
+            $email = $serviceWaiver->pendingInquiryEmail() ?? $this->directEstimate($serviceWaiver)?->customer_email;
+            if ($email !== null && mb_strtolower(trim($email)) !== mb_strtolower(trim($request->validated('signer_email')))) {
+                throw ValidationException::withMessages(['signer_email' => 'Use the email address you gave the shop.']);
+            }
+
+            $serviceWaiver->update([
+                'card_roster' => array_map(fn (array $card): array => [
+                    'name' => $card['card_name'],
+                    ...Arr::except($card, ['card_name']),
+                ], $request->validated('cards', [])),
+                'signed_at' => now(),
+                'signer_name' => $request->validated('signer_name'),
+                'signer_email' => $request->validated('signer_email'),
+                'signer_ip' => $request->ip(),
+                'signer_user_agent' => substr((string) $request->userAgent(), 0, 1000),
+                'agreement_text' => config('cardsmithos.waiver.agreement_text'),
+            ]);
+
+            return $serviceWaiver;
+        });
 
         $serviceWaiver->team->owner()?->notify(new WaiverSigned($serviceWaiver));
 
@@ -96,5 +136,19 @@ class WaiverController extends Controller
         }
 
         return redirect($serviceWaiver->signedUrlFor('waiver.show'));
+    }
+
+    private function directEstimate(ServiceWaiver $waiver): ?Estimate
+    {
+        if ($waiver->customer_id === null) {
+            return null;
+        }
+
+        $estimates = $waiver->estimates()->where('team_id', $waiver->team_id)->whereNull('inquiry_id')
+            ->where('status', EstimateStatus::Responded)
+            ->whereHas('items', fn ($items) => $items->where('decision', EstimateDecision::Approved))
+            ->limit(2)->get();
+
+        return $estimates->count() === 1 ? $estimates->sole() : null;
     }
 }

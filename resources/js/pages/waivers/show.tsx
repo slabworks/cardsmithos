@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Check, Copy, Mail, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { WaiverCardList } from '@/components/waiver-card-roster';
@@ -20,8 +20,16 @@ import { Separator } from '@/components/ui/separator';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { show as showCustomer } from '@/routes/customers';
-import { create as createEstimate } from '@/routes/estimates';
-import { edit as editShop } from '@/routes/shop';
+import {
+    create as createEstimate,
+    show as showEstimate,
+} from '@/routes/estimates';
+import { show as showInquiry } from '@/routes/inquiries';
+import {
+    create as startSubmission,
+    show as showSubmission,
+} from '@/routes/submissions';
+import { edit as editMailingAddress } from '@/routes/shop/mailing-address';
 import {
     createCustomer,
     destroy,
@@ -36,8 +44,12 @@ import type { CustomerOption, Waiver } from '@/types';
 type Props = {
     waiver: Waiver;
     cards: WaiverCard[];
+    inquiries?: { id: number; name: string; confirmed_at: string | null }[];
+    estimates: { id: number; status: string }[];
     customers: CustomerOption[];
+    hasMatchingCustomer?: boolean;
     canEmailShippingInstructions: boolean;
+    returnSubmissionId: number | null;
 };
 
 function CopyButton({ value }: { value: string }) {
@@ -63,11 +75,19 @@ function CopyButton({ value }: { value: string }) {
 export default function WaiversShow({
     waiver,
     cards,
+    inquiries: linkedInquiries = [],
+    estimates,
     customers,
+    hasMatchingCustomer = false,
     canEmailShippingInstructions,
+    returnSubmissionId,
 }: Props) {
     const slug = useCurrentTeamSlug();
+    const inquiries = usePage().props.inquiriesEnabled ? linkedInquiries : [];
     const ids: [string, number] = [slug, waiver.id];
+    const pendingInquiry = inquiries.find((inquiry) => !inquiry.confirmed_at);
+    const canCreateCustomer =
+        Boolean(waiver.signerName) && !hasMatchingCustomer;
 
     return (
         <>
@@ -112,6 +132,88 @@ export default function WaiversShow({
                     ) : null}
                 </div>
 
+                {returnSubmissionId ||
+                inquiries.length ||
+                estimates.length ||
+                (waiver.customer && waiver.isSigned) ? (
+                    <section
+                        className="space-y-3 rounded-xl border p-5"
+                        aria-label="Linked repair work"
+                    >
+                        <h2 className="text-lg font-semibold">
+                            Continue repair intake
+                        </h2>
+                        <div className="flex flex-wrap gap-2">
+                            {returnSubmissionId ? (
+                                <Button asChild>
+                                    <Link
+                                        href={showSubmission([
+                                            slug,
+                                            returnSubmissionId,
+                                        ])}
+                                    >
+                                        Return to submission #
+                                        {returnSubmissionId}
+                                    </Link>
+                                </Button>
+                            ) : null}
+                            {inquiries.map((inquiry) => (
+                                <Button
+                                    key={inquiry.id}
+                                    variant="outline"
+                                    asChild
+                                >
+                                    <Link
+                                        href={
+                                            showInquiry.url([
+                                                slug,
+                                                inquiry.id,
+                                            ]) + '#intake-waiver'
+                                        }
+                                    >
+                                        {inquiry.confirmed_at
+                                            ? 'View inquiry'
+                                            : waiver.isSigned
+                                              ? 'Confirm customer on inquiry'
+                                              : 'Open inquiry'}{' '}
+                                        #{inquiry.id}
+                                    </Link>
+                                </Button>
+                            ))}
+                            {estimates.map((estimate) => (
+                                <Button
+                                    key={estimate.id}
+                                    variant="outline"
+                                    asChild
+                                >
+                                    <Link
+                                        href={showEstimate([slug, estimate.id])}
+                                    >
+                                        Estimate #{estimate.id} ·{' '}
+                                        {estimate.status}
+                                    </Link>
+                                </Button>
+                            ))}
+                            {!returnSubmissionId &&
+                            waiver.isSigned &&
+                            waiver.customer &&
+                            !inquiries.length &&
+                            !estimates.length ? (
+                                <Button variant="outline" asChild>
+                                    <Link
+                                        href={startSubmission.url(slug, {
+                                            query: {
+                                                customer: waiver.customer.id,
+                                            },
+                                        })}
+                                    >
+                                        Start submission
+                                    </Link>
+                                </Button>
+                            ) : null}
+                        </div>
+                    </section>
+                ) : null}
                 <CardPanel>
                     <CardHeader className="flex flex-row items-start justify-between gap-4">
                         <div className="space-y-1.5">
@@ -233,12 +335,11 @@ export default function WaiversShow({
                                         </>
                                     ) : waiver.signerEmail ? (
                                         <p className="text-muted-foreground text-sm">
-                                            Add a mailing address in{' '}
                                             <Link
-                                                href={editShop(slug)}
+                                                href={editMailingAddress(slug)}
                                                 className="underline underline-offset-4"
                                             >
-                                                shop settings
+                                                Add the shop mailing address
                                             </Link>{' '}
                                             before emailing shipping
                                             instructions.
@@ -268,15 +369,19 @@ export default function WaiversShow({
                         </CardContent>
                     </CardPanel>
 
-                    <CardPanel>
+                    <CardPanel id="waiver-customer">
                         <CardHeader>
                             <CardTitle>Customer</CardTitle>
                             <CardDescription>
                                 {waiver.customer
                                     ? 'This waiver covers every future intake for this customer.'
-                                    : waiver.signerName
-                                      ? 'Create a customer from the signature, or assign someone already in the shop.'
-                                      : 'Assign this waiver when you know who signed it.'}
+                                    : pendingInquiry
+                                      ? 'Confirm the matching customer on the inquiry after the waiver is signed.'
+                                      : hasMatchingCustomer
+                                        ? `Choose the customer who signed with ${waiver.signerEmail}.`
+                                        : waiver.signerName
+                                          ? 'Create a customer from the signature, or assign someone already in the shop.'
+                                          : 'Assign this waiver when you know who signed it.'}
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
@@ -290,9 +395,22 @@ export default function WaiversShow({
                                 >
                                     {waiver.customer.name}
                                 </Link>
+                            ) : pendingInquiry ? (
+                                <Button asChild variant="outline">
+                                    <Link
+                                        href={
+                                            showInquiry.url([
+                                                slug,
+                                                pendingInquiry.id,
+                                            ]) + '#intake-waiver'
+                                        }
+                                    >
+                                        Open inquiry #{pendingInquiry.id}
+                                    </Link>
+                                </Button>
                             ) : (
                                 <>
-                                    {waiver.signerName ? (
+                                    {canCreateCustomer ? (
                                         <Form
                                             {...createCustomer.form(ids)}
                                             className="space-y-3"
@@ -327,7 +445,7 @@ export default function WaiversShow({
                                             )}
                                         </Form>
                                     ) : null}
-                                    {waiver.signerName ? <Separator /> : null}
+                                    {canCreateCustomer ? <Separator /> : null}
                                     <Form
                                         {...update.form.patch(ids)}
                                         className="space-y-4"
@@ -377,7 +495,7 @@ export default function WaiversShow({
                                                 <Button
                                                     type="submit"
                                                     variant={
-                                                        waiver.signerName
+                                                        canCreateCustomer
                                                             ? 'outline'
                                                             : 'default'
                                                     }

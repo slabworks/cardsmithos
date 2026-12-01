@@ -1,90 +1,69 @@
-import { FileSignature } from 'lucide-react';
-import ClickableTableRow from '@/components/clickable-table-row';
+import { Link } from '@inertiajs/react';
+import { ChevronRight, FileSignature } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
-import TableOpenCell from '@/components/table-open-cell';
-import { Badge } from '@/components/ui/badge';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import { formatDate } from '@/lib/format';
 import { show } from '@/routes/submissions';
 import type { SubmissionSummary } from '@/types';
-import { Link } from '@inertiajs/react';
 
 export default function SubmissionsTable({
     submissions,
     slug,
 }: {
-    submissions: SubmissionSummary[];
+    submissions: (SubmissionSummary & { cardNames?: string[] })[];
     slug: string;
 }) {
     return (
-        <div className="rounded-xl border">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>#</TableHead>
-                        <TableHead>Customer</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Waiver</TableHead>
-                        <TableHead className="text-right">Cards</TableHead>
-                        <TableHead>Created</TableHead>
-                        <TableHead className="w-24">
-                            <span className="sr-only">Actions</span>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {submissions.map((submission) => (
-                        <ClickableTableRow
-                            key={submission.id}
-                            href={show([slug, submission.id])}
-                        >
-                            <TableCell>
-                                <Link
-                                    href={show([slug, submission.id])}
-                                    className="font-medium hover:underline"
-                                >
-                                    #{submission.id}
-                                </Link>
-                            </TableCell>
-                            <TableCell>
-                                {submission.customer?.name ?? '—'}
-                            </TableCell>
-                            <TableCell>
-                                <StatusBadge color={submission.statusColor}>
-                                    {submission.statusLabel}
-                                </StatusBadge>
-                            </TableCell>
-                            <TableCell>
-                                {submission.waiverSigned ? (
-                                    <Badge variant="secondary">Signed</Badge>
-                                ) : (
-                                    <Badge
-                                        variant="outline"
-                                        className="text-amber-700 dark:text-amber-300"
-                                    >
-                                        <FileSignature />
-                                        Awaiting signature
-                                    </Badge>
+        <ul className="bg-card divide-y overflow-hidden rounded-xl border">
+            {submissions.map((submission) => (
+                <li key={submission.id}>
+                    <Link
+                        href={show([slug, submission.id])}
+                        className="hover:bg-muted/50 focus-visible:bg-muted group focus-visible:outline-ring grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 p-4 sm:grid-cols-[5rem_minmax(0,2fr)_minmax(8rem,1fr)_auto_1rem]"
+                    >
+                        <span className="text-muted-foreground font-mono text-sm">
+                            #{submission.id}
+                        </span>
+                        <div className="col-start-1 row-start-2 min-w-0 sm:col-start-auto sm:row-auto">
+                            <span className="block truncate font-semibold">
+                                {submission.customer?.name ?? 'Customer'}
+                            </span>
+                            <span className="text-muted-foreground block truncate text-sm">
+                                {submission.cardNames?.length
+                                    ? submission.cardNames.join(' · ')
+                                    : `${submission.cardsCount} ${submission.cardsCount === 1 ? 'card' : 'cards'}`}
+                                {submission.cardNames?.length &&
+                                submission.cardsCount >
+                                    submission.cardNames.length
+                                    ? ` +${submission.cardsCount - submission.cardNames.length}`
+                                    : ''}
+                            </span>
+                        </div>
+                        <div className="col-start-2 row-start-1 flex flex-col items-end gap-1.5 sm:col-start-auto sm:row-auto sm:items-start">
+                            <StatusBadge color={submission.statusColor}>
+                                {submission.statusLabel}
+                            </StatusBadge>
+                            {!submission.waiverSigned &&
+                                (submission.status === 'pending' ||
+                                    submission.status === 'in_progress') && (
+                                    <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300">
+                                        <FileSignature className="size-3" />{' '}
+                                        Waiver needed
+                                    </span>
                                 )}
-                            </TableCell>
-                            <TableCell className="text-right">
-                                {submission.cardsCount}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground">
-                                {formatDate(submission.createdAt)}
-                            </TableCell>
-                            <TableOpenCell href={show([slug, submission.id])} />
-                        </ClickableTableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </div>
+                        </div>
+                        <time
+                            dateTime={submission.createdAt ?? undefined}
+                            className="text-muted-foreground text-right text-xs"
+                        >
+                            {formatDate(submission.createdAt)}
+                        </time>
+                        <ChevronRight
+                            aria-hidden="true"
+                            className="text-muted-foreground hidden size-4 sm:block"
+                        />
+                    </Link>
+                </li>
+            ))}
+        </ul>
     );
 }

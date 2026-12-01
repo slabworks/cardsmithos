@@ -45,7 +45,7 @@ export default function SubmissionBilling({
     const currency = shop.currency;
 
     return (
-        <div className="flex flex-col gap-6">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
             <CardPanel>
                 <CardHeader>
                     <CardTitle>Balance</CardTitle>
@@ -73,8 +73,17 @@ export default function SubmissionBilling({
                             <dd>−{formatMoney(totals.paid, currency)}</dd>
                         </div>
                         <div className="flex justify-between border-t pt-1 font-medium">
-                            <dt>Balance due</dt>
-                            <dd>{formatMoney(totals.balance, currency)}</dd>
+                            <dt>
+                                {Number(totals.balance) < 0
+                                    ? 'Customer credit'
+                                    : 'Balance due'}
+                            </dt>
+                            <dd>
+                                {formatMoney(
+                                    Math.abs(Number(totals.balance)),
+                                    currency,
+                                )}
+                            </dd>
                         </div>
                     </dl>
                 </CardContent>
@@ -84,7 +93,7 @@ export default function SubmissionBilling({
                     <Heading variant="small" title="Payments" />
                     <FormDialog
                         trigger={
-                            <Button size="sm" variant="outline">
+                            <Button size="sm">
                                 <Plus /> Record payment
                             </Button>
                         }

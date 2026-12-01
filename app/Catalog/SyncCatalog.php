@@ -12,6 +12,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\UnableToWriteFile;
 
 class SyncCatalog
 {
@@ -257,10 +258,14 @@ class SyncCatalog
 
         $path = 'catalog/'.$card->game->value.'/'.$card->external_id;
 
-        Storage::disk('s3')->put($path, $response->body(), [
+        $stored = Storage::disk('s3')->put($path, $response->body(), [
             'ContentType' => $this->imageMime($response),
             'visibility' => 'private',
         ]);
+
+        if (! $stored) {
+            throw UnableToWriteFile::atLocation($path);
+        }
 
         $card->forceFill(['image_path' => $path])->save();
 

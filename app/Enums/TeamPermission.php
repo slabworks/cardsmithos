@@ -14,5 +14,4 @@ enum TeamPermission: string
     case CreateInvitation = 'invitation:create';
     case CancelInvitation = 'invitation:cancel';
 
-    case ManageBilling = 'billing:manage';
 }

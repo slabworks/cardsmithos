@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PaymentMethod;
+use App\Models\Estimate;
 use App\Models\Payment;
 use App\Models\Submission;
 use App\Models\Team;
@@ -441,4 +442,33 @@ test('someone from another shop cannot view its payments', function () {
     $this->actingAs($intruder)
         ->get(route('payments.index', $owner->currentTeam))
         ->assertForbidden();
+});
+
+test('payment reports keep quote currencies separate when the shop currency changes', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $team->settings()->update(['currency' => 'USD']);
+    $quote = Estimate::factory()->for($team)->create(['currency' => 'CAD']);
+    $quoted = Submission::factory()->for($team)->for($quote)->create();
+    $manual = Submission::factory()->for($team)->create();
+    Payment::factory()->for($quoted)->create(['amount' => 50, 'paid_at' => today()]);
+    Payment::factory()->for($manual)->create(['amount' => 20, 'paid_at' => today()]);
+    Payment::factory()->oneOff()->for($team)->create(['amount' => 5, 'paid_at' => today()]);
+
+    $this->actingAs($user)->get(route('payments.index', $team))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('currency', 'USD')
+            ->where('currencies', ['USD', 'CAD'])
+            ->where('summary.total', '25.00')
+            ->has('payments.data', 2));
+    $this->get(route('payments.index', [$team, 'currency' => 'CAD']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('currency', 'CAD')
+            ->where('summary.total', '50.00')
+            ->has('payments.data', 1)
+            ->where('payments.data.0.submissionId', $quoted->id));
+    $this->get(route('dashboard', $team))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('currency', 'USD')
+            ->where('stats.revenueThisMonth', '25.00'));
 });
