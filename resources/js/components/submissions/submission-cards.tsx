@@ -52,11 +52,6 @@ export default function SubmissionCards({
     const ids: [string, number] = [slug, submission.id];
     const waiverSigned = submission.waiverSigned;
     const currency = shop.currency;
-    const nextCard =
-        cards.find((card) => card.status === 'in_progress') ??
-        cards.find((card) => card.status === 'pending');
-    const canContinueRepair =
-        waiverSigned && ['pending', 'in_progress'].includes(submission.status);
 
     return (
         <section className="space-y-3">
@@ -108,169 +103,136 @@ export default function SubmissionCards({
                     description="Add each card the customer sent in."
                 />
             ) : (
-                <div className="space-y-4">
-                    {nextCard && canContinueRepair && (
-                        <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
-                            <div>
-                                <p className="text-muted-foreground text-xs">
-                                    {nextCard.status === 'in_progress'
-                                        ? 'Repair in progress'
-                                        : 'Next card'}
-                                </p>
-                                <p className="font-medium">{nextCard.name}</p>
-                            </div>
-                            <Button size="sm" asChild>
-                                <Link
-                                    href={
-                                        editCard.url([
-                                            slug,
-                                            submission.id,
-                                            nextCard.id,
-                                        ]) + '#repair-steps'
-                                    }
-                                >
-                                    {nextCard.status === 'in_progress'
-                                        ? 'Resume repair'
-                                        : 'Open repair steps'}{' '}
-                                    <ArrowRight />
-                                </Link>
-                            </Button>
-                        </div>
-                    )}
-                    <ul className="bg-card divide-y rounded-xl border">
-                        {cards.map((card) => (
-                            <li
-                                key={card.id}
-                                id={`card-${card.id}`}
-                                className="grid scroll-mt-20 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center"
-                            >
-                                <div className="flex min-w-0 items-center gap-3">
-                                    {card.imageUrl ? (
-                                        <Dialog>
-                                            <DialogTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    aria-label={`View ${card.name}`}
-                                                    className="focus-visible:ring-ring shrink-0 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-hidden"
-                                                >
-                                                    <img
-                                                        src={card.imageUrl}
-                                                        alt=""
-                                                        loading="lazy"
-                                                        className="h-12 w-9 rounded object-cover"
-                                                    />
-                                                </button>
-                                            </DialogTrigger>
-                                            <DialogContent className="sm:max-w-md">
-                                                <DialogHeader>
-                                                    <DialogTitle>
-                                                        {card.name}
-                                                    </DialogTitle>
-                                                    <DialogDescription>
-                                                        {card.tcgLabel}
-                                                    </DialogDescription>
-                                                </DialogHeader>
+                <ul className="bg-card divide-y rounded-xl border">
+                    {cards.map((card) => (
+                        <li
+                            key={card.id}
+                            id={`card-${card.id}`}
+                            className="grid scroll-mt-20 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center"
+                        >
+                            <div className="flex min-w-0 items-center gap-3">
+                                {card.imageUrl ? (
+                                    <Dialog>
+                                        <DialogTrigger asChild>
+                                            <button
+                                                type="button"
+                                                aria-label={`View ${card.name}`}
+                                                className="focus-visible:ring-ring shrink-0 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-hidden"
+                                            >
                                                 <img
                                                     src={card.imageUrl}
-                                                    alt={card.name}
-                                                    className="mx-auto max-h-[70vh] w-auto rounded object-contain"
+                                                    alt=""
+                                                    loading="lazy"
+                                                    className="h-12 w-9 rounded object-cover"
                                                 />
-                                            </DialogContent>
-                                        </Dialog>
-                                    ) : null}
-                                    <div className="min-w-0">
-                                        <Link
-                                            href={editCard([
-                                                slug,
-                                                submission.id,
-                                                card.id,
-                                            ])}
-                                            className="font-medium hover:underline"
-                                        >
-                                            {card.name}
-                                        </Link>
-                                        <div className="text-muted-foreground text-xs">
-                                            {card.tcgLabel}
-                                            {card.collector_number
-                                                ? ` · ${card.collector_number}`
-                                                : ''}
-                                            {card.work_done
-                                                ? ` · ${card.work_done}`
-                                                : ''}
-                                        </div>
-                                        {card.customerUpdate.discussion ? (
-                                            <div className="text-xs text-amber-700 dark:text-amber-300">
-                                                Customer discussion requested
-                                            </div>
-                                        ) : null}
-                                    </div>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <StatusBadge color={card.statusColor}>
-                                        {card.statusLabel}
-                                    </StatusBadge>
-                                    <div className="text-sm">
-                                        {formatMoney(
-                                            card.estimated_fee,
-                                            currency,
-                                        )}
-                                        <span className="text-muted-foreground ml-1 text-xs">
-                                            {card.fee_is_manual
-                                                ? 'manual'
-                                                : card.rateTypeLabel.toLowerCase()}
-                                        </span>
-                                        {card.declared_value && (
-                                            <p className="text-muted-foreground text-xs">
-                                                Declared{' '}
-                                                {formatMoney(
-                                                    card.declared_value,
-                                                    currency,
-                                                )}
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1">
-                                    <QuickCardPhotos
-                                        slug={slug}
-                                        submissionId={submission.id}
-                                        card={card}
-                                    />
-                                    <Button variant="outline" size="sm" asChild>
-                                        <Link
-                                            href={editCard([
-                                                slug,
-                                                submission.id,
-                                                card.id,
-                                            ])}
-                                            aria-label={`Open ${card.name}`}
-                                        >
-                                            Open card <ArrowRight />
-                                        </Link>
-                                    </Button>
-                                    <ConfirmDeleteDialog
-                                        form={destroyCard.form([
+                                            </button>
+                                        </DialogTrigger>
+                                        <DialogContent className="sm:max-w-md">
+                                            <DialogHeader>
+                                                <DialogTitle>
+                                                    {card.name}
+                                                </DialogTitle>
+                                                <DialogDescription>
+                                                    {card.tcgLabel}
+                                                </DialogDescription>
+                                            </DialogHeader>
+                                            <img
+                                                src={card.imageUrl}
+                                                alt={card.name}
+                                                className="mx-auto max-h-[70vh] w-auto rounded object-contain"
+                                            />
+                                        </DialogContent>
+                                    </Dialog>
+                                ) : null}
+                                <div className="min-w-0">
+                                    <Link
+                                        href={editCard([
                                             slug,
                                             submission.id,
                                             card.id,
                                         ])}
-                                        title={`Remove ${card.name}?`}
-                                        description="Its photos will be deleted too."
-                                        confirmLabel="Remove"
+                                        className="font-medium hover:underline"
                                     >
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-label={`Remove ${card.name}`}
-                                        >
-                                            <Trash2 />
-                                        </Button>
-                                    </ConfirmDeleteDialog>
+                                        {card.name}
+                                    </Link>
+                                    <div className="text-muted-foreground text-xs">
+                                        {card.tcgLabel}
+                                        {card.collector_number
+                                            ? ` · ${card.collector_number}`
+                                            : ''}
+                                        {card.work_done
+                                            ? ` · ${card.work_done}`
+                                            : ''}
+                                    </div>
+                                    {card.customerUpdate.discussion ? (
+                                        <div className="text-xs text-amber-700 dark:text-amber-300">
+                                            Customer discussion requested
+                                        </div>
+                                    ) : null}
                                 </div>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <StatusBadge color={card.statusColor}>
+                                    {card.statusLabel}
+                                </StatusBadge>
+                                <div className="text-sm">
+                                    {formatMoney(card.estimated_fee, currency)}
+                                    <span className="text-muted-foreground ml-1 text-xs">
+                                        {card.fee_is_manual
+                                            ? 'manual'
+                                            : card.rateTypeLabel.toLowerCase()}
+                                    </span>
+                                    {card.declared_value && (
+                                        <p className="text-muted-foreground text-xs">
+                                            Declared{' '}
+                                            {formatMoney(
+                                                card.declared_value,
+                                                currency,
+                                            )}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1">
+                                <QuickCardPhotos
+                                    slug={slug}
+                                    submissionId={submission.id}
+                                    card={card}
+                                />
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link
+                                        href={editCard([
+                                            slug,
+                                            submission.id,
+                                            card.id,
+                                        ])}
+                                        aria-label={`Open ${card.name}`}
+                                    >
+                                        Open card <ArrowRight />
+                                    </Link>
+                                </Button>
+                                <ConfirmDeleteDialog
+                                    form={destroyCard.form([
+                                        slug,
+                                        submission.id,
+                                        card.id,
+                                    ])}
+                                    title={`Remove ${card.name}?`}
+                                    description="Its photos will be deleted too."
+                                    confirmLabel="Remove"
+                                >
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Remove ${card.name}`}
+                                    >
+                                        <Trash2 />
+                                    </Button>
+                                </ConfirmDeleteDialog>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
             )}
         </section>
     );
