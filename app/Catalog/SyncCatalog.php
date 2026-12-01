@@ -10,6 +10,7 @@ use Closure;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class SyncCatalog
@@ -78,26 +79,45 @@ class SyncCatalog
             }
         }
 
+        if ($english === [] && $japanese === []) {
+            return;
+        }
+
+        $completedTotals = CatalogSet::query()
+            ->where('game', $game)
+            ->whereNotNull('synced_at')
+            ->toBase()
+            ->pluck('remote_total', 'external_id');
+
         foreach ([...$english, ...$japanese] as $expansion) {
             if ($this->limitReached($limit)) {
                 return;
             }
 
-            $this->syncExpansion($game, $prefix, $expansion, $limit);
+            $externalId = (string) $expansion['id'];
+            $completedTotal = $completedTotals->get($externalId);
+
+            if ($completedTotal !== null && (int) $completedTotal === (int) ($expansion['total'] ?? 0)) {
+                $this->setsSkipped++;
+
+                continue;
+            }
+
+            $set = CatalogSet::query()->firstOrNew([
+                'game' => $game,
+                'external_id' => $externalId,
+            ]);
+            $completedTotals->forget($set->external_id);
+            $this->syncExpansion($set, $prefix, $expansion, $limit);
         }
     }
 
     /**
      * @param  array<string, mixed>  $expansion
      */
-    private function syncExpansion(string $game, string $prefix, array $expansion, ?int $limit): void
+    private function syncExpansion(CatalogSet $set, string $prefix, array $expansion, ?int $limit): void
     {
-        $externalId = (string) $expansion['id'];
         $remoteTotal = (int) ($expansion['total'] ?? 0);
-        $set = CatalogSet::query()->firstOrNew([
-            'game' => $game,
-            'external_id' => $externalId,
-        ]);
 
         if ($set->exists && $set->synced_at !== null && (int) $set->remote_total === $remoteTotal) {
             $this->setsSkipped++;
@@ -106,7 +126,7 @@ class SyncCatalog
         }
 
         $set->fill([
-            'name' => $this->nullableString($expansion['name'] ?? null) ?? $externalId,
+            'name' => $this->nullableString($expansion['name'] ?? null) ?? (string) $expansion['id'],
             'code' => $this->nullableString($expansion['code'] ?? null),
             'series' => $this->nullableString($expansion['series'] ?? null),
             'language_code' => strtoupper((string) ($expansion['language_code'] ?? '')),
@@ -144,12 +164,21 @@ class SyncCatalog
      */
     private function syncCards(CatalogSet $set, string $prefix, ?int $limit): bool
     {
-        foreach ($this->client->cards($prefix, $set->external_id) as $row) {
-            if ($this->limitReached($limit)) {
-                return false;
-            }
+        foreach ($this->client->cardPages($prefix, $set->external_id) as $rows) {
+            $externalIds = array_map(fn (array $row) => $this->nullableString($row['id'] ?? null), $rows);
+            $cards = CatalogCard::query()
+                ->where('game', $set->game)
+                ->whereIn('external_id', $externalIds)
+                ->get()
+                ->keyBy('external_id');
 
-            $this->upsertCard($set, $row);
+            foreach ($rows as $row) {
+                if ($this->limitReached($limit)) {
+                    return false;
+                }
+
+                $this->upsertCard($set, $row, $cards);
+            }
         }
 
         return true;
@@ -157,8 +186,9 @@ class SyncCatalog
 
     /**
      * @param  array<string, mixed>  $row
+     * @param  Collection<string, CatalogCard>  $cards
      */
-    private function upsertCard(CatalogSet $set, array $row): void
+    private function upsertCard(CatalogSet $set, array $row, Collection $cards): void
     {
         $externalId = $this->nullableString($row['id'] ?? null);
 
@@ -166,25 +196,36 @@ class SyncCatalog
             return;
         }
 
-        $card = CatalogCard::query()->firstOrNew([
-            'game' => $set->game,
-            'external_id' => $externalId,
-        ]);
-
-        $card->fill([
+        $attributes = [
             'catalog_set_id' => $set->id,
             'name' => $this->nullableString($row['name'] ?? null) ?? $externalId,
             'number' => $this->nullableString($row['number'] ?? null),
             'printed_number' => $this->nullableString($row['printed_number'] ?? null),
             'rarity' => $this->nullableString($row['rarity'] ?? null),
             'language_code' => strtoupper((string) ($row['language_code'] ?? $set->language_code)),
-        ]);
+        ];
 
-        $changed = ! $card->exists || $card->isDirty();
-        $card->save();
+        $card = $cards->get($externalId);
+        $created = false;
+
+        if ($card === null) {
+            $card = CatalogCard::query()->createOrFirst([
+                'game' => $set->game,
+                'external_id' => $externalId,
+            ], $attributes);
+            $created = $card->wasRecentlyCreated;
+            $cards->put($card->external_id, $card);
+        }
+
+        $changed = $card->fill($attributes)->isDirty();
+
+        if ($changed) {
+            $card->save();
+        }
+
         $storedImage = $this->storeImage($card, $row);
 
-        if ($changed || $storedImage) {
+        if ($created || $changed || $storedImage) {
             $this->cardsWritten++;
         }
     }

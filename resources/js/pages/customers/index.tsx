@@ -26,7 +26,7 @@ import type { CustomerListItem, Paginated } from '@/types';
 type Props = {
     customers: Paginated<CustomerListItem>;
     filters: { search: string };
-    printCustomers: Pick<CustomerListItem, 'id' | 'name'>[];
+    printCustomers?: Pick<CustomerListItem, 'id' | 'name'>[];
 };
 
 export default function CustomersIndex({
@@ -82,7 +82,10 @@ export default function CustomersIndex({
                         ) : null}
                     </div>
 
-                    <PrintCustomerNames customers={printCustomers} />
+                    <PrintCustomerNames
+                        customers={printCustomers}
+                        disabled={!filters.search && customers.total === 0}
+                    />
                 </div>
 
                 {customers.data.length === 0 ? (

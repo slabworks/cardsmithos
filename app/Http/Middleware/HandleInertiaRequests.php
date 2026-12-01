@@ -41,6 +41,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'discordInviteUrl' => config('cardsmithos.discord_invite_url'),
             'seo' => fn (): array => PageMeta::for($request)->toArray(),
             'csrfToken' => csrf_token(),
             'auth' => [

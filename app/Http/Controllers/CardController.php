@@ -39,13 +39,18 @@ class CardController extends Controller
         ];
 
         $cards = Card::query()
-            ->whereHas('submission', fn ($query) => $query->where('team_id', $current_team->id))
-            ->when($filters['name'] !== '', fn ($query) => $query->where('name', 'like', '%'.$filters['name'].'%'))
-            ->when($filters['customer'] !== '', fn ($query) => $query->whereHas('submission.customer', fn ($customer) => $customer
-                ->where('name', 'like', '%'.$filters['customer'].'%')))
-            ->when($filters['status'] !== '', fn ($query) => $query->where('status', $filters['status']))
-            ->with(['submission.customer', 'catalogCard'])
-            ->latest('id')
+            ->join('submissions', 'submissions.id', '=', 'cards.submission_id')
+            ->join('customers', 'customers.id', '=', 'submissions.customer_id')
+            ->where('submissions.team_id', $current_team->id)
+            ->when($filters['name'] !== '', fn ($query) => $query->where('cards.name', 'like', '%'.$filters['name'].'%'))
+            ->when($filters['customer'] !== '', fn ($query) => $query->where('customers.name', 'like', '%'.$filters['customer'].'%'))
+            ->when($filters['status'] !== '', fn ($query) => $query->where('cards.status', $filters['status']))
+            ->select([
+                'cards.id', 'cards.name', 'cards.tcg', 'cards.collector_number', 'cards.status',
+                'cards.submission_id', 'cards.catalog_card_id', 'customers.id as customer_id', 'customers.name as customer_name',
+            ])
+            ->with('catalogCard:id,image_path')
+            ->latest('cards.id')
             ->paginate(20)
             ->withQueryString()
             ->through(function (Card $card): array {
@@ -58,8 +63,8 @@ class CardController extends Controller
                     'statusColor' => $card->status->color(),
                     'imageUrl' => $card->catalogCard?->imageUrl(),
                     'customer' => [
-                        'id' => $card->submission->customer->id,
-                        'name' => $card->submission->customer->name,
+                        'id' => $card->getAttribute('customer_id'),
+                        'name' => $card->getAttribute('customer_name'),
                     ],
                     'submissionId' => $card->submission_id,
                 ];

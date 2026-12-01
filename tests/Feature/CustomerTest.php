@@ -26,8 +26,7 @@ test('a teammate sees only their shop customers', function () {
             ->component('customers/index')
             ->has('customers.data', 1)
             ->where('customers.data.0.name', 'Ash Ketchum')
-            ->has('printCustomers', 1)
-            ->where('printCustomers.0.name', 'Ash Ketchum'));
+            ->missing('printCustomers'));
 });
 
 test('print selection includes all shop customer names beyond the current page and search', function () {
@@ -41,9 +40,12 @@ test('print selection includes all shop customer names beyond the current page a
         ->get(route('customers.index', [$team, 'search' => 'Brock']))
         ->assertInertia(fn (Assert $page) => $page
             ->has('customers.data', 20)
-            ->has('printCustomers', 22)
-            ->where('printCustomers.0', ['id' => $ash->id, 'name' => 'Ash'])
-            ->where('printCustomers.21.name', 'Brock'));
+            ->missing('printCustomers')
+            ->reloadOnly('printCustomers', fn (Assert $reload) => $reload
+                ->missing('customers')
+                ->has('printCustomers', 22)
+                ->where('printCustomers.0', ['id' => $ash->id, 'name' => 'Ash'])
+                ->where('printCustomers.21.name', 'Brock')));
 });
 
 test('customers can be searched by name, email, or handle', function () {

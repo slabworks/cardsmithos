@@ -7,12 +7,11 @@ use App\Enums\ExpenseCategory;
 use App\Enums\SubmissionStatus;
 use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Models\Card;
-use App\Models\Expense;
-use App\Models\Payment;
 use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\Team;
 use App\Models\TeamInvitation;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -43,10 +42,20 @@ class DashboardController extends Controller
                 ],
             ]);
 
-        $monthStart = now()->startOfMonth()->toDateString();
-        $monthEnd = now()->endOfMonth()->toDateString();
+        $now = now()->toImmutable();
+        $month = $now->startOfMonth();
+        $monthStart = $month->toDateString();
+        $monthEnd = $now->endOfMonth()->toDateString();
+        $today = $now->day;
+        $daysInMonth = $now->daysInMonth;
+        $revenue = $this->monthlyRevenue($current_team, $month, $today);
 
         $submissionIds = $current_team->submissions()->select('id');
+
+        $expenses = $current_team->expenses()->toBase()
+            ->whereBetween('occurred_at', [$monthStart, $monthEnd])
+            ->selectRaw('SUM(amount) AS total, SUM(CASE WHEN category <> ? THEN amount ELSE 0 END) AS non_shipping', [ExpenseCategory::Shipping->value])
+            ->firstOrFail();
 
         $stats = [
             'customers' => $current_team->customers()->count(),
@@ -61,28 +70,14 @@ class DashboardController extends Controller
                 ->whereNull('signed_at')
                 ->where('expires_at', '>=', now())
                 ->count(),
-            'revenueThisMonth' => $this->netRevenueBetween($current_team, $monthStart, $monthEnd),
-            'expensesThisMonth' => number_format((float) Expense::query()
-                ->where('team_id', $current_team->id)
-                ->whereBetween('occurred_at', [$monthStart, $monthEnd])
-                ->sum('amount'), 2, '.', ''),
+            'revenueThisMonth' => $revenue['byDay'][$today],
+            'expensesThisMonth' => number_format((float) $expenses->total, 2, '.', ''),
         ];
 
-        $today = now()->day;
-        $daysInMonth = now()->daysInMonth;
-        $sampleDays = collect([1, 5, 10, 15, 20, 25, $today])
-            ->filter(fn (int $day) => $day <= $today)
-            ->push($today)
-            ->unique()
-            ->sort()
-            ->values();
-
-        $revenuePoints = $sampleDays->map(fn (int $day) => [
+        $revenuePoints = array_map(fn (int $day) => [
             'day' => $day,
-            'total' => $day === $today
-                ? $stats['revenueThisMonth']
-                : $this->netRevenueBetween($current_team, $monthStart, now()->startOfMonth()->addDays($day - 1)->toDateString()),
-        ]);
+            'total' => $revenue['byDay'][$day],
+        ], array_keys($revenue['byDay']));
 
         $projectedRevenue = number_format(
             (float) $stats['revenueThisMonth'] / $today * $daysInMonth,
@@ -109,54 +104,42 @@ class DashboardController extends Controller
                 'projectedTotal' => $projectedRevenue,
             ],
             'recentSubmissions' => $recentSubmissions,
-            'submissionProfit' => $this->submissionProfit($current_team, $monthStart, $monthEnd),
+            'submissionProfit' => $this->submissionProfit(
+                $current_team,
+                $revenue['bySubmission'],
+                (int) round((float) $expenses->non_shipping * 100),
+            ),
             'currency' => $current_team->businessSettings?->currency->value ?? 'USD',
         ]);
     }
 
     /**
+     * @param  array<int, int>  $revenueInCents
      * @return array{month: string, count: int, average: ?string, total: string, expenses: string, submissions: list<array{id: int, customerName: string, revenue: string, expenses: string, profit: string}>}
      */
-    private function submissionProfit(Team $team, string $from, string $to): array
+    private function submissionProfit(Team $team, array $revenueInCents, int $expenses): array
     {
-        $submissions = $team->submissions()
-            ->whereHas('payments', fn ($query) => $query->whereBetween('paid_at', [$from, $to])->where('team_id', $team->id))
-            ->with('customer:id,name')
-            ->withSum(['payments as collected_this_month' => fn ($query) => $query
-                ->whereBetween('paid_at', [$from, $to])->where('team_id', $team->id)], 'amount')
-            ->withSum(['payments as collected_total' => fn ($query) => $query->where('team_id', $team->id)], 'amount')
-            ->withSum('cards as fees_total', 'estimated_fee')
-            ->withSum('shipments as shipping_total', 'amount')
-            ->orderByDesc('id')
-            ->get();
-
-        $expenses = (int) round((float) $team->expenses()
-            ->whereBetween('occurred_at', [$from, $to])
-            ->where('category', '!=', ExpenseCategory::Shipping->value)
-            ->sum('amount') * 100);
-        $count = $submissions->count();
+        $count = count($revenueInCents);
         $share = $count > 0 ? intdiv($expenses, $count) : 0;
         $remainder = $count > 0 ? $expenses % $count : 0;
-        $taxRate = (float) ($team->businessSettings->tax_rate ?? 0);
-        $total = 0;
-        $rows = [];
+        $total = $count > 0 ? array_sum($revenueInCents) - $expenses : 0;
 
+        $recent = array_slice($revenueInCents, 0, 8, true);
+        $submissions = $recent === [] ? collect() : $team->submissions()
+            ->join('customers', 'customers.id', '=', 'submissions.customer_id')
+            ->whereIntegerInRaw('submissions.id', array_keys($recent))
+            ->toBase()
+            ->orderByDesc('submissions.id')
+            ->get(['submissions.id', 'customers.name']);
+
+        $rows = [];
         foreach ($submissions as $index => $submission) {
-            $fees = (float) $submission->getAttribute('fees_total');
-            $shipping = (float) $submission->getAttribute('shipping_total');
-            $bill = round($fees + $shipping + round($fees * $taxRate / 100, 2), 2);
-            $revenue = (int) round($this->revenueNetOfShipping(
-                (float) $submission->getAttribute('collected_this_month'),
-                (float) $submission->getAttribute('collected_total'),
-                $shipping,
-                $bill,
-            ) * 100);
+            $revenue = $recent[$submission->id];
             $allocatedExpenses = $share + ($index < $remainder ? 1 : 0);
             $profit = $revenue - $allocatedExpenses;
-            $total += $profit;
             $rows[] = [
                 'id' => $submission->id,
-                'customerName' => $submission->customer->name,
+                'customerName' => $submission->name,
                 'revenue' => number_format($revenue / 100, 2, '.', ''),
                 'expenses' => number_format($allocatedExpenses / 100, 2, '.', ''),
                 'profit' => number_format($profit / 100, 2, '.', ''),
@@ -169,52 +152,73 @@ class DashboardController extends Controller
             'average' => $count > 0 ? number_format($total / $count / 100, 2, '.', '') : null,
             'total' => number_format($total / 100, 2, '.', ''),
             'expenses' => number_format($expenses / 100, 2, '.', ''),
-            'submissions' => array_slice($rows, 0, 8),
+            'submissions' => $rows,
         ];
     }
 
     /**
-     * Payments collected in the range, minus the shipping those payments cover.
+     * Cumulative net revenue at each chart point. The final point uses the full
+     * month's collections to match the month-to-date dashboard statistic.
      *
-     * Shipping is the shipment total on each submission. It is removed in proportion
-     * to that submission's bill (fees, shipping, and tax), and never for more than
-     * the shipping actually charged. One-off payments have no shipping to remove.
+     * @return array{byDay: array<int, string>, bySubmission: array<int, int>}
      */
-    private function netRevenueBetween(Team $team, string $from, string $to): string
+    private function monthlyRevenue(Team $team, CarbonImmutable $month, int $today): array
     {
-        $paidInRange = $team->payments()
-            ->whereDate('paid_at', '>=', $from)
-            ->whereDate('paid_at', '<=', $to)
-            ->toBase()
-            ->selectRaw('submission_id, SUM(amount) as paid')
+        $nextMonth = $month->addMonth()->toDateString();
+        $payments = $team->payments()->toBase()
+            ->where(fn ($query) => $query->whereNull('submission_id')
+                ->orWhereIn('submission_id', $team->submissions()->select('id')))
+            ->where('paid_at', '>=', $month->toDateString())
+            ->where('paid_at', '<', $nextMonth)
+            ->select('submission_id')
             ->groupBy('submission_id')
-            ->get();
+            ->orderByDesc('submission_id');
 
-        $revenue = (float) $paidInRange->whereNull('submission_id')->sum('paid');
-        $submissionPayments = $paidInRange->whereNotNull('submission_id');
+        $columns = [];
+        foreach ([1, 5, 10, 15, 20, 25] as $day) {
+            if ($day >= $today) {
+                break;
+            }
 
+            $columns[$day] = "paid_{$day}";
+            $payments->selectRaw("SUM(CASE WHEN paid_at < ? THEN amount ELSE 0 END) AS paid_{$day}", [$month->addDays($day)->toDateString()]);
+        }
+        $columns[$today] = 'paid_month';
+        $payments->selectRaw('SUM(amount) AS paid_month');
+
+        $paidByDay = $payments->get();
+        $oneOff = $paidByDay->firstWhere('submission_id', null);
+        $revenue = [];
+        foreach ($columns as $day => $column) {
+            $revenue[$day] = (float) ($oneOff->{$column} ?? 0);
+        }
+
+        $submissionPayments = $paidByDay->whereNotNull('submission_id');
         if ($submissionPayments->isEmpty()) {
-            return number_format($revenue, 2, '.', '');
+            return [
+                'byDay' => array_map(fn (float $amount) => number_format($amount, 2, '.', ''), $revenue),
+                'bySubmission' => [],
+            ];
         }
 
         $submissionIds = $submissionPayments->pluck('submission_id');
 
         $shippingBySubmission = Shipment::query()
-            ->whereIn('submission_id', $submissionIds)
+            ->whereIntegerInRaw('submission_id', $submissionIds)
             ->toBase()
             ->selectRaw('submission_id, SUM(amount) as total')
             ->groupBy('submission_id')
             ->pluck('total', 'submission_id');
 
         $feesBySubmission = Card::query()
-            ->whereIn('submission_id', $submissionIds)
+            ->whereIntegerInRaw('submission_id', $submissionIds)
             ->toBase()
             ->selectRaw('submission_id, SUM(estimated_fee) as total')
             ->groupBy('submission_id')
             ->pluck('total', 'submission_id');
 
-        $paidBySubmission = Payment::query()
-            ->whereIn('submission_id', $submissionIds)
+        $paidBySubmission = $team->payments()
+            ->whereIntegerInRaw('submission_id', $submissionIds)
             ->toBase()
             ->selectRaw('submission_id, SUM(amount) as total')
             ->groupBy('submission_id')
@@ -222,21 +226,32 @@ class DashboardController extends Controller
 
         $taxRate = (float) ($team->businessSettings->tax_rate ?? 0);
 
+        $revenueInCents = [];
         foreach ($submissionPayments as $payment) {
             $fees = (float) ($feesBySubmission[$payment->submission_id] ?? 0);
             $shipping = (float) ($shippingBySubmission[$payment->submission_id] ?? 0);
             $tax = round($fees * $taxRate / 100, 2);
             $bill = round($fees + $shipping + $tax, 2);
 
-            $revenue += $this->revenueNetOfShipping(
-                (float) $payment->paid,
-                (float) ($paidBySubmission[$payment->submission_id] ?? 0),
-                $shipping,
-                $bill,
-            );
+            foreach ($columns as $day => $column) {
+                $net = $this->revenueNetOfShipping(
+                    (float) $payment->{$column},
+                    (float) ($paidBySubmission[$payment->submission_id] ?? 0),
+                    $shipping,
+                    $bill,
+                );
+                $revenue[$day] += $net;
+
+                if ($day === $today) {
+                    $revenueInCents[$payment->submission_id] = (int) round($net * 100);
+                }
+            }
         }
 
-        return number_format($revenue, 2, '.', '');
+        return [
+            'byDay' => array_map(fn (float $amount) => number_format($amount, 2, '.', ''), $revenue),
+            'bySubmission' => $revenueInCents,
+        ];
     }
 
     /**

@@ -101,7 +101,7 @@ const steps = [
 ];
 
 export default function Welcome() {
-    const { auth, currentTeam } = usePage().props;
+    const { auth, currentTeam, discordInviteUrl } = usePage().props;
     const dashboardUrl = currentTeam ? dashboard(currentTeam.slug) : '/';
 
     return (
@@ -122,7 +122,7 @@ export default function Welcome() {
                         <nav className="flex items-center gap-2">
                             <Button variant="ghost" asChild>
                                 <a
-                                    href="https://discord.gg/3b2TSqQ2dc"
+                                    href={discordInviteUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                 >
@@ -307,7 +307,7 @@ export default function Welcome() {
                         <span>CardsmithOS</span>
                         <nav className="flex items-center gap-4">
                             <a
-                                href="https://discord.gg/3b2TSqQ2dc"
+                                href={discordInviteUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="hover:underline"

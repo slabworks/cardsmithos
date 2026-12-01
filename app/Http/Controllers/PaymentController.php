@@ -51,22 +51,23 @@ class PaymentController extends Controller
 
         $filters = $this->filters($request);
         $query = $this->filteredPayments($current_team, $filters);
-        $count = (int) (clone $query)->count('payments.id');
+        $byMethod = $this->totalsByMethod(clone $query);
+        $count = array_sum(array_column($byMethod, 'count'));
 
         $payments = (clone $query)
             ->select('payments.*')
-            ->with(['submission.customer'])
+            ->with(['submission:id,customer_id', 'submission.customer:id,name'])
             ->tap(fn (Builder $builder) => $this->applySort($builder, $filters['sort'], $filters['direction']))
-            ->paginate(25)
+            ->paginate(25, total: $count)
             ->withQueryString()
             ->through(fn (Payment $payment) => $this->paymentPayload($payment));
 
         return Inertia::render('payments/index', [
             'payments' => $payments,
             'summary' => [
-                'total' => $this->money((clone $query)->sum('payments.amount')),
+                'total' => $this->money(array_sum(array_column($byMethod, 'total'))),
                 'count' => $count,
-                'byMethod' => $this->totalsByMethod(clone $query),
+                'byMethod' => $byMethod,
             ],
             'series' => $this->series(clone $query, $filters['from'], $filters['to']),
             'hasAny' => $count > 0 || $this->teamHasPayments($current_team),
@@ -258,8 +259,9 @@ class PaymentController extends Controller
         $search = $filters['search'];
 
         return Payment::query()
-            ->leftJoin('submissions', 'submissions.id', '=', 'payments.submission_id')
-            ->leftJoin('customers', 'customers.id', '=', 'submissions.customer_id')
+            ->when($search !== '' || $filters['sort'] === 'customer', fn (Builder $query) => $query
+                ->leftJoin('submissions', 'submissions.id', '=', 'payments.submission_id')
+                ->leftJoin('customers', 'customers.id', '=', 'submissions.customer_id'))
             ->where('payments.team_id', $team->id)
             ->when($filters['from'] && $filters['to'], fn (Builder $query) => $query->whereBetween('payments.paid_at', [
                 $filters['from']->toDateString(),

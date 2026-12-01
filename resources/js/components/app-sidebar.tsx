@@ -72,7 +72,7 @@ export function AppSidebar() {
     const footerNavItems: NavItem[] = [
         {
             title: 'Discord',
-            href: 'https://discord.gg/3b2TSqQ2dc',
+            href: page.props.discordInviteUrl,
             icon: MessageCircle,
         },
         {

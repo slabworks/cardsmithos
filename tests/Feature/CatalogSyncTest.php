@@ -6,6 +6,7 @@ use App\Models\CatalogSet;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -140,6 +141,58 @@ test('a later run skips an unchanged set and imports a new one', function () {
         ->and(catalogUrlCount($log, '/base1-4/large'))->toBe($imageRequests)
         ->and(CatalogCard::query()->where('external_id', 'sv1-1')->exists())->toBeTrue()
         ->and(CatalogSet::query()->where('external_id', 'base1')->first()?->synced_at)->not->toBeNull();
+});
+
+test('checking a game for releases uses a bounded number of set lookups', function () {
+    $sets = CatalogSet::factory()->count(99)->create(['remote_total' => 1]);
+    $expansions = $sets->map(fn (CatalogSet $set) => catalogExpansion($set->external_id, $set->name, 'EN', 1))->all();
+    $expansions[] = catalogExpansion('sv1', 'Scarlet & Violet', 'EN', 1);
+    $catalog = ['pokemon' => [
+        'sets' => $expansions,
+        'cards' => ['sv1' => [catalogCard('sv1-1', 'Sprigatito')]],
+    ]];
+
+    fakeCatalogSync($catalog, pageSize: 100);
+    DB::enableQueryLog();
+
+    $this->artisan('catalog:sync')
+        ->expectsOutputToContain('Synced 1 sets. Skipped 99 sets')
+        ->assertSuccessful();
+
+    $setReads = catalogReadCount('catalog_sets');
+    DB::disableQueryLog();
+
+    expect($setReads)->toBeLessThanOrEqual(2);
+    $this->assertDatabaseHas(CatalogCard::class, ['external_id' => 'sv1-1']);
+});
+
+test('a page of new or previously imported cards needs at most one card lookup', function () {
+    $cards = array_map(fn (int $number) => catalogCard("sv1-{$number}", "Card {$number}"), range(1, 99));
+    $catalog = ['pokemon' => [
+        'sets' => [catalogExpansion('sv1', 'Scarlet & Violet', 'EN', 99)],
+        'cards' => ['sv1' => $cards],
+    ]];
+
+    config(['services.scrydex.images' => false]);
+    fakeCatalogSync($catalog, pageSize: 100);
+    DB::enableQueryLog();
+
+    $this->artisan('catalog:sync')->expectsOutputToContain('Wrote 99 cards')->assertSuccessful();
+    $newCardReads = catalogReadCount('catalog_cards');
+
+    $catalog['pokemon']['sets'][0]['total'] = 100;
+    $catalog['pokemon']['cards']['sv1'][0]['name'] = 'Updated name';
+    $catalog['pokemon']['cards']['sv1'][] = catalogCard('sv1-100', 'New release');
+    DB::flushQueryLog();
+
+    $this->artisan('catalog:sync')->expectsOutputToContain('Wrote 2 cards')->assertSuccessful();
+    $updatedCardReads = catalogReadCount('catalog_cards');
+    DB::disableQueryLog();
+
+    expect($newCardReads)->toBeLessThanOrEqual(1)
+        ->and($updatedCardReads)->toBeLessThanOrEqual(1);
+    $this->assertDatabaseHas(CatalogCard::class, ['external_id' => 'sv1-1', 'name' => 'Updated name']);
+    $this->assertDatabaseHas(CatalogCard::class, ['external_id' => 'sv1-100', 'name' => 'New release']);
 });
 
 test('exclude skips that game', function () {
@@ -301,7 +354,7 @@ test('missing scrydex credentials fail the sync before any request', function ()
 /**
  * @param  array<string, array{sets: list<array<string, mixed>>, cards: array<string, list<array<string, mixed>>>}>  $catalog
  */
-function fakeCatalogSync(array &$catalog): stdClass
+function fakeCatalogSync(array &$catalog, int $pageSize = 1): stdClass
 {
     $log = new stdClass;
     $log->urls = [];
@@ -316,10 +369,10 @@ function fakeCatalogSync(array &$catalog): stdClass
     ]);
 
     Http::preventStrayRequests();
-    Http::fake(function (Request $request) use (&$catalog, $log): PromiseInterface {
+    Http::fake(function (Request $request) use (&$catalog, $log, $pageSize): PromiseInterface {
         $log->urls[] = $request->url();
 
-        return catalogSyncResponse($request, $catalog);
+        return catalogSyncResponse($request, $catalog, $pageSize);
     });
 
     return $log;
@@ -328,7 +381,7 @@ function fakeCatalogSync(array &$catalog): stdClass
 /**
  * @param  array<string, array{sets?: list<array<string, mixed>>, cards?: array<string, list<array<string, mixed>>>}>  $catalog
  */
-function catalogSyncResponse(Request $request, array $catalog): PromiseInterface
+function catalogSyncResponse(Request $request, array $catalog, int $pageSize): PromiseInterface
 {
     $url = $request->url();
 
@@ -357,13 +410,13 @@ function catalogSyncResponse(Request $request, array $catalog): PromiseInterface
         $expansionId = rawurldecode($matches[1]);
         $cards = $bucket['cards'][$expansionId] ?? [];
 
-        return catalogPage(is_array($cards) ? $cards : [], $page);
+        return catalogPage(is_array($cards) ? $cards : [], $page, $pageSize);
     }
 
     if (str_ends_with($path, '/expansions')) {
         $sets = $bucket['sets'] ?? [];
 
-        return catalogPage(is_array($sets) ? $sets : [], $page);
+        return catalogPage(is_array($sets) ? $sets : [], $page, $pageSize);
     }
 
     return Http::response(['message' => 'unexpected'], 500);
@@ -372,16 +425,23 @@ function catalogSyncResponse(Request $request, array $catalog): PromiseInterface
 /**
  * @param  list<array<string, mixed>>  $rows
  */
-function catalogPage(array $rows, int $page): PromiseInterface
+function catalogPage(array $rows, int $page, int $pageSize): PromiseInterface
 {
     $rows = array_values($rows);
 
     return Http::response([
-        'data' => array_slice($rows, $page - 1, 1),
+        'data' => array_slice($rows, ($page - 1) * $pageSize, $pageSize),
         'page' => $page,
-        'pageSize' => 1,
+        'pageSize' => $pageSize,
         'totalCount' => count($rows),
     ]);
+}
+
+function catalogReadCount(string $table): int
+{
+    return collect(DB::getQueryLog())->pluck('query')
+        ->filter(fn (string $sql) => str_starts_with($sql, 'select') && str_contains($sql, $table))
+        ->count();
 }
 
 function catalogUrlCount(stdClass $log, string $needle): int

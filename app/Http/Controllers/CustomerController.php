@@ -23,7 +23,7 @@ class CustomerController extends Controller
 
         $search = trim((string) $request->query('search', ''));
 
-        $customers = $current_team->customers()
+        $customers = fn () => $current_team->customers()
             ->withCount('submissions')
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('name', 'like', "%{$search}%")
@@ -46,7 +46,7 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/index', [
             'customers' => $customers,
-            'printCustomers' => $current_team->customers()->orderBy('name')->get(['id', 'name']),
+            'printCustomers' => Inertia::optional(fn () => $current_team->customers()->orderBy('name')->toBase()->get(['id', 'name'])),
             'filters' => ['search' => $search],
         ]);
     }

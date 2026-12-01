@@ -3,6 +3,7 @@
 namespace App\Catalog;
 
 use App\Models\CatalogCard;
+use App\Models\CatalogSet;
 use Illuminate\Database\Eloquent\Builder;
 
 class SearchCatalogCards
@@ -25,7 +26,7 @@ class SearchCatalogCards
         }
 
         $cards = CatalogCard::query()
-            ->with('catalogSet')
+            ->with('catalogSet:id,name,released_on')
             ->where('game', $game);
 
         foreach ($tokens as $token) {
@@ -35,9 +36,7 @@ class SearchCatalogCards
                 $match->where('name', 'like', $like)
                     ->orWhere('number', 'like', $like)
                     ->orWhere('printed_number', 'like', $like)
-                    ->orWhereHas('catalogSet', function (Builder $set) use ($like): void {
-                        $set->where('name', 'like', $like);
-                    });
+                    ->orWhereIn('catalog_set_id', CatalogSet::query()->select('id')->where('name', 'like', $like));
             });
         }
 

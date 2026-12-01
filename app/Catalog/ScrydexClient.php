@@ -20,16 +20,22 @@ class ScrydexClient
      */
     public function expansions(string $prefix): Generator
     {
-        yield from $this->pages(
+        $pages = $this->pages(
             $prefix.'/v1/expansions',
             'id,name,code,series,total,language_code,release_date,is_online_only',
         );
+
+        foreach ($pages as $rows) {
+            foreach ($rows as $row) {
+                yield $row;
+            }
+        }
     }
 
     /**
-     * @return Generator<int, array<string, mixed>>
+     * @return Generator<int, list<array<string, mixed>>>
      */
-    public function cards(string $prefix, string $expansionId): Generator
+    public function cardPages(string $prefix, string $expansionId): Generator
     {
         yield from $this->pages(
             $prefix.'/v1/expansions/'.rawurlencode($expansionId).'/cards',
@@ -45,7 +51,7 @@ class ScrydexClient
     }
 
     /**
-     * @return Generator<int, array<string, mixed>>
+     * @return Generator<int, list<array<string, mixed>>>
      */
     private function pages(string $path, string $select): Generator
     {
@@ -66,11 +72,7 @@ class ScrydexClient
                 break;
             }
 
-            foreach ($data as $row) {
-                if (is_array($row)) {
-                    yield $row;
-                }
-            }
+            yield array_values(array_filter($data, is_array(...)));
 
             $fetched += count($data);
             $page++;

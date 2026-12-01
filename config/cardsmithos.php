@@ -9,6 +9,7 @@ return [
     */
 
     'name' => 'Cardsmith OS',
+    'discord_invite_url' => env('DISCORD_INVITE_URL', 'https://discord.gg/T77bGRQ3H4'),
     'title' => 'Trading Card Repair CRM & Management',
     'description' => 'Trading card repair CRM and management software. Track submissions, manage repair jobs, waivers, invoices, and run your trading card repair shop.',
     'keywords' => 'trading card repair crm, trading card repair management, card repair shop software, trading card restoration, card grading preparation, card repair tracking',

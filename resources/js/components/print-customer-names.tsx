@@ -1,3 +1,4 @@
+import { WhenVisible } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -16,9 +17,11 @@ import { Input } from '@/components/ui/input';
 type Customer = { id: number; name: string };
 
 export default function PrintCustomerNames({
-    customers,
+    customers = [],
+    disabled,
 }: {
-    customers: Customer[];
+    customers?: Customer[];
+    disabled: boolean;
 }) {
     const [search, setSearch] = useState('');
     const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -79,7 +82,7 @@ export default function PrintCustomerNames({
     return (
         <Dialog>
             <DialogTrigger asChild>
-                <Button variant="outline" disabled={customers.length === 0}>
+                <Button variant="outline" disabled={disabled}>
                     <Printer /> Print Customer Names
                 </Button>
             </DialogTrigger>
@@ -122,37 +125,42 @@ export default function PrintCustomerNames({
                         Clear selection
                     </Button>
                 </div>
-                <div className="max-h-72 overflow-y-auto rounded-md border">
-                    {filtered.map((customer) => (
-                        <label
-                            key={customer.id}
-                            className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 border-b p-3 last:border-b-0"
-                        >
-                            <Checkbox
-                                checked={selected.has(customer.id)}
-                                onCheckedChange={(checked) => {
-                                    setSelected((previous) => {
-                                        const next = new Set(previous);
-                                        if (checked === true) {
-                                            next.add(customer.id);
-                                        } else {
-                                            next.delete(customer.id);
-                                        }
-                                        return next;
-                                    });
-                                }}
-                            />
-                            <span className="min-w-0 break-words">
-                                {customer.name}
-                            </span>
-                        </label>
-                    ))}
-                    {filtered.length === 0 && (
-                        <p className="text-muted-foreground p-4 text-sm">
-                            No customers match.
-                        </p>
-                    )}
-                </div>
+                <WhenVisible
+                    data="printCustomers"
+                    fallback={<p role="status">Loading customer names…</p>}
+                >
+                    <div className="max-h-72 overflow-y-auto rounded-md border">
+                        {filtered.map((customer) => (
+                            <label
+                                key={customer.id}
+                                className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 border-b p-3 last:border-b-0"
+                            >
+                                <Checkbox
+                                    checked={selected.has(customer.id)}
+                                    onCheckedChange={(checked) => {
+                                        setSelected((previous) => {
+                                            const next = new Set(previous);
+                                            if (checked === true) {
+                                                next.add(customer.id);
+                                            } else {
+                                                next.delete(customer.id);
+                                            }
+                                            return next;
+                                        });
+                                    }}
+                                />
+                                <span className="min-w-0 break-words">
+                                    {customer.name}
+                                </span>
+                            </label>
+                        ))}
+                        {filtered.length === 0 && (
+                            <p className="text-muted-foreground p-4 text-sm">
+                                No customers match.
+                            </p>
+                        )}
+                    </div>
+                </WhenVisible>
                 {error && (
                     <p role="alert" className="text-destructive text-sm">
                         {error}

@@ -215,6 +215,32 @@ test('dashboard projects month end net revenue from the current daily pace', fun
             ->where('revenueProjection.points.2.total', '100.00'));
 });
 
+test('the revenue chart allocates shipping on cumulative collections and includes month end in the latest point', function () {
+    $this->travelTo('2026-10-30');
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    Card::factory()->for($submission)->manualFee(100)->create();
+    Shipment::factory()->for($submission)->create(['amount' => '20.00']);
+    Payment::factory()->for($submission)->create(['amount' => '20.00', 'paid_at' => '2026-10-01']);
+    Payment::factory()->for($submission)->create(['amount' => '20.00', 'paid_at' => '2026-10-10']);
+    Payment::factory()->for($submission)->create(['amount' => '80.00', 'paid_at' => '2026-10-31']);
+    Payment::factory()->oneOff()->for($team)->create(['amount' => '4.25', 'paid_at' => '2026-10-06']);
+
+    $this->actingAs($user)->get(route('dashboard', $team))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('revenueProjection.points', [
+                ['day' => 1, 'total' => '16.67'],
+                ['day' => 5, 'total' => '16.67'],
+                ['day' => 10, 'total' => '37.58'],
+                ['day' => 15, 'total' => '37.58'],
+                ['day' => 20, 'total' => '37.58'],
+                ['day' => 25, 'total' => '37.58'],
+                ['day' => 30, 'total' => '104.25'],
+            ])
+            ->where('submissionProfit.submissions.0.revenue', '100.00'));
+});
+
 test('revenue this month ignores payments outside the month and other teams', function () {
     $this->travelTo('2026-10-07');
 

@@ -231,6 +231,7 @@ test('a teammate sees only their shop payments for the last 30 days, with a tota
             ->where('payments.data.2.amount', '99.00')
             ->where('summary.total', '129.00')
             ->where('summary.count', 3)
+            ->where('payments.total', 3)
             ->where('summary.byMethod.0.method', 'cash')
             ->where('summary.byMethod.0.total', '109.00')
             ->where('summary.byMethod.1.method', 'card')
