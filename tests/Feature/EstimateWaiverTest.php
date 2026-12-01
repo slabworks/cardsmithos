@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EstimateStatus;
+use App\Models\CatalogCard;
 use App\Models\Customer;
 use App\Models\Estimate;
 use App\Models\EstimateItem;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Notifications\Estimates\EstimatePublished;
 use App\Notifications\Waivers\ShippingInstructions;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('a shop can quote an email request, get approval, and collect a signature before taking in the cards', function () {
@@ -91,6 +93,28 @@ test('a shop can quote an email request, get approval, and collect a signature b
         ->where('waiver.shippingInstructionsSentAt', $waiver->shipping_instructions_sent_at->toISOString()));
     $this->post(route('estimates.submission.store', [$team, $estimate]))->assertRedirect(route('submissions.show', [$team, $submission]));
     $this->assertDatabaseCount('submissions', 1);
+});
+
+test('the public waiver previews the catalog artwork selected for each approved estimate card', function () {
+    config(['services.scrydex.images' => true]);
+    Storage::fake('s3');
+    $path = 'catalog/pokemon/base1-4';
+    Storage::disk('s3')->put($path, 'jpeg-bytes');
+    $printing = CatalogCard::factory()->create(['image_path' => $path]);
+    $withoutArtwork = CatalogCard::factory()->create(['image_path' => null]);
+    $waiver = ServiceWaiver::factory()->forCustomer(Customer::factory()->create())->create();
+    $estimate = Estimate::factory()->for($waiver, 'waiver')->responded()->create();
+    $approvedItem = EstimateItem::factory()->for($estimate)->state(['decision' => 'approved', 'name' => 'Charizard']);
+    $approvedItem->create(['position' => 1, 'catalog_card_id' => $printing->id]);
+    $approvedItem->create(['position' => 2, 'catalog_card_id' => null]);
+    $approvedItem->create(['position' => 3, 'catalog_card_id' => $withoutArtwork->id]);
+
+    $this->get($waiver->signingUrl())->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('waiver/show')
+        ->has('suggestedCards', 3)
+        ->where('suggestedCards.0.imageUrl', fn (string $url): bool => str_contains($url, $path))
+        ->where('suggestedCards.1.imageUrl', null)
+        ->where('suggestedCards.2.imageUrl', null));
 });
 
 test('the shop cannot issue a waiver for a standalone quote until a repair is approved', function (string $case) {

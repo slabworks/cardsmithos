@@ -3,7 +3,10 @@ import { CheckCircle2, Clock } from 'lucide-react';
 import WaiverCardRoster, {
     WaiverCardList,
 } from '@/components/waiver-card-roster';
-import type { WaiverCard } from '@/components/waiver-card-roster';
+import type {
+    SuggestedWaiverCard,
+    WaiverCard,
+} from '@/components/waiver-card-roster';
 import type { Option } from '@/types';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
@@ -33,7 +36,7 @@ type Props = {
         agreementText: string;
     };
     shop: { name: string; contactEmail: string | null };
-    suggestedCards: WaiverCard[];
+    suggestedCards: SuggestedWaiverCard[];
     inquiryContact: { name: string; email: string } | null;
     estimateContact: { name: string; email: string } | null;
     customer: { name: string; email: string | null } | null;

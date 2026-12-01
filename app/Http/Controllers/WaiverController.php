@@ -41,9 +41,11 @@ class WaiverController extends Controller
                 ->where('status', EstimateStatus::Responded)->limit(2)->get();
             $quote = $estimates->count() === 1 ? $estimates->sole() : null;
         }
-        $suggestedCards = $quote?->items()->where('decision', EstimateDecision::Approved)->get()
+        $suggestedCards = $quote?->items()->where('decision', EstimateDecision::Approved)
+            ->with('catalogCard:id,image_path')->get()
             ->map(fn (EstimateItem $item): array => [
                 'catalog_card_id' => $item->catalog_card_id,
+                'imageUrl' => $item->catalogCard?->imageUrl(),
                 'name' => $item->name,
                 'tcg' => $item->tcg->value,
                 'collector_number' => $item->collector_number,

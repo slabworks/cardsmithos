@@ -18,6 +18,8 @@ export type WaiverCard = {
     notes: string | null;
 };
 
+export type SuggestedWaiverCard = WaiverCard & { imageUrl: string | null };
+
 type CardInput = Omit<WaiverCard, 'name'> & { card_name: string };
 
 type CatalogHit = {
@@ -71,7 +73,7 @@ type Props = {
     issueOptions?: Option[];
     wizard?: boolean;
     onReadyChange?: (ready: boolean) => void;
-    suggestedCards?: WaiverCard[];
+    suggestedCards?: SuggestedWaiverCard[];
 };
 
 function RosterRow({
@@ -167,7 +169,7 @@ function RosterRow({
         notes: suggested?.notes ?? '',
     });
     const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
-    const [imageUrl, setImageUrl] = useState<string | null>(null);
+    const [imageUrl, setImageUrl] = useState(suggested?.imageUrl ?? null);
     const [results, setResults] = useState<CatalogHit[]>([]);
     const [status, setStatus] = useState('');
     const [searchEnabled, setSearchEnabled] = useState(!suggested);
