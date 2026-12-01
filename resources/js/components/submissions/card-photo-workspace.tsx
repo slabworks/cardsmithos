@@ -74,6 +74,7 @@ export default function CardPhotoWorkspace({
                 {
                     value: 'portal',
                     label: `Customer portal (${card.customerUpdate.photos.length})`,
+                    shortLabel: `Portal (${card.customerUpdate.photos.length})`,
                     content: (
                         <CardCustomerPhotos
                             slug={slug}
@@ -92,6 +93,7 @@ export default function CardPhotoWorkspace({
                           {
                               value: 'inquiry',
                               label: `Original inquiry (${inquiryDetails.photos.length})`,
+                              shortLabel: `Inquiry (${inquiryDetails.photos.length})`,
                               content: tab === 'inquiry' && (
                                   <InquiryDetails
                                       details={inquiryDetails}

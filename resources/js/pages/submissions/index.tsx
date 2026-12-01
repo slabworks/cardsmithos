@@ -3,6 +3,10 @@ import { Package, Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import EmptyState from '@/components/empty-state';
 import { Pagination } from '@/components/pagination';
+import {
+    sectionTabClassName,
+    sectionTabListClassName,
+} from '@/components/section-tabs';
 import SubmissionsTable from '@/components/submissions/submissions-table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -90,17 +94,15 @@ export default function SubmissionsIndex({
                     <div
                         role="group"
                         aria-label="Filter by submission status"
-                        className="flex flex-wrap gap-1.5"
+                        className={sectionTabListClassName}
                     >
                         {views.map((view) => (
-                            <Button
+                            <button
                                 key={view.value}
-                                size="sm"
-                                variant={
-                                    status === view.value
-                                        ? 'default'
-                                        : 'outline'
-                                }
+                                type="button"
+                                className={sectionTabClassName(
+                                    status === view.value,
+                                )}
                                 aria-pressed={status === view.value}
                                 onClick={() => {
                                     setStatus(view.value);
@@ -108,7 +110,7 @@ export default function SubmissionsIndex({
                                 }}
                             >
                                 {view.label}
-                            </Button>
+                            </button>
                         ))}
                     </div>
                 </div>

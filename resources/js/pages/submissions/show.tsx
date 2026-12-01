@@ -13,6 +13,11 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import FormField from '@/components/form-field';
+import {
+    SectionTabLabel,
+    sectionTabClassName,
+    sectionTabListClassName,
+} from '@/components/section-tabs';
 import { StatusBadge } from '@/components/status-badge';
 import FormDialog from '@/components/submissions/form-dialog';
 import SubmissionBilling from '@/components/submissions/submission-billing';
@@ -187,28 +192,25 @@ export default function SubmissionsShow(props: SubmissionWorkspaceProps) {
                 <div>
                     <nav
                         aria-label="Submission stages"
-                        className="flex justify-between gap-2 border-b sm:justify-start sm:gap-7"
+                        className={cn(
+                            sectionTabListClassName,
+                            'justify-between sm:justify-start',
+                        )}
                     >
                         {stages.map(({ key, label, shortLabel }) => (
                             <a
                                 key={key}
                                 href={`#${key}`}
-                                aria-label={label}
                                 aria-current={
                                     active === key ? 'step' : undefined
                                 }
                                 title={summaries[key]}
-                                className={cn(
-                                    'inline-flex min-h-11 items-center border-b-2 px-1 text-sm font-medium outline-offset-[-3px] transition-colors',
-                                    active === key
-                                        ? 'text-foreground border-current'
-                                        : 'text-muted-foreground hover:text-foreground border-transparent',
-                                )}
+                                className={sectionTabClassName(active === key)}
                             >
-                                <span className="sm:hidden">{shortLabel}</span>
-                                <span className="hidden sm:inline">
-                                    {label}
-                                </span>
+                                <SectionTabLabel
+                                    label={label}
+                                    shortLabel={shortLabel}
+                                />
                             </a>
                         ))}
                     </nav>

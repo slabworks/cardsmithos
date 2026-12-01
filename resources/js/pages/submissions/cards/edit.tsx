@@ -1,8 +1,13 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Camera, ClipboardList, Timer, Wrench } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import InquiryDetails from '@/components/estimates/inquiry-details';
 import Heading from '@/components/heading';
+import {
+    SectionTabLabel,
+    sectionTabClassName,
+    sectionTabListClassName,
+} from '@/components/section-tabs';
 import { StatusBadge } from '@/components/status-badge';
 import CardCustomerFacingFields from '@/components/submissions/card-customer-facing-fields';
 import CardFormFields from '@/components/submissions/card-form-fields';
@@ -33,10 +38,10 @@ type Props = Pick<
 > & { card: Card; inquiryDetails: EstimateInquiryDetails | null };
 
 const sections = [
-    { id: 'details', label: 'Details', icon: ClipboardList },
-    { id: 'repair-steps', label: 'Repair steps', icon: Wrench },
-    { id: 'treatments', label: 'Treatments', icon: Timer },
-    { id: 'photos', label: 'Photos', icon: Camera },
+    { id: 'details', label: 'Details' },
+    { id: 'repair-steps', label: 'Repair steps' },
+    { id: 'treatments', label: 'Treatments' },
+    { id: 'photos', label: 'Photos' },
 ] as const;
 
 export default function CardEdit(props: Props) {
@@ -95,21 +100,19 @@ export default function CardEdit(props: Props) {
 
                 <nav
                     aria-label="Card sections"
-                    className="bg-muted/40 grid grid-cols-2 gap-1 rounded-xl border p-1 sm:grid-cols-4"
+                    className={cn(
+                        sectionTabListClassName,
+                        'justify-between sm:justify-start',
+                    )}
                 >
-                    {sections.map(({ id, label, icon: Icon }) => (
+                    {sections.map(({ id, label }) => (
                         <a
                             key={id}
                             href={`#${id}`}
                             aria-current={
                                 section === id ? 'location' : undefined
                             }
-                            className={cn(
-                                'flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium',
-                                section === id
-                                    ? 'bg-background text-foreground shadow-sm'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
+                            className={sectionTabClassName(section === id)}
                             onClick={(event) => {
                                 if (
                                     event.metaKey ||
@@ -127,8 +130,12 @@ export default function CardEdit(props: Props) {
                                 );
                             }}
                         >
-                            <Icon aria-hidden="true" className="size-4" />{' '}
-                            {label}
+                            <SectionTabLabel
+                                label={label}
+                                shortLabel={
+                                    id === 'repair-steps' ? 'Repair' : undefined
+                                }
+                            />
                         </a>
                     ))}
                 </nav>

@@ -4,6 +4,10 @@ import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
+import {
+    sectionTabClassName,
+    sectionTabListClassName,
+} from '@/components/section-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -75,43 +79,29 @@ export default function EstimatesIndex({
                     </Form>
                     <nav
                         aria-label="Estimate views"
-                        className="flex flex-wrap gap-2"
+                        className={sectionTabListClassName}
                     >
-                        <Button
-                            size="sm"
-                            variant={awaitingIntake ? 'outline' : 'default'}
-                            asChild
+                        <Link
+                            href={index(slug, {
+                                query: { search: search || undefined },
+                            })}
+                            aria-current={!awaitingIntake ? 'page' : undefined}
+                            className={sectionTabClassName(!awaitingIntake)}
                         >
-                            <Link
-                                href={index(slug, {
-                                    query: { search: search || undefined },
-                                })}
-                                aria-current={
-                                    !awaitingIntake ? 'page' : undefined
-                                }
-                            >
-                                All estimates
-                            </Link>
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant={awaitingIntake ? 'default' : 'outline'}
-                            asChild
+                            All estimates
+                        </Link>
+                        <Link
+                            href={index(slug, {
+                                query: {
+                                    view: 'intake',
+                                    search: search || undefined,
+                                },
+                            })}
+                            aria-current={awaitingIntake ? 'page' : undefined}
+                            className={sectionTabClassName(awaitingIntake)}
                         >
-                            <Link
-                                href={index(slug, {
-                                    query: {
-                                        view: 'intake',
-                                        search: search || undefined,
-                                    },
-                                })}
-                                aria-current={
-                                    awaitingIntake ? 'page' : undefined
-                                }
-                            >
-                                Approved for intake
-                            </Link>
-                        </Button>
+                            Approved for intake
+                        </Link>
                     </nav>
                 </div>
                 {estimates.data.length === 0 && (awaitingIntake || search) ? (
