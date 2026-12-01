@@ -39,7 +39,7 @@ class WaiverSigned extends Notification implements ShouldQueue
         $waiver = $this->waiver->loadMissing(['team.businessSettings', 'customer']);
         $settings = $waiver->team->businessSettings;
         $shopName = $settings->company_name ?? $waiver->team->name;
-        $signedAt = $waiver->signed_at?->timezone(config('app.timezone'))->toDayDateTimeString();
+        $signedAt = $waiver->signed_at?->timezone(config()->string('app.timezone'))->toDayDateTimeString();
 
         $message = (new MailMessage)
             ->subject(__(':signer signed their waiver', ['signer' => $waiver->signer_name]))

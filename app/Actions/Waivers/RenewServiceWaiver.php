@@ -16,7 +16,7 @@ class RenewServiceWaiver
         }
 
         $waiver->update([
-            'expires_at' => now()->addDays(config('cardsmithos.waiver.expiration_days')),
+            'expires_at' => now()->addDays(config()->integer('cardsmithos.waiver.expiration_days')),
         ]);
 
         return $waiver;

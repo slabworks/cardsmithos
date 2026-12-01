@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SendCustomerCommunicationRequest;
+use App\Models\Card;
 use App\Models\Customer;
+use App\Models\Payment;
+use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\Team;
 use App\Notifications\Customers\CustomerCommunication;
@@ -40,13 +43,14 @@ class CustomerCommunicationController extends Controller
             throw ValidationException::withMessages(['email' => __('Add an email address to this customer before sending.')]);
         }
 
+        $user = $this->authenticatedUser($request);
         $type = $request->string('type')->toString();
         $lines = match ($type) {
-            'received' => [__('Your package has been received and your cards are in the queue. :name will be in contact with progress.', ['name' => $request->user()->name])],
+            'received' => [__('Your package has been received and your cards are in the queue. :name will be in contact with progress.', ['name' => $user->name])],
             'progress' => [__('There is progress on your cards. Please check your customer portal for the latest updates and photos.')],
-            'finished' => [__('Your cards are finished! :name will be in contact with next steps. You can reach them at :email.', ['name' => $request->user()->name, 'email' => $request->user()->email])],
-            'shipped' => [__('Your package has been shipped. Your tracking number is :tracking.', ['tracking' => $request->validated('tracking_number')]), __('If you have any questions, contact :name at :email.', ['name' => $request->user()->name, 'email' => $request->user()->email])],
-            'invoice' => $this->invoiceLines($submission, $current_team, (float) $request->validated('additional_fees', 0), (float) $request->validated('shipping_needed', 0)),
+            'finished' => [__('Your cards are finished! :name will be in contact with next steps. You can reach them at :email.', ['name' => $user->name, 'email' => $user->email])],
+            'shipped' => [__('Your package has been shipped. Your tracking number is :tracking.', ['tracking' => $request->string('tracking_number')->toString()]), __('If you have any questions, contact :name at :email.', ['name' => $user->name, 'email' => $user->email])],
+            'invoice' => $this->invoiceLines($submission, $current_team, $request->float('additional_fees'), $request->float('shipping_needed')),
             default => throw ValidationException::withMessages(['type' => __('Choose a supported email option.')]),
         };
 
@@ -54,8 +58,8 @@ class CustomerCommunicationController extends Controller
             $customer->name,
             $type,
             $submission->portalUrl(),
-            $request->user()->name,
-            $request->user()->email,
+            $user->name,
+            $user->email,
             $lines,
         ));
 
@@ -94,9 +98,9 @@ class CustomerCommunicationController extends Controller
     {
         $submission->loadMissing(['cards', 'shipments', 'payments']);
         $settings = $team->settings();
-        $fees = round((float) $submission->cards->sum('estimated_fee'), 2);
-        $shipping = round((float) $submission->shipments->sum('amount'), 2);
-        $paid = round((float) $submission->payments->sum('amount'), 2);
+        $fees = round($submission->cards->sum(fn (Card $card): float => (float) $card->estimated_fee), 2);
+        $shipping = round($submission->shipments->sum(fn (Shipment $shipment): float => (float) $shipment->amount), 2);
+        $paid = round($submission->payments->sum(fn (Payment $payment): float => (float) $payment->amount), 2);
         $taxRate = $submission->billingTaxRate($settings);
         $subtotal = round($fees + $shipping + $additionalFees + $shippingNeeded, 2);
         $tax = round(($fees + $additionalFees) * $taxRate / 100, 2);

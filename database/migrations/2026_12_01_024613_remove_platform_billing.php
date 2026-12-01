@@ -41,7 +41,14 @@ return new class extends Migration
             $table->timestamp('trial_ends_at')->nullable();
         });
 
-        (require __DIR__.'/2026_09_11_212351_create_subscriptions_table.php')->up();
-        (require __DIR__.'/2026_09_11_212352_create_subscription_items_table.php')->up();
+        foreach (['2026_09_11_212351_create_subscriptions_table.php', '2026_09_11_212352_create_subscription_items_table.php'] as $file) {
+            $migration = require __DIR__.'/'.$file;
+
+            if (! $migration instanceof Migration || ! is_callable([$migration, 'up'])) {
+                throw new RuntimeException("Unable to restore the billing schema using {$file}.");
+            }
+
+            $migration->up();
+        }
     }
 };

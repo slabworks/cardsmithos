@@ -79,6 +79,22 @@ test('a teammate can turn off automatic shipping instructions', function () {
     expect($team->businessSettings()->first()->sends_shipping_instructions_on_sign)->toBeFalse();
 });
 
+test('shop settings reject an array submitted as a social handle', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $settings = $team->settings();
+    $settings->update(['instagram_handle' => 'slabworks']);
+
+    $this->actingAs($user)
+        ->patch(route('shop.update', $team), [
+            'currency' => 'USD',
+            'instagram_handle' => ['replacement'],
+        ])
+        ->assertSessionHasErrors('instagram_handle');
+
+    expect($settings->refresh()->instagram_handle)->toBe('slabworks');
+});
+
 test('a teammate can turn automatic shipping instructions back on', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;

@@ -93,17 +93,17 @@ final class PageMeta
 
     private static function home(): self
     {
-        $description = (string) config('cardsmithos.description');
+        $description = config()->string('cardsmithos.description');
         $url = route('home');
         $organizationId = $url.'#organization';
 
         return self::make(
-            title: self::documentTitle((string) config('cardsmithos.title')),
+            title: self::documentTitle(config()->string('cardsmithos.title')),
             description: $description,
             canonical: $url,
             robots: 'index, follow',
             ogType: 'website',
-            keywords: (string) config('cardsmithos.keywords'),
+            keywords: config()->string('cardsmithos.keywords'),
             structuredData: [
                 '@context' => 'https://schema.org',
                 '@graph' => [
@@ -244,7 +244,7 @@ final class PageMeta
     {
         return self::make(
             title: self::documentTitle(),
-            description: (string) config('cardsmithos.description'),
+            description: config()->string('cardsmithos.description'),
             canonical: url()->current(),
             robots: 'noindex, nofollow',
             ogType: 'website',
@@ -276,7 +276,7 @@ final class PageMeta
 
         return new self(
             title: $title,
-            siteName: (string) config('app.name', 'CardsmithOS'),
+            siteName: config()->string('app.name', 'CardsmithOS'),
             description: $description,
             canonical: $canonical,
             robots: $robots,
@@ -293,7 +293,7 @@ final class PageMeta
 
     private static function documentTitle(?string $pageTitle = null): string
     {
-        $appName = (string) config('app.name', 'CardsmithOS');
+        $appName = config()->string('app.name', 'CardsmithOS');
 
         if (blank($pageTitle)) {
             return $appName;

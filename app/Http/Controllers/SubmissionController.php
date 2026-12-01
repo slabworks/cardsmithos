@@ -30,12 +30,12 @@ class SubmissionController extends Controller
     {
         Gate::authorize('viewAny', Submission::class);
 
-        $filters = $request->validate([
+        $request->validate([
             'status' => ['nullable', 'string'],
             'search' => ['nullable', 'string', 'max:255'],
         ]);
-        $status = $filters['status'] ?? '';
-        $search = trim($filters['search'] ?? '');
+        $status = $request->string('status')->toString();
+        $search = $request->string('search')->trim()->toString();
 
         $submissions = $current_team->submissions()
             ->with([
@@ -85,11 +85,11 @@ class SubmissionController extends Controller
     {
         Gate::authorize('create', Submission::class);
 
-        $data = $request->validate([
+        $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
             'customer' => ['nullable', 'integer'],
         ]);
-        $search = trim($data['search'] ?? '');
+        $search = $request->string('search')->trim()->toString();
         $selectedId = $request->integer('customer');
 
         return Inertia::render('submissions/create', [
@@ -105,9 +105,9 @@ class SubmissionController extends Controller
 
         $submission = $createSubmission->handle(
             $current_team,
-            $request->user(),
-            (int) $request->validated('customer_id'),
-            $request->validated('notes'),
+            $this->authenticatedUser($request),
+            $request->integer('customer_id'),
+            $request->filled('notes') ? $request->string('notes')->toString() : null,
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Submission created.')]);
@@ -193,7 +193,7 @@ class SubmissionController extends Controller
     {
         return array_values($team->customers()
             ->select(['id', 'name', 'email'])
-            ->withExists(['serviceWaivers as has_signed_waiver' => fn ($waivers) => $waivers->whereNotNull('signed_at')])
+            ->withExists(['serviceWaivers as has_signed_waiver' => fn (Builder $waivers) => $waivers->whereNotNull('signed_at')])
             ->when($customerId !== null, fn ($query) => $query->whereKey($customerId))
             ->when($search !== null, fn ($query) => $query->limit(10))
             ->when($search !== null && $search !== '', fn ($query) => $query->where(fn ($customer) => $customer

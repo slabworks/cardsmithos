@@ -36,8 +36,8 @@ class EstimateController extends Controller
     {
         Gate::authorize('viewAny', Estimate::class);
 
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:255']]);
-        $search = trim($filters['search'] ?? '');
+        $request->validate(['search' => ['nullable', 'string', 'max:255']]);
+        $search = $request->string('search')->trim()->toString();
         $awaitingIntake = $request->query('view') === 'intake';
         $estimates = $current_team->estimates()
             ->when($awaitingIntake, fn ($query) => $query
@@ -125,7 +125,7 @@ class EstimateController extends Controller
             $settings = $current_team->settings();
             $estimate = $current_team->estimates()->create([
                 'service_waiver_id' => $waiver?->id,
-                'user_id' => $request->user()->id,
+                'user_id' => $this->authenticatedUser($request)->id,
                 'status' => EstimateStatus::Draft,
                 'currency' => $settings->currency,
                 'tax_basis_points' => Estimate::cents((string) ($settings->tax_rate ?? '0')),
@@ -229,7 +229,10 @@ class EstimateController extends Controller
                     continue;
                 }
 
-                $existing[$row['id']]->update($attributes);
+                $item = $existing->get($row['id']) ?? throw ValidationException::withMessages([
+                    'items' => 'Save only the cards on this estimate.',
+                ]);
+                $item->update($attributes);
             }
         });
 
@@ -366,7 +369,8 @@ class EstimateController extends Controller
     {
         $roster = $waiver->card_roster ?? [];
         $catalogCards = $this->catalogCardsFor($roster);
-        $position = (int) $estimate->items()->max('position');
+        $lastPosition = $estimate->items()->max('position');
+        $position = is_numeric($lastPosition) ? (int) $lastPosition : 0;
 
         foreach ($roster as $index => $card) {
             $position++;

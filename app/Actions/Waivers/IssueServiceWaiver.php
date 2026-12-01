@@ -16,7 +16,7 @@ class IssueServiceWaiver
         return $team->serviceWaivers()->create([
             'customer_id' => $customer?->id,
             'agreement_text' => $team->businessSettings()->value('waiver_agreement_text') ?? ServiceWaiver::standardAgreementText(),
-            'expires_at' => now()->addDays(config('cardsmithos.waiver.expiration_days')),
+            'expires_at' => now()->addDays(config()->integer('cardsmithos.waiver.expiration_days')),
         ]);
     }
 }

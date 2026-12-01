@@ -72,7 +72,7 @@ class CatalogCard extends Model
         if ($disk->providesTemporaryUrls()) {
             return $disk->temporaryUrl(
                 $this->image_path,
-                now()->addMinutes((int) config('media-library.temporary_url_default_lifetime')),
+                Media::temporaryUrlExpiresAt(),
             );
         }
 

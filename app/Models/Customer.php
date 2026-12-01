@@ -146,7 +146,7 @@ class Customer extends Model
     {
         return $this->hasOne(ServiceWaiver::class)->ofMany(
             ['signed_at' => 'max'],
-            fn ($query) => $query->whereNotNull('signed_at'),
+            fn (Builder $query) => $query->whereNotNull('signed_at'),
         );
     }
 

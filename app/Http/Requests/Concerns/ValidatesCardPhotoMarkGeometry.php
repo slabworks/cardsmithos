@@ -12,7 +12,7 @@ use Illuminate\Validation\Validator;
 trait ValidatesCardPhotoMarkGeometry
 {
     /**
-     * @return array<string, mixed>
+     * @return array<string, list<string>>
      */
     protected function geometryRules(CardPhotoMarkType $type, bool $required): array
     {
@@ -134,6 +134,6 @@ trait ValidatesCardPhotoMarkGeometry
 
     private function fraction(string $key): float
     {
-        return round(min(1, max(0, (float) $this->input($key))), 4);
+        return round(min(1, max(0, $this->float($key))), 4);
     }
 }

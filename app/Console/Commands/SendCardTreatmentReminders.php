@@ -21,7 +21,11 @@ class SendCardTreatmentReminders extends Command
             ->where('remind_at', '<=', now())
             ->lazyById(100)
             ->each(function (CardTreatment $treatment): void {
-                SendCardTreatmentReminder::dispatch($treatment->id, $treatment->remind_at->toISOString());
+                $remindAt = $treatment->remind_at?->toISOString();
+
+                if ($remindAt !== null) {
+                    SendCardTreatmentReminder::dispatch($treatment->id, $remindAt);
+                }
             });
 
         return self::SUCCESS;

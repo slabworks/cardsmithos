@@ -25,7 +25,7 @@ class ExpenseController extends Controller
 
         $query = $current_team->expenses()
             ->when($category, fn ($inner) => $inner->where('category', $category))
-            ->when($month, fn ($inner) => $inner->whereBetween('occurred_at', [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()]));
+            ->when($month, fn ($inner, Carbon $month) => $inner->whereBetween('occurred_at', [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()]));
 
         $total = (clone $query)->sum('amount');
 
@@ -37,7 +37,7 @@ class ExpenseController extends Controller
                 'category' => $key,
                 'label' => ExpenseCategory::from($key)->label(),
                 'color' => ExpenseCategory::from($key)->color(),
-                'total' => number_format((float) $sum, 2, '.', ''),
+                'total' => number_format(is_numeric($sum) ? (float) $sum : 0.0, 2, '.', ''),
             ])
             ->values();
 
@@ -78,7 +78,7 @@ class ExpenseController extends Controller
 
         $current_team->expenses()->create([
             ...$request->validated(),
-            'user_id' => $request->user()->id,
+            'user_id' => $this->authenticatedUser($request)->id,
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Expense recorded.')]);

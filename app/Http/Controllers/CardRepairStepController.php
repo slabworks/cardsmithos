@@ -16,8 +16,8 @@ class CardRepairStepController extends Controller
     public function store(Request $request, Team $current_team, Submission $submission, Card $card): RedirectResponse
     {
         Gate::authorize('update', $card);
-        $validated = $request->validate(['description' => ['required', 'string', 'max:255']]);
-        $card->repairSteps()->create(['description' => trim($validated['description'])]);
+        $request->validate(['description' => ['required', 'string', 'max:255']]);
+        $card->repairSteps()->create(['description' => $request->string('description')->trim()->toString()]);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Repair step added.')]);
 
         return back();
@@ -26,9 +26,9 @@ class CardRepairStepController extends Controller
     public function update(Request $request, Team $current_team, Submission $submission, Card $card, CardRepairStep $repairStep): RedirectResponse
     {
         Gate::authorize('update', $card);
-        $validated = $request->validate(['completed' => ['required', 'boolean']]);
+        $request->validate(['completed' => ['required', 'boolean']]);
         $step = $card->repairSteps()->whereKey($repairStep->id);
-        if ($validated['completed']) {
+        if ($request->boolean('completed')) {
             $step->whereNull('completed_at')->update(['completed_at' => now()]);
         } else {
             $step->whereNotNull('completed_at')->update(['completed_at' => null]);

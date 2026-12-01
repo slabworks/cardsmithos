@@ -64,7 +64,7 @@ class EstimateWaiverController extends Controller
                 if ($customer === null) {
                     Gate::authorize('create', Customer::class);
                     $customer = $team->customers()->create([
-                        'user_id' => $request->user()->id,
+                        'user_id' => $this->authenticatedUser($request)->id,
                         'name' => filled($estimate->signer_name) ? $estimate->signer_name : $estimate->customer_name,
                         'email' => $email,
                     ]);

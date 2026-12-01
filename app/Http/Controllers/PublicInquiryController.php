@@ -42,19 +42,23 @@ class PublicInquiryController extends Controller
     public function searchCards(Request $request, string $slug, SearchCatalogCards $search): JsonResponse
     {
         $this->shop($slug);
-        $data = $request->validate([
+        $request->validate([
             'q' => ['required', 'string', 'max:255'],
             'tcg' => ['required', 'string', 'max:50'],
         ]);
 
-        return response()->json(['cards' => $search->handle($data['tcg'], $data['q'])]);
+        return response()->json(['cards' => $search->handle($request->string('tcg')->toString(), $request->string('q')->toString())]);
     }
 
     public function store(StoreInquiryRequest $request, string $slug): RedirectResponse
     {
         $shop = $this->shop($slug);
-        $contact = $request->safe()->only(['name', 'email']);
-        $rows = $request->validated('cards');
+        $contact = [
+            'name' => $request->string('name')->toString(),
+            'email' => $request->string('email')->toString(),
+        ];
+        $validatedCards = $request->validated('cards');
+        $rows = is_array($validatedCards) ? array_filter($validatedCards, is_array(...)) : [];
         $catalog = CatalogCard::query()->with('catalogSet')
             ->whereIn('id', array_filter(array_column($rows, 'catalog_card_id')))->get()->keyBy('id');
         $cards = array_map(function (array $row) use ($catalog): array {
@@ -62,7 +66,8 @@ class PublicInquiryController extends Controller
                 'name' => $row['card_name'],
                 ...Arr::except($row, ['card_name', 'photos', 'photo_annotations']),
             ];
-            $printing = $catalog->get($card['catalog_card_id'] ?? null);
+            $catalogId = $card['catalog_card_id'] ?? null;
+            $printing = is_numeric($catalogId) ? $catalog->get((int) $catalogId) : null;
             if ($printing) {
                 $card = array_merge($card, [
                     'name' => $printing->name,
@@ -80,11 +85,7 @@ class PublicInquiryController extends Controller
             try {
                 foreach ($cards as $index => $card) {
                     foreach ($request->file("cards.{$index}.photos", []) as $photoIndex => $photo) {
-                        $annotations = array_map(fn (array $mark): array => [
-                            'x' => (float) $mark['x'],
-                            'y' => (float) $mark['y'],
-                            'label' => $mark['label'],
-                        ], $request->validated("cards.{$index}.photo_annotations.{$photoIndex}", []));
+                        $annotations = $request->photoAnnotations($index, $photoIndex);
                         $inquiry->addMedia($photo)
                             ->withCustomProperties(['card_index' => $index, 'annotations' => $annotations])
                             ->toMediaCollection(Inquiry::PHOTOS_COLLECTION);

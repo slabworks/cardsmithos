@@ -268,15 +268,14 @@ class PaymentController extends Controller
     private function filteredPayments(Team $team, array $filters): Builder
     {
         $search = $filters['search'];
+        $from = $filters['from'];
+        $to = $filters['to'];
 
-        return Payment::query()
+        $query = Payment::query()
             ->when($search !== '' || $filters['sort'] === 'customer', fn (Builder $query) => $query
                 ->leftJoin('submissions', 'submissions.id', '=', 'payments.submission_id')
                 ->leftJoin('customers', 'customers.id', '=', 'submissions.customer_id'))
             ->where('payments.team_id', $team->id)
-            ->when($filters['from'] && $filters['to'], fn (Builder $query) => $query
-                ->where('payments.paid_at', '>=', $filters['from']->toDateString())
-                ->where('payments.paid_at', '<', $filters['to']->copy()->addDay()->toDateString()))
             ->when($filters['method'], fn (Builder $query) => $query->where('payments.method', $filters['method']))
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $inner) use ($search) {
@@ -289,6 +288,13 @@ class PaymentController extends Controller
                     }
                 });
             });
+
+        if ($from !== null && $to !== null) {
+            $query->where('payments.paid_at', '>=', $from->toDateString())
+                ->where('payments.paid_at', '<', $to->copy()->addDay()->toDateString());
+        }
+
+        return $query;
     }
 
     /**
@@ -321,6 +327,10 @@ class PaymentController extends Controller
             ->groupBy('payments.method')
             ->orderByRaw('SUM(payments.amount) DESC')
             ->get() as $row) {
+            if (! is_string($row->method)) {
+                continue;
+            }
+
             $method = PaymentMethod::from($row->method);
 
             $totals[] = [
@@ -328,7 +338,7 @@ class PaymentController extends Controller
                 'label' => $method->label(),
                 'color' => $method->color(),
                 'total' => $this->money($row->total),
-                'count' => (int) $row->payment_count,
+                'count' => is_numeric($row->payment_count) ? (int) $row->payment_count : 0,
             ];
         }
 
@@ -349,7 +359,7 @@ class PaymentController extends Controller
                 ->selectRaw('MIN(payments.paid_at) as start_date, MAX(payments.paid_at) as end_date')
                 ->first();
 
-            if ($bounds === null || $bounds->start_date === null) {
+            if ($bounds === null || ! is_string($bounds->start_date) || ! is_string($bounds->end_date)) {
                 return ['granularity' => 'month', 'points' => []];
             }
 
@@ -368,7 +378,7 @@ class PaymentController extends Controller
             ->selectRaw($expression.' as period, SUM(payments.amount) as total, COUNT(payments.id) as payment_count, SUM(CASE WHEN payments.submission_id IS NULL THEN 0 ELSE payments.amount END) as submission_total, SUM(CASE WHEN payments.submission_id IS NULL THEN 0 ELSE 1 END) as submission_count, SUM(CASE WHEN payments.submission_id IS NULL THEN payments.amount ELSE 0 END) as one_off_total, SUM(CASE WHEN payments.submission_id IS NULL THEN 1 ELSE 0 END) as one_off_count')
             ->groupByRaw($expression)
             ->get()
-            ->keyBy(fn (object $row): string => (string) $row->period);
+            ->keyBy(fn (object $row): string => is_string($row->period) ? $row->period : '');
 
         $points = [];
 
@@ -434,11 +444,11 @@ class PaymentController extends Controller
             'key' => $key,
             'label' => $label,
             'total' => $this->money($row->total),
-            'count' => (int) $row->payment_count,
+            'count' => is_numeric($row->payment_count) ? (int) $row->payment_count : 0,
             'submissionTotal' => $this->money($row->submission_total),
-            'submissionCount' => (int) $row->submission_count,
+            'submissionCount' => is_numeric($row->submission_count) ? (int) $row->submission_count : 0,
             'oneOffTotal' => $this->money($row->one_off_total),
-            'oneOffCount' => (int) $row->one_off_count,
+            'oneOffCount' => is_numeric($row->one_off_count) ? (int) $row->one_off_count : 0,
         ];
     }
 
@@ -508,6 +518,6 @@ class PaymentController extends Controller
 
     private function money(mixed $amount): string
     {
-        return number_format((float) $amount, 2, '.', '');
+        return number_format(is_numeric($amount) ? (float) $amount : 0.0, 2, '.', '');
     }
 }

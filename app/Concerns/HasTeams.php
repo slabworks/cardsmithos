@@ -76,6 +76,13 @@ trait HasTeams
             ->first();
     }
 
+    public function personalTeamOrFail(): Team
+    {
+        return $this->ownedTeams()
+            ->where('teams.is_personal', true)
+            ->firstOrFail();
+    }
+
     /**
      * Switch to the given team.
      */
@@ -187,7 +194,7 @@ trait HasTeams
     public function fallbackTeam(?Team $excluding = null): ?Team
     {
         return $this->teams()
-            ->when($excluding, fn ($query) => $query->where('teams.id', '!=', $excluding->id))
+            ->when($excluding, fn ($query, Team $team) => $query->where('teams.id', '!=', $team->id))
             ->orderByRaw('LOWER(teams.name)')
             ->first();
     }

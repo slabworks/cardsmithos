@@ -27,7 +27,7 @@ class RespondToTeamInvitationRequest extends FormRequest
      */
     public function validationData(): array
     {
-        return array_merge(parent::validationData(), [
+        return array_merge(array_filter(parent::validationData(), is_string(...), ARRAY_FILTER_USE_KEY), [
             'invitation' => $this->route('invitation'),
         ]);
     }

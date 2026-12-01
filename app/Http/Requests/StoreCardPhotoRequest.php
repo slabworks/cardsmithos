@@ -8,6 +8,14 @@ use Illuminate\Validation\Rules\File;
 
 class StoreCardPhotoRequest extends FormRequest
 {
+    /** @return list<string> */
+    public function uploadIds(): array
+    {
+        $ids = $this->validated('upload_ids', []);
+
+        return is_array($ids) ? array_values(array_filter($ids, is_string(...))) : [];
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *

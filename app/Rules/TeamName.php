@@ -17,6 +17,10 @@ class TeamName implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        if (! is_string($value)) {
+            return;
+        }
+
         $name = strtolower(trim($value));
 
         if (in_array($name, $this->reservedNames(), true)) {
@@ -365,7 +369,7 @@ class TeamName implements ValidationRule
             ->unique()
             ->sort()
             ->values()
-            ->toArray());
+            ->all());
     }
 
     /**
@@ -383,6 +387,6 @@ class TeamName implements ValidationRule
             ->unique()
             ->sort()
             ->values()
-            ->toArray();
+            ->all();
     }
 }

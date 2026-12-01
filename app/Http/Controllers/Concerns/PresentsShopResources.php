@@ -223,8 +223,8 @@ trait PresentsShopResources
             ];
 
             if ($includeKind) {
-                $kind = CustomerPhotoKind::tryFrom((string) $media->getCustomProperty('kind'))
-                    ?? CustomerPhotoKind::Pending;
+                $storedKind = $media->getCustomProperty('kind');
+                $kind = (is_string($storedKind) ? CustomerPhotoKind::tryFrom($storedKind) : null) ?? CustomerPhotoKind::Pending;
 
                 $payload['kind'] = $kind->value;
                 $payload['kindLabel'] = $kind->label();
@@ -278,7 +278,7 @@ trait PresentsShopResources
 
         if ($disk->providesTemporaryUrls()) {
             return $media->getTemporaryUrl(
-                now()->addMinutes((int) config('media-library.temporary_url_default_lifetime')),
+                Media::temporaryUrlExpiresAt(),
                 $conversion,
             );
         }

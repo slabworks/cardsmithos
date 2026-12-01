@@ -155,7 +155,7 @@ class DatabaseSeeder extends Seeder
                 'email' => $shop['owner_email'],
             ]);
 
-            $team = $owner->currentTeam;
+            $team = $this->requireCurrentTeam($owner);
             $team->update(['name' => $shop['company_name']]);
 
             BusinessSettings::factory()

@@ -16,7 +16,7 @@ class InquiryEstimateController extends Controller
     {
         Gate::authorize('view', $inquiry);
         Gate::authorize('create', Estimate::class);
-        $estimate = $create->handle($inquiry, $request->user());
+        $estimate = $create->handle($inquiry, $this->authenticatedUser($request));
 
         return to_route('estimates.show', [$current_team, $estimate]);
     }

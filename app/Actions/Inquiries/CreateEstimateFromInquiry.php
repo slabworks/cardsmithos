@@ -48,7 +48,7 @@ class CreateEstimateFromInquiry
                     'inquiry_details' => [
                         'issues' => $card['issues'] ?? [],
                         'notes' => $card['notes'] ?? null,
-                        'photos' => $photos->filter(fn (Media $photo): bool => (int) $photo->getCustomProperty('card_index') === $index)
+                        'photos' => $photos->filter(fn (Media $photo): bool => $photo->inquiryCardIndex() === $index)
                             ->map(fn (Media $photo): array => ['id' => $photo->id, 'annotations' => $photo->getCustomProperty('annotations', [])])->values()->all(),
                     ],
                 ]);

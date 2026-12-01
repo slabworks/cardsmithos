@@ -20,12 +20,12 @@ class CardCustomerPhotoController extends Controller
     {
         Gate::authorize('update', $card);
 
-        $kind = CustomerPhotoKind::from($request->validated('kind'));
+        $kind = CustomerPhotoKind::from($request->string('kind')->toString());
 
         /** @var array<array-key, UploadedFile> $photos */
         $photos = $request->file('photos', []);
 
-        $storePhotos->handle($card, array_values($photos), $request->validated('upload_ids', []), $kind);
+        $storePhotos->handle($card, array_values($photos), $request->uploadIds(), $kind);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Portal photos uploaded.')]);
 

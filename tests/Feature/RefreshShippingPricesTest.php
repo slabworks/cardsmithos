@@ -83,6 +83,18 @@ test('inquiries use dated baseline prices when no successful refresh is cached',
     Http::assertNothingSent();
 });
 
+test('shipping prices use the baseline when a cached box price is malformed', function () {
+    Cache::forever(CanadaPostBoxPrices::CACHE_KEY, [
+        'checkedAt' => '2026-11-10',
+        'boxes' => [['label' => 'Extra small', 'price' => 'Unavailable', 'dimensions' => '22.5 × 15.5 × 7.62 cm']],
+    ]);
+
+    $prices = app(CanadaPostBoxPrices::class)->current();
+
+    expect($prices['checkedAt'])->toBe('2026-11-08')
+        ->and($prices['boxes'])->toHaveCount(4);
+});
+
 test('shipping price checks run daily with a single server lock and no overlap', function () {
     config(['cardsmithos.inquiries.enabled' => true]);
     $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command ?? '', 'shipping:refresh-prices'));

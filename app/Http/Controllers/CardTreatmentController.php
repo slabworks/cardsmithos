@@ -39,7 +39,7 @@ class CardTreatmentController extends Controller
             $card->treatments()->create([
                 'stage' => $request->validated('stage'),
                 'notes' => $request->validated('notes'),
-                'user_id' => $request->user()->id,
+                'user_id' => $this->authenticatedUser($request)->id,
                 'started_at' => now(),
                 'remind_at' => $request->filled('reminder_minutes') ? now()->addMinutes($request->integer('reminder_minutes')) : null,
             ]);

@@ -93,12 +93,12 @@ class WaiverController extends Controller
     {
         abort_if($serviceWaiver->isSigned() || $serviceWaiver->isExpired(), 410);
 
-        $data = $request->validate([
+        $request->validate([
             'q' => ['required', 'string', 'max:255'],
             'tcg' => ['required', 'string', 'max:50'],
         ]);
 
-        return response()->json(['cards' => $search->handle($data['tcg'], $data['q'])]);
+        return response()->json(['cards' => $search->handle($request->string('tcg')->toString(), $request->string('q')->toString())]);
     }
 
     public function sign(SignWaiverRequest $request, ServiceWaiver $serviceWaiver, EmailShippingInstructions $emailShippingInstructions): RedirectResponse
@@ -109,15 +109,17 @@ class WaiverController extends Controller
             abort_if($serviceWaiver->isExpired(), 410, 'This waiver link has expired.');
 
             $email = $serviceWaiver->pendingInquiryEmail() ?? $this->directEstimate($serviceWaiver)?->customer_email;
-            if ($email !== null && mb_strtolower(trim($email)) !== mb_strtolower(trim($request->validated('signer_email')))) {
+            if ($email !== null && mb_strtolower(trim($email)) !== mb_strtolower($request->string('signer_email')->trim()->toString())) {
                 throw ValidationException::withMessages(['signer_email' => 'Use the email address you gave the shop.']);
             }
+
+            $cards = $request->validated('cards', []);
 
             $serviceWaiver->update([
                 'card_roster' => array_map(fn (array $card): array => [
                     'name' => $card['card_name'],
                     ...Arr::except($card, ['card_name']),
-                ], $request->validated('cards', [])),
+                ], is_array($cards) ? array_filter($cards, is_array(...)) : []),
                 'signed_at' => now(),
                 'signer_name' => $request->validated('signer_name'),
                 'signer_email' => $request->validated('signer_email'),

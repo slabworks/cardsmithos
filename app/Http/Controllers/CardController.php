@@ -28,15 +28,15 @@ class CardController extends Controller
     {
         Gate::authorize('viewAny', Submission::class);
 
-        $validated = $request->validate([
+        $request->validate([
             'name' => ['nullable', 'string', 'max:255'],
             'customer' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', Rule::enum(CardStatus::class)],
         ]);
         $filters = [
-            'name' => trim($validated['name'] ?? ''),
-            'customer' => trim($validated['customer'] ?? ''),
-            'status' => $validated['status'] ?? '',
+            'name' => $request->string('name')->trim()->toString(),
+            'customer' => $request->string('customer')->trim()->toString(),
+            'status' => $request->string('status')->toString(),
         ];
 
         $cards = Card::query()
@@ -124,7 +124,7 @@ class CardController extends Controller
         DB::transaction(function () use ($request, $current_team, $submission, $card): void {
             $card = Card::query()->lockForUpdate()->findOrFail($card->id);
             $card->fill($this->applyCatalogCard(
-                $request->safe()->except(['customer_status', 'customer_steps_taken', 'customer_discussion']),
+                array_diff_key($request->validated(), array_flip(['customer_status', 'customer_steps_taken', 'customer_discussion'])),
                 $request,
             ));
             if ($request->has('estimated_fee')) {

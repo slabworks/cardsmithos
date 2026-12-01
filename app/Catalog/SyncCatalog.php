@@ -69,11 +69,19 @@ class SyncCatalog
         $japanese = [];
 
         foreach ($this->client->expansions($prefix) as $expansion) {
-            if (! $this->shouldImport($expansion)) {
+            $language = $this->languageCode($expansion['language_code'] ?? null);
+            $id = $expansion['id'] ?? null;
+
+            if ((! is_string($id) && ! is_numeric($id)) || ! in_array($language, ['EN', 'JA'], true)
+                || filter_var($expansion['is_online_only'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
                 continue;
             }
 
-            if (strtoupper((string) ($expansion['language_code'] ?? '')) === 'EN') {
+            $expansion['id'] = (string) $id;
+            $expansion['language_code'] = $language;
+            $expansion['total'] = is_numeric($expansion['total'] ?? null) ? (int) $expansion['total'] : 0;
+
+            if ($language === 'EN') {
                 $english[] = $expansion;
             } else {
                 $japanese[] = $expansion;
@@ -95,10 +103,10 @@ class SyncCatalog
                 return;
             }
 
-            $externalId = (string) $expansion['id'];
+            $externalId = $expansion['id'];
             $completedTotal = $completedTotals->get($externalId);
 
-            if ($completedTotal !== null && (int) $completedTotal === (int) ($expansion['total'] ?? 0)) {
+            if (is_numeric($completedTotal) && (int) $completedTotal === $expansion['total']) {
                 $this->setsSkipped++;
 
                 continue;
@@ -114,11 +122,11 @@ class SyncCatalog
     }
 
     /**
-     * @param  array<string, mixed>  $expansion
+     * @param  array{id: string, language_code: 'EN'|'JA', total: int, ...<string, mixed>}  $expansion
      */
     private function syncExpansion(CatalogSet $set, string $prefix, array $expansion, ?int $limit): void
     {
-        $remoteTotal = (int) ($expansion['total'] ?? 0);
+        $remoteTotal = $expansion['total'];
 
         if ($set->exists && $set->synced_at !== null && (int) $set->remote_total === $remoteTotal) {
             $this->setsSkipped++;
@@ -127,10 +135,10 @@ class SyncCatalog
         }
 
         $set->fill([
-            'name' => $this->nullableString($expansion['name'] ?? null) ?? (string) $expansion['id'],
+            'name' => $this->nullableString($expansion['name'] ?? null) ?? $expansion['id'],
             'code' => $this->nullableString($expansion['code'] ?? null),
             'series' => $this->nullableString($expansion['series'] ?? null),
-            'language_code' => strtoupper((string) ($expansion['language_code'] ?? '')),
+            'language_code' => $expansion['language_code'],
             'released_on' => $this->releaseDate($expansion['release_date'] ?? null),
             'remote_total' => $remoteTotal,
             'synced_at' => null,
@@ -142,22 +150,9 @@ class SyncCatalog
         }
     }
 
-    /**
-     * @param  array<string, mixed>  $expansion
-     */
-    private function shouldImport(array $expansion): bool
+    private function languageCode(mixed $value): string
     {
-        $language = strtoupper((string) ($expansion['language_code'] ?? ''));
-
-        if (! in_array($language, ['EN', 'JA'], true)) {
-            return false;
-        }
-
-        if (filter_var($expansion['is_online_only'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            return false;
-        }
-
-        return isset($expansion['id']) && (is_string($expansion['id']) || is_numeric($expansion['id']));
+        return is_string($value) ? strtoupper($value) : '';
     }
 
     /**
@@ -203,7 +198,7 @@ class SyncCatalog
             'number' => $this->nullableString($row['number'] ?? null),
             'printed_number' => $this->nullableString($row['printed_number'] ?? null),
             'rarity' => $this->nullableString($row['rarity'] ?? null),
-            'language_code' => strtoupper((string) ($row['language_code'] ?? $set->language_code)),
+            'language_code' => $this->languageCode($row['language_code'] ?? $set->language_code),
         ];
 
         $card = $cards->get($externalId);

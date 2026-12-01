@@ -15,7 +15,7 @@ class PackageCodeController extends Controller
     {
         $waiver = $this->waiverForCode($code);
 
-        abort_unless(request()->user()?->belongsToTeam($waiver->team), 404);
+        abort_unless(request()->user()?->belongsToTeam($waiver->team) === true, 404);
 
         return to_route('waivers.show', [
             'current_team' => $waiver->team,

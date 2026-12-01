@@ -77,7 +77,7 @@ class ServiceWaiver extends Model
 
     public function pendingInquiryEmail(): ?string
     {
-        return $this->inquiries()->where('team_id', $this->team_id)->whereNull('confirmed_at')->value('email');
+        return $this->inquiries()->where('team_id', $this->team_id)->whereNull('confirmed_at')->first(['email'])?->email;
     }
 
     /** @return HasMany<Estimate, $this> */

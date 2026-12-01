@@ -26,8 +26,8 @@ class TeamInvitationController extends Controller
 
         $invitation = $team->invitations()->create([
             'email' => $request->validated('email'),
-            'role' => TeamRole::from($request->validated('role')),
-            'invited_by' => $request->user()->id,
+            'role' => TeamRole::from($request->string('role')->toString()),
+            'invited_by' => $this->authenticatedUser($request)->id,
             'expires_at' => now()->addDays(3),
         ]);
 
@@ -60,7 +60,7 @@ class TeamInvitationController extends Controller
      */
     public function accept(RespondToTeamInvitationRequest $request, TeamInvitation $invitation): RedirectResponse
     {
-        $user = $request->user();
+        $user = $this->authenticatedUser($request);
 
         DB::transaction(function () use ($user, $invitation) {
             $team = $invitation->team;

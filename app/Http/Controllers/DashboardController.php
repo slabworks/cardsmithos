@@ -19,7 +19,7 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request, Team $current_team): Response
     {
-        $email = strtolower($request->user()->email);
+        $email = strtolower($this->authenticatedUser($request)->email);
 
         $pendingInvitations = TeamInvitation::query()
             ->with(['inviter', 'team'])
@@ -68,7 +68,7 @@ class DashboardController extends Controller
                 ->where('expires_at', '>=', now())
                 ->count(),
             'revenueThisMonth' => $revenue['byDay'][$today],
-            'expensesThisMonth' => number_format((float) $expenses->total, 2, '.', ''),
+            'expensesThisMonth' => number_format($this->aggregateAmount($expenses->total), 2, '.', ''),
         ];
 
         $revenuePoints = array_map(fn (int $day) => [
@@ -95,7 +95,7 @@ class DashboardController extends Controller
             'submissionProfit' => $this->submissionProfit(
                 $current_team,
                 $revenue['bySubmission'],
-                (int) round((float) $expenses->non_shipping * 100),
+                (int) round($this->aggregateAmount($expenses->non_shipping) * 100),
             ),
             'currency' => $current_team->businessSettings?->currency->value ?? 'USD',
         ]);
@@ -113,7 +113,7 @@ class DashboardController extends Controller
         $total = $count > 0 ? array_sum($revenueInCents) - $expenses : 0;
 
         $recent = array_slice($revenueInCents, 0, 8, true);
-        $submissions = $recent === [] ? collect() : $team->submissions()
+        $submissions = $recent === [] ? [] : $team->submissions()
             ->join('customers', 'customers.id', '=', 'submissions.customer_id')
             ->whereIntegerInRaw('submissions.id', array_keys($recent))
             ->toBase()
@@ -122,11 +122,15 @@ class DashboardController extends Controller
 
         $rows = [];
         foreach ($submissions as $index => $submission) {
-            $revenue = $recent[$submission->id];
+            if (! is_numeric($submission->id) || ! is_string($submission->name)) {
+                continue;
+            }
+            $submissionId = (int) $submission->id;
+            $revenue = $recent[$submissionId];
             $allocatedExpenses = $share + ($index < $remainder ? 1 : 0);
             $profit = $revenue - $allocatedExpenses;
             $rows[] = [
-                'id' => $submission->id,
+                'id' => $submissionId,
                 'customerName' => $submission->name,
                 'revenue' => number_format($revenue / 100, 2, '.', ''),
                 'expenses' => number_format($allocatedExpenses / 100, 2, '.', ''),
@@ -178,7 +182,7 @@ class DashboardController extends Controller
         $oneOff = $paidByDay->firstWhere('submission_id', null);
         $revenue = [];
         foreach ($columns as $day => $column) {
-            $revenue[$day] = (float) ($oneOff->{$column} ?? 0);
+            $revenue[$day] = $this->aggregateAmount($oneOff->{$column} ?? null);
         }
 
         $submissionPayments = $paidByDay->whereNotNull('submission_id');
@@ -219,24 +223,31 @@ class DashboardController extends Controller
 
         $revenueInCents = [];
         foreach ($submissionPayments as $payment) {
-            $quotedFees = $feesBySubmission->get($payment->submission_id);
-            $fees = (float) ($quotedFees->total ?? 0);
-            $taxRate = isset($quotedFees->quoted_tax) ? $quotedFees->quoted_tax / 100 : $shopTaxRate;
-            $shipping = (float) ($shippingBySubmission[$payment->submission_id] ?? 0);
+            if (! is_numeric($payment->submission_id)) {
+                continue;
+            }
+
+            $submissionId = (int) $payment->submission_id;
+            $quotedFees = $feesBySubmission->get($submissionId);
+            $fees = $this->aggregateAmount($quotedFees->total ?? null);
+            $quotedTax = $quotedFees->quoted_tax ?? null;
+            $taxRate = is_numeric($quotedTax) ? (float) $quotedTax / 100 : $shopTaxRate;
+            $shipping = $this->aggregateAmount($shippingBySubmission->get($submissionId));
+            $paidInTotal = $this->aggregateAmount($paidBySubmission->get($submissionId));
             $tax = round($fees * $taxRate / 100, 2);
             $bill = round($fees + $shipping + $tax, 2);
 
             foreach ($columns as $day => $column) {
                 $net = $this->revenueNetOfShipping(
-                    (float) $payment->{$column},
-                    (float) ($paidBySubmission[$payment->submission_id] ?? 0),
+                    $this->aggregateAmount($payment->{$column}),
+                    $paidInTotal,
                     $shipping,
                     $bill,
                 );
                 $revenue[$day] += $net;
 
                 if ($day === $today) {
-                    $revenueInCents[$payment->submission_id] = (int) round($net * 100);
+                    $revenueInCents[$submissionId] = (int) round($net * 100);
                 }
             }
         }
@@ -245,6 +256,11 @@ class DashboardController extends Controller
             'byDay' => array_map(fn (float $amount) => number_format($amount, 2, '.', ''), $revenue),
             'bySubmission' => $revenueInCents,
         ];
+    }
+
+    private function aggregateAmount(mixed $value): float
+    {
+        return is_numeric($value) ? (float) $value : 0.0;
     }
 
     /**

@@ -22,7 +22,7 @@ class ServiceWaiverFactory extends Factory
         return [
             'team_id' => Team::factory(),
             'customer_id' => null,
-            'expires_at' => now()->addDays(config('cardsmithos.waiver.expiration_days')),
+            'expires_at' => now()->addDays(config()->integer('cardsmithos.waiver.expiration_days')),
             'signed_at' => null,
             'signer_name' => null,
             'signer_email' => null,

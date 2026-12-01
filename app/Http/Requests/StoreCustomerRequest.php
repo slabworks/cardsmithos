@@ -35,8 +35,10 @@ class StoreCustomerRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $country = $this->input('address_country');
+
         $this->merge([
-            'address_country' => $this->filled('address_country') ? strtoupper((string) $this->input('address_country')) : null,
+            'address_country' => is_string($country) ? strtoupper($country) : $country,
         ]);
     }
 }

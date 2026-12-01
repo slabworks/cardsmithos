@@ -29,7 +29,7 @@ class CardPhotoController extends Controller
         /** @var array<array-key, UploadedFile> $photos */
         $photos = $request->file('photos', []);
 
-        $storePhotos->handle($card, array_values($photos), $request->validated('upload_ids', []));
+        $storePhotos->handle($card, array_values($photos), $request->uploadIds());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Photos uploaded.')]);
 

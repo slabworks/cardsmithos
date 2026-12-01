@@ -19,7 +19,7 @@ class ExpenseFactory extends Factory
      */
     public function definition(): array
     {
-        $category = fake()->randomElement(ExpenseCategory::cases());
+        $category = ExpenseCategory::cases()[fake()->numberBetween(0, count(ExpenseCategory::cases()) - 1)];
 
         return [
             'team_id' => Team::factory(),

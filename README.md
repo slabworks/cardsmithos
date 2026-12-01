@@ -28,14 +28,14 @@ Register to create a shop, or load demo data into a fresh local database with `p
 
 ### Optional features
 
-| Feature | Local configuration |
-| --- | --- |
-| Public inquiries | Set `INQUIRIES_ENABLED=true` in `.env`. |
-| Shop to-dos | Set `TODOS_ENABLED=true` in `.env`. |
-| Card catalog | Set `SCRYDEX_API_KEY` and `SCRYDEX_TEAM_ID` in `.env`, then run `php artisan catalog:sync --no-interaction`. |
+| Feature          | Local configuration                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Public inquiries | Set `INQUIRIES_ENABLED=true` in `.env`.                                                                      |
+| Shop to-dos      | Set `TODOS_ENABLED=true` in `.env`.                                                                          |
+| Card catalog     | Set `SCRYDEX_API_KEY` and `SCRYDEX_TEAM_ID` in `.env`, then run `php artisan catalog:sync --no-interaction`. |
 
 ## Checks
 
-Run `php artisan test --compact --no-interaction` for the PHP test suite. Run `composer ci:check` for the full set of checks used in CI, including frontend checks, type checking, and tests.
+Run `php artisan test --compact` for the PHP test suite or `composer types:check` for PHPStan level 10 analysis. Run `composer ci:check` for the full set of checks used in CI.
 
 See [CONTEXT.md](CONTEXT.md) for the product workflow and domain terminology.

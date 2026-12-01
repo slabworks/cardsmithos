@@ -44,9 +44,13 @@ class StoreCardRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->has('status')) {
+                return;
+            }
+
             /** @var Submission $submission */
             $submission = $this->route('submission');
-            $status = CardStatus::tryFrom((string) $this->input('status'));
+            $status = $this->enum('status', CardStatus::class);
 
             if ($status?->requiresSignedWaiver() && ! $submission->hasSignedWaiver()) {
                 $validator->errors()->add('status', 'The customer must sign the service waiver before work can start on this card.');

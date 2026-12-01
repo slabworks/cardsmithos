@@ -24,7 +24,7 @@ class TeamController extends Controller
      */
     public function index(Request $request): Response
     {
-        $user = $request->user();
+        $user = $this->authenticatedUser($request);
 
         return Inertia::render('teams/index', [
             'teams' => $user->toUserTeams(includeCurrent: true),
@@ -36,7 +36,7 @@ class TeamController extends Controller
      */
     public function store(SaveTeamRequest $request, CreateTeam $createTeam): RedirectResponse
     {
-        $team = $createTeam->handle($request->user(), $request->validated('name'));
+        $team = $createTeam->handle($this->authenticatedUser($request), $request->string('name')->toString());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team created.')]);
 
@@ -48,7 +48,7 @@ class TeamController extends Controller
      */
     public function edit(Request $request, Team $team): Response
     {
-        $user = $request->user();
+        $user = $this->authenticatedUser($request);
 
         return Inertia::render('teams/edit', [
             'team' => [
@@ -78,7 +78,7 @@ class TeamController extends Controller
                     'email' => $invitation->email,
                     'role' => $invitation->role->value,
                     'role_label' => $invitation->role->label(),
-                    'created_at' => $invitation->created_at->toISOString(),
+                    'created_at' => $invitation->created_at?->toISOString() ?? '',
                 ]),
             'permissions' => $user->toTeamPermissions($team),
             'availableRoles' => TeamRole::assignable(),
@@ -95,7 +95,7 @@ class TeamController extends Controller
         $team = DB::transaction(function () use ($request, $team) {
             $team = Team::whereKey($team->id)->lockForUpdate()->firstOrFail();
 
-            $team->update(['name' => $request->validated('name')]);
+            $team->update(['name' => $request->string('name')->toString()]);
 
             return $team;
         });
@@ -110,9 +110,11 @@ class TeamController extends Controller
      */
     public function switch(Request $request, Team $team): RedirectResponse
     {
-        abort_unless($request->user()->belongsToTeam($team), 403);
+        $user = $this->authenticatedUser($request);
 
-        $request->user()->switchTeam($team);
+        abort_unless($user->belongsToTeam($team), 403);
+
+        $user->switchTeam($team);
 
         return back();
     }
@@ -124,7 +126,7 @@ class TeamController extends Controller
     {
         Gate::authorize('leave', $team);
 
-        $user = $request->user();
+        $user = $this->authenticatedUser($request);
 
         $fallbackTeam = $user->isCurrentTeam($team)
             ? $user->fallbackTeam($team)
@@ -148,7 +150,7 @@ class TeamController extends Controller
      */
     public function destroy(DeleteTeamRequest $request, Team $team): RedirectResponse
     {
-        $user = $request->user();
+        $user = $this->authenticatedUser($request);
         $fallbackTeam = $user->isCurrentTeam($team)
             ? $user->fallbackTeam($team)
             : null;
@@ -156,7 +158,7 @@ class TeamController extends Controller
         DB::transaction(function () use ($user, $team) {
             User::where('current_team_id', $team->id)
                 ->where('id', '!=', $user->id)
-                ->each(fn (User $affectedUser) => $affectedUser->switchTeam($affectedUser->personalTeam()));
+                ->each(fn (User $affectedUser) => $affectedUser->switchTeam($affectedUser->personalTeamOrFail()));
 
             $team->invitations()->delete();
             $team->memberships()->delete();

@@ -22,7 +22,7 @@ class CardFactory extends Factory
      */
     public function definition(): array
     {
-        $tcg = fake()->randomElement(Tcg::cases());
+        $tcg = Tcg::cases()[fake()->numberBetween(0, count(Tcg::cases()) - 1)];
 
         return [
             'submission_id' => Submission::factory(),

@@ -62,11 +62,16 @@ class UpdateBusinessSettingsRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $slug = $this->input('store_slug');
+        $instagram = $this->input('instagram_handle');
+        $tiktok = $this->input('tiktok_handle');
+        $country = $this->input('country');
+
         $this->merge([
-            'store_slug' => $this->filled('store_slug') ? strtolower(trim((string) $this->input('store_slug'))) : null,
-            'instagram_handle' => $this->filled('instagram_handle') ? ltrim((string) $this->input('instagram_handle'), '@') : null,
-            'tiktok_handle' => $this->filled('tiktok_handle') ? ltrim((string) $this->input('tiktok_handle'), '@') : null,
-            'country' => $this->filled('country') ? strtoupper((string) $this->input('country')) : null,
+            'store_slug' => is_string($slug) ? strtolower(trim($slug)) : $slug,
+            'instagram_handle' => is_string($instagram) ? ltrim($instagram, '@') : $instagram,
+            'tiktok_handle' => is_string($tiktok) ? ltrim($tiktok, '@') : $tiktok,
+            'country' => is_string($country) ? strtoupper($country) : $country,
             'is_listed_in_directory' => $this->boolean('is_listed_in_directory'),
             'sends_shipping_instructions_on_sign' => $this->boolean('sends_shipping_instructions_on_sign'),
         ]);

@@ -7,6 +7,28 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreInvoiceRequest extends FormRequest
 {
+    /** @return array<array-key, array{description: string, quantity: float, unit_price: float}> */
+    public function items(): array
+    {
+        $items = $this->validated('items');
+        $lines = [];
+
+        foreach (is_array($items) ? $items : [] as $key => $item) {
+            if (! is_array($item) || ! is_string($item['description'] ?? null)
+                || ! is_numeric($item['quantity'] ?? null) || ! is_numeric($item['unit_price'] ?? null)) {
+                continue;
+            }
+
+            $lines[$key] = [
+                'description' => $item['description'],
+                'quantity' => (float) $item['quantity'],
+                'unit_price' => (float) $item['unit_price'],
+            ];
+        }
+
+        return $lines;
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *

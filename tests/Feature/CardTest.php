@@ -230,6 +230,22 @@ test('card fields are validated', function () {
         ->assertSessionHasErrors(['name', 'tcg', 'rate_type', 'restoration_time', 'condition_before', 'declared_value']);
 });
 
+test('creating a card rejects an array submitted as its status', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->withWaiver()->create();
+
+    $this->actingAs($user)
+        ->post(route('submissions.cards.store', [$team, $submission]), [
+            'name' => 'Pikachu',
+            'tcg' => 'pokemon',
+            'rate_type' => 'flat',
+            'status' => ['in_progress'],
+        ])->assertSessionHasErrors('status');
+
+    expect($submission->cards()->count())->toBe(0);
+});
+
 test('a teammate can delete a card', function () {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();

@@ -67,7 +67,7 @@ class CustomerController extends Controller
 
         $customer = $current_team->customers()->create([
             ...$request->validated(),
-            'user_id' => $request->user()->id,
+            'user_id' => $this->authenticatedUser($request)->id,
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Customer created.')]);

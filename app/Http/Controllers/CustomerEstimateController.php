@@ -95,7 +95,10 @@ class CustomerEstimateController extends Controller
             }
 
             foreach ($decisions as $row) {
-                $items[$row['id']]->update(['decision' => $row['decision']]);
+                $item = $items->get($row['id']) ?? throw ValidationException::withMessages([
+                    'decisions' => 'Approve or decline every card in this estimate.',
+                ]);
+                $item->update(['decision' => $row['decision']]);
             }
 
             $estimate->load('items');

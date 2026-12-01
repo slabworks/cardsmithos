@@ -60,7 +60,7 @@ class InquiryController extends Controller
                     return [...$card,
                         'issueLabels' => array_map(fn (string $issue): string => CardIssue::tryFrom($issue)?->label() ?? $issue, $card['issues'] ?? []),
                         'imageUrl' => $catalog->get($card['catalog_card_id'] ?? null)?->imageUrl(),
-                        'photos' => $inquiry->media->filter(fn (Media $media) => (int) $media->getCustomProperty('card_index') === $index)
+                        'photos' => $inquiry->media->filter(fn (Media $media) => $media->inquiryCardIndex() === $index)
                             ->map(fn (Media $media) => [
                                 'id' => $media->id,
                                 'url' => $this->cardPhotoUrl($media),
@@ -95,11 +95,16 @@ class InquiryController extends Controller
     public function confirm(Request $request, Team $current_team, Inquiry $inquiry, ConfirmInquiryWaiver $confirm): RedirectResponse
     {
         Gate::authorize('update', $inquiry);
-        $data = $request->validate([
+        $request->validate([
             'service_waiver_id' => ['required', 'integer'],
             'customer_id' => ['nullable', 'integer'],
         ]);
-        $confirm->handle($inquiry, $data['service_waiver_id'], $data['customer_id'] ?? null, $request->user());
+        $confirm->handle(
+            $inquiry,
+            $request->integer('service_waiver_id'),
+            $request->filled('customer_id') ? $request->integer('customer_id') : null,
+            $this->authenticatedUser($request),
+        );
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Inquiry, waiver, and customer linked.']);
 
         return back();

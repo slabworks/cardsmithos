@@ -32,7 +32,7 @@ class RespondToEstimateRequest extends FormRequest
         $rows = [];
 
         foreach ($decisions as $decision) {
-            if (! is_array($decision)) {
+            if (! is_array($decision) || ! is_numeric($decision['id'] ?? null)) {
                 continue;
             }
 

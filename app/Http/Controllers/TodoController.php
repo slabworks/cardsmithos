@@ -49,7 +49,7 @@ class TodoController extends Controller
 
         $todo = $current_team->todos()->make([
             'body' => $request->validated('body'),
-            'user_id' => $request->user()->id,
+            'user_id' => $this->authenticatedUser($request)->id,
         ]);
 
         $this->fillSchedule($todo, $request);
@@ -67,7 +67,7 @@ class TodoController extends Controller
         $validated = $request->validated();
 
         if (array_key_exists('body', $validated)) {
-            $todo->body = $validated['body'];
+            $todo->body = $request->string('body')->toString();
         }
 
         if (array_key_exists('completed', $validated)) {
@@ -130,13 +130,13 @@ class TodoController extends Controller
             : $this->currentReminderMode($todo);
 
         $daysBefore = array_key_exists('remind_days_before', $validated)
-            ? ($validated['remind_days_before'] === null ? null : (int) $validated['remind_days_before'])
+            ? ($request->filled('remind_days_before') ? $request->integer('remind_days_before') : null)
             : $todo->remind_days_before;
 
         $todo->applySchedule(
-            array_key_exists('due_on', $validated) ? $validated['due_on'] : $todo->due_on?->toDateString(),
+            array_key_exists('due_on', $validated) ? $this->optionalScheduleDate($validated['due_on']) : $todo->due_on?->toDateString(),
             $mode,
-            array_key_exists('remind_on', $validated) ? $validated['remind_on'] : $todo->remind_on?->toDateString(),
+            array_key_exists('remind_on', $validated) ? $this->optionalScheduleDate($validated['remind_on']) : $todo->remind_on?->toDateString(),
             $daysBefore,
         );
     }
@@ -147,6 +147,11 @@ class TodoController extends Controller
     private function requestIncludesSchedule(array $validated): bool
     {
         return array_key_exists('due_on', $validated) || array_key_exists('reminder_mode', $validated);
+    }
+
+    private function optionalScheduleDate(mixed $date): ?string
+    {
+        return is_string($date) || is_numeric($date) ? (string) $date : null;
     }
 
     private function currentReminderMode(Todo $todo): string

@@ -175,7 +175,7 @@ class Estimate extends Model
     public function totals(bool $approvedOnly = false): array
     {
         $items = $approvedOnly ? $this->items->where('decision', EstimateDecision::Approved) : $this->items;
-        $subtotal = (int) $items->sum('fee_cents');
+        $subtotal = $items->sum(fn (EstimateItem $item): int => $item->fee_cents);
         $tax = intdiv($subtotal * $this->tax_basis_points + 5000, 10000);
 
         return ['subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax];

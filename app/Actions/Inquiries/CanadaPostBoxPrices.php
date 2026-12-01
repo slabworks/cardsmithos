@@ -28,7 +28,23 @@ class CanadaPostBoxPrices
     /** @return array{checkedAt: string, boxes: list<array{label: string, price: float, dimensions: string}>} */
     public function current(): array
     {
-        return Cache::get(self::CACHE_KEY, self::FALLBACK);
+        $snapshot = Cache::get(self::CACHE_KEY);
+
+        if (! is_array($snapshot) || ! is_string($snapshot['checkedAt'] ?? null) || ! is_array($snapshot['boxes'] ?? null)) {
+            return self::FALLBACK;
+        }
+
+        $boxes = [];
+        foreach ($snapshot['boxes'] as $box) {
+            if (! is_array($box) || ! is_string($box['label'] ?? null) || ! is_numeric($box['price'] ?? null)
+                || ! is_string($box['dimensions'] ?? null)) {
+                return self::FALLBACK;
+            }
+
+            $boxes[] = ['label' => $box['label'], 'price' => (float) $box['price'], 'dimensions' => $box['dimensions']];
+        }
+
+        return ['checkedAt' => $snapshot['checkedAt'], 'boxes' => $boxes];
     }
 
     /** @return array{checkedAt: string, boxes: list<array{label: string, price: float, dimensions: string}>} */
@@ -53,7 +69,7 @@ class CanadaPostBoxPrices
             $weights = $this->cells($xpath, $table, './tbody/tr[th[normalize-space(.)="Max. weight"]]/td');
             $boxes = [];
             foreach (['Extra small', 'Small', 'Medium', 'Large'] as $index => $label) {
-                $heading = trim(preg_replace('/\s*\(\d{4}\)\s*/', '', $headers[$index]));
+                $heading = trim(preg_replace('/\s*\(\d{4}\)\s*/', '', $headers[$index]) ?? '');
                 $price = trim($prices[$index]);
                 $size = trim($dimensions[$index]);
                 $weight = trim($weights[$index]);

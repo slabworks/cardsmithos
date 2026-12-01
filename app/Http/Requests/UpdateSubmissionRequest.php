@@ -52,14 +52,14 @@ class UpdateSubmissionRequest extends FormRequest
             $team = $this->route('current_team');
 
             $status = $this->filled('status')
-                ? SubmissionStatus::tryFrom((string) $this->input('status'))
+                ? $this->enum('status', SubmissionStatus::class)
                 : $submission->status;
 
             $customer = $submission->customer;
             $customerIdChanged = false;
 
             if ($this->filled('customer_id')) {
-                $incomingId = (int) $this->input('customer_id');
+                $incomingId = $this->integer('customer_id');
                 $customerIdChanged = $incomingId !== $submission->customer_id;
                 if ($customerIdChanged && $submission->estimate_id !== null) {
                     $validator->errors()->add('customer_id', 'This submission belongs to the customer who approved its quote.');

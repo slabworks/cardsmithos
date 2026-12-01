@@ -37,8 +37,8 @@ class EstimateSubmissionController extends Controller
             }
 
             if ($estimate->needsIntakeWaiver()) {
-                $input = $request->validate(['service_waiver_id' => ['required', 'integer']]);
-                $waiver = $estimate->matchingIntakeWaivers()->whereKey($input['service_waiver_id'])->lockForUpdate()->first();
+                $request->validate(['service_waiver_id' => ['required', 'integer']]);
+                $waiver = $estimate->matchingIntakeWaivers()->whereKey($request->integer('service_waiver_id'))->lockForUpdate()->first();
                 if ($waiver === null) {
                     throw ValidationException::withMessages(['service_waiver_id' => 'Choose a signed waiver for the email address on this estimate.']);
                 }
@@ -61,7 +61,7 @@ class EstimateSubmissionController extends Controller
                 throw ValidationException::withMessages(['estimate' => 'Confirm the waiver and customer on the source inquiry before intake.']);
             }
 
-            $submission = $create->handle($current_team, $request->user(), $waiver->customer_id, $estimate->customer_note);
+            $submission = $create->handle($current_team, $this->authenticatedUser($request), $waiver->customer_id, $estimate->customer_note);
             $submission->estimate()->associate($estimate);
             $submission->save();
 

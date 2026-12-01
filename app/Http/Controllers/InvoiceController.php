@@ -10,7 +10,6 @@ use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\Team;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -81,30 +80,28 @@ class InvoiceController extends Controller
         $settings = $current_team->settings();
         $validated = $request->validated();
 
-        $items = $request->collect('items')->map(fn (array $item) => [
-            'description' => $item['description'],
-            'quantity' => (float) $item['quantity'],
-            'unit_price' => (float) $item['unit_price'],
-            'total' => round((float) $item['quantity'] * (float) $item['unit_price'], 2),
+        $items = collect($request->items())->map(fn (array $item) => [
+            ...$item,
+            'total' => round($item['quantity'] * $item['unit_price'], 2),
         ]);
 
         $extras = collect([
-            'Shipping' => (float) ($validated['shipping'] ?? 0),
-            'Packaging' => (float) ($validated['packaging'] ?? 0),
-            'Handling' => (float) ($validated['handling'] ?? 0),
+            'Shipping' => $request->float('shipping'),
+            'Packaging' => $request->float('packaging'),
+            'Handling' => $request->float('handling'),
         ])->filter(fn (float $amount) => $amount > 0);
 
-        $subtotal = round($items->sum('total') + $extras->sum(), 2);
-        $taxRate = (float) ($validated['tax_rate'] ?? 0);
+        $subtotal = round($items->sum(fn (array $item): float => $item['total']) + $extras->sum(fn (float $amount): float => $amount), 2);
+        $taxRate = $request->float('tax_rate');
         $tax = round(($subtotal - $extras->get('Shipping', 0)) * $taxRate / 100, 2);
         $total = round($subtotal + $tax, 2);
 
-        $invoiceNumber = $validated['invoice_number'] ?? $this->defaultInvoiceNumber($submission);
+        $invoiceNumber = is_string($validated['invoice_number'] ?? null) ? $validated['invoice_number'] : $this->defaultInvoiceNumber($submission);
 
         $pdf = Pdf::loadView('invoices.pdf', [
             'invoiceNumber' => $invoiceNumber,
-            'issuedAt' => isset($validated['issued_at']) ? Carbon::parse($validated['issued_at']) : now(),
-            'dueAt' => isset($validated['due_at']) ? Carbon::parse($validated['due_at']) : null,
+            'issuedAt' => $request->date('issued_at') ?? now(),
+            'dueAt' => $request->date('due_at'),
             'shop' => $settings,
             'shopName' => $settings->company_name ?? $current_team->name,
             'customer' => $submission->customer,

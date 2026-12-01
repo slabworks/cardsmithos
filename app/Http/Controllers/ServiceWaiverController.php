@@ -89,9 +89,9 @@ class ServiceWaiverController extends Controller
     {
         Gate::authorize('create', ServiceWaiver::class);
 
-        $customerId = $request->validated('customer_id');
+        $customerId = $request->integer('customer_id');
         $customer = $customerId
-            ? $current_team->customers()->findOrFail((int) $customerId)
+            ? $current_team->customers()->findOrFail($customerId)
             : null;
 
         $waiver = $issueServiceWaiver->handle($current_team, $customer);
@@ -158,7 +158,7 @@ class ServiceWaiverController extends Controller
     {
         Gate::authorize('update', $serviceWaiver);
 
-        $customer = $current_team->customers()->findOrFail((int) $request->validated('customer_id'));
+        $customer = $current_team->customers()->findOrFail($request->integer('customer_id'));
 
         $assignServiceWaiver->handle($serviceWaiver, $customer);
 
@@ -241,7 +241,7 @@ class ServiceWaiverController extends Controller
     private function customerOptions(Team $team, ?string $email = null): array
     {
         return array_values($team->customers()
-            ->when($email !== null, fn ($query) => $query->matchingEmail($email))
+            ->when($email, fn ($query, string $email) => $query->matchingEmail($email))
             ->with('currentWaiver')
             ->orderBy('name')
             ->get()

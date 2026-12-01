@@ -30,7 +30,7 @@ class UpdateEstimateRequest extends FormRequest
             $title = $item['card_title'] ?? $item['name'] ?? null;
 
             $rows[] = [
-                'id' => isset($item['id']) ? (int) $item['id'] : null,
+                'id' => is_numeric($item['id'] ?? null) ? (int) $item['id'] : null,
                 'catalog_card_id' => is_numeric($catalogCardId) ? (int) $catalogCardId : null,
                 'name' => is_string($title) ? $title : '',
                 'tcg' => is_string($item['tcg'] ?? null) ? $item['tcg'] : '',

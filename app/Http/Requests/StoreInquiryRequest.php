@@ -48,6 +48,25 @@ class StoreInquiryRequest extends FormRequest
         ];
     }
 
+    /** @return list<array{x: float, y: float, label: string}> */
+    public function photoAnnotations(int $cardIndex, int $photoIndex): array
+    {
+        $marks = $this->validated("cards.{$cardIndex}.photo_annotations.{$photoIndex}", []);
+        $annotations = [];
+
+        foreach (is_array($marks) ? $marks : [] as $mark) {
+            if (is_array($mark) && is_numeric($mark['x'] ?? null) && is_numeric($mark['y'] ?? null) && is_string($mark['label'] ?? null)) {
+                $annotations[] = [
+                    'x' => (float) $mark['x'],
+                    'y' => (float) $mark['y'],
+                    'label' => $mark['label'],
+                ];
+            }
+        }
+
+        return $annotations;
+    }
+
     /** @return array<callable> */
     public function after(): array
     {
@@ -56,14 +75,19 @@ class StoreInquiryRequest extends FormRequest
                 return;
             }
 
-            foreach ($this->input('cards', []) as $cardIndex => $card) {
-                if (count($card['issues']) !== count(array_unique($card['issues']))) {
+            foreach ($this->array('cards') as $cardIndex => $card) {
+                if (! is_array($card) || ! is_array($card['issues'] ?? null)) {
+                    continue;
+                }
+                $issues = array_filter($card['issues'], is_string(...));
+                if (count($issues) !== count(array_unique($issues))) {
                     $validator->errors()->add("cards.{$cardIndex}.issues", 'Select each issue only once.');
                 }
-                if (in_array(CardIssue::Other->value, $card['issues'], true) && blank($card['notes'] ?? null)) {
+                if (in_array(CardIssue::Other->value, $issues, true) && blank($card['notes'] ?? null)) {
                     $validator->errors()->add("cards.{$cardIndex}.notes", 'Describe the other issue with this card.');
                 }
-                foreach ($card['photo_annotations'] ?? [] as $photoIndex => $marks) {
+                $annotations = $card['photo_annotations'] ?? [];
+                foreach (is_array($annotations) ? array_keys($annotations) : [] as $photoIndex) {
                     if (! ctype_digit((string) $photoIndex) || ! $this->hasFile("cards.{$cardIndex}.photos.{$photoIndex}")) {
                         $validator->errors()->add("cards.{$cardIndex}.photo_annotations.{$photoIndex}", 'Damage pins must belong to an uploaded photo.');
                     }

@@ -72,13 +72,19 @@ class ScrydexClient
                 break;
             }
 
-            yield array_values(array_filter($data, is_array(...)));
+            $rows = [];
+            foreach ($data as $row) {
+                if (is_array($row)) {
+                    $rows[] = array_filter($row, is_string(...), ARRAY_FILTER_USE_KEY);
+                }
+            }
+            yield $rows;
 
             $fetched += count($data);
             $page++;
             $total = $payload['totalCount'] ?? $payload['total_count'] ?? null;
 
-            if ($total === null) {
+            if (! is_numeric($total)) {
                 $continue = count($data) >= self::PAGE_SIZE;
             } else {
                 $continue = $fetched < (int) $total;
@@ -94,8 +100,8 @@ class ScrydexClient
     {
         $payload = $this->request()
             ->withHeaders([
-                'X-Api-Key' => (string) config('services.scrydex.key'),
-                'X-Team-ID' => (string) config('services.scrydex.team_id'),
+                'X-Api-Key' => config()->string('services.scrydex.key', ''),
+                'X-Team-ID' => config()->string('services.scrydex.team_id', ''),
             ])
             ->get($path, $query)
             ->throw()
@@ -105,12 +111,12 @@ class ScrydexClient
             throw new RuntimeException('Scrydex returned an unexpected response.');
         }
 
-        return $payload;
+        return array_filter($payload, is_string(...), ARRAY_FILTER_USE_KEY);
     }
 
     private function request(int $timeout = 15): PendingRequest
     {
-        return Http::baseUrl(rtrim((string) config('services.scrydex.url'), '/'))
+        return Http::baseUrl(rtrim(config()->string('services.scrydex.url'), '/'))
             ->connectTimeout(3)
             ->timeout($timeout)
             ->retry([200, 500, 1000], 0, function (Throwable $exception): bool {

@@ -96,6 +96,15 @@ test('users can not authenticate with invalid password', function () {
     $this->assertGuest();
 });
 
+test('login rejects an array submitted as the email address', function () {
+    $this->post(route('login.store'), [
+        'email' => ['user@example.com'],
+        'password' => 'password',
+    ])->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+});
+
 test('users can logout', function () {
     $user = User::factory()->create();
 
