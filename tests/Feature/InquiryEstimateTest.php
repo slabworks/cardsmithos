@@ -38,8 +38,13 @@ test('an inquiry creates a draft with its cards and damage and reopens that draf
         ->customer_email->toBe($inquiry->email)->status->toBe(EstimateStatus::Draft);
     expect($estimate->items)->toHaveCount(2);
     expect($estimate->items[0])->catalog_card_id->toBe($catalog->id)->fee_cents->toBe(0);
-    expect($estimate->items[0]->inquiry_details)->toBe(['issues' => ['edge_lifts', 'whitening'], 'notes' => 'Top edge lifting.', 'photos' => []]);
-    expect($estimate->items[1]->inquiry_details['photos'])->toBe([['id' => $photo->id, 'annotations' => $pins]]);
+    expect(collect($estimate->items[0]->inquiry_details)->sortKeys()->all())
+        ->toBe(['issues' => ['edge_lifts', 'whitening'], 'notes' => 'Top edge lifting.', 'photos' => []]);
+    $photos = $estimate->items[1]->inquiry_details['photos'];
+    expect($photos)->toHaveCount(1)
+        ->and($photos[0]['id'])->toBe($photo->id)
+        ->and($photos[0]['annotations'])->toHaveCount(1)
+        ->and(collect($photos[0]['annotations'][0])->sortKeys()->all())->toBe(['label' => 'Dent', 'x' => 0.25, 'y' => 0.75]);
     $this->post(route('inquiries.estimates.store', [$user->currentTeam, $inquiry]))
         ->assertRedirect(route('estimates.show', [$user->currentTeam, $estimate]));
     $this->assertDatabaseCount('estimates', 1);

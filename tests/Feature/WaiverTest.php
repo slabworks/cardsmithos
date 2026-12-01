@@ -18,6 +18,11 @@ function signedWaiverUrl(ServiceWaiver $waiver, string $route = 'waiver.show'): 
     return $waiver->signedUrlFor($route);
 }
 
+function sortWaiverCardFields(array $cards): array
+{
+    return array_map(fn (array $card): array => collect($card)->sortKeys()->all(), $cards);
+}
+
 test('a customer can open an unassigned waiver from its signed link without logging in', function () {
     $waiver = ServiceWaiver::factory()->create();
     $waiver->team->businessSettings()->create(['company_name' => 'Slabworks']);
@@ -923,7 +928,7 @@ test('customers can sign with multiple copies and manual cards and the shop can 
         ],
     ])->assertRedirect(signedWaiverUrl($waiver));
 
-    expect($waiver->fresh()->card_roster)->toBe($cards);
+    expect(sortWaiverCardFields($waiver->fresh()->card_roster))->toBe(sortWaiverCardFields($cards));
     Notification::assertSentTo($user, WaiverSigned::class);
     $this->get(signedWaiverUrl($waiver))->assertInertia(fn (Assert $page) => $page->where('waiver.cards', $cards)->where('searchUrl', null));
     $this->actingAs($user)->get(route('waivers.show', [$user->currentTeam, $waiver]))
@@ -981,7 +986,7 @@ test('signing again cannot replace the card roster', function () {
         'signer_name' => 'Ash', 'signer_email' => 'ash@example.com', 'agreed' => '1', 'cards' => [],
     ])->assertGone();
 
-    expect($waiver->fresh()->card_roster)->toBe($cards);
+    expect(sortWaiverCardFields($waiver->fresh()->card_roster))->toBe(sortWaiverCardFields($cards));
 });
 
 test('the printable shipping email lists each card and its escaped condition notes without card photos', function () {
