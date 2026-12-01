@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\Currency;
 use App\Http\Requests\UpdateBusinessSettingsRequest;
 use App\Http\Requests\UpdateMailingAddressRequest;
+use App\Http\Requests\UpdateShopWaiverRequest;
+use App\Models\ServiceWaiver;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -56,6 +58,34 @@ class BusinessSettingsController extends Controller
         $settings->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Shop settings saved.')]);
+
+        return to_route('shop.edit', ['current_team' => $current_team->slug]);
+    }
+
+    public function editWaiver(Team $current_team): Response
+    {
+        $settings = $current_team->settings();
+        Gate::authorize('update', $settings);
+
+        $default = ServiceWaiver::standardAgreementText();
+
+        return Inertia::render('shop/waiver', [
+            'agreementText' => $settings->waiver_agreement_text ?? $default,
+            'defaultAgreementText' => $default,
+        ]);
+    }
+
+    public function updateWaiver(UpdateShopWaiverRequest $request, Team $current_team): RedirectResponse
+    {
+        $settings = $current_team->settings();
+        Gate::authorize('update', $settings);
+
+        $text = $request->validated('waiver_agreement_text');
+        $settings->update([
+            'waiver_agreement_text' => $text === ServiceWaiver::standardAgreementText() ? null : $text,
+        ]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Waiver saved.')]);
 
         return to_route('shop.edit', ['current_team' => $current_team->slug]);
     }

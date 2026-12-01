@@ -91,6 +91,16 @@ class ServiceWaiver extends Model
         return $this->signed_at !== null;
     }
 
+    public static function standardAgreementText(): string
+    {
+        return config()->string('cardsmithos.waiver.agreement_text');
+    }
+
+    public function agreementText(): string
+    {
+        return $this->agreement_text ?? self::standardAgreementText();
+    }
+
     /**
      * Create the package slip code once, then keep it so reprints match the same waiver.
      */
