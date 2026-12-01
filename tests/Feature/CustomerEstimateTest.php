@@ -1,11 +1,16 @@
 <?php
 
 use App\Enums\EstimateStatus;
+use App\Enums\TeamRole;
 use App\Models\Estimate;
 use App\Models\EstimateItem;
 use App\Models\User;
 use App\Notifications\Estimates\EstimateResponded;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('customers see the sent itemized estimate', function () {
@@ -108,3 +113,99 @@ test('a response has to cover every card', function () {
 
     expect($estimate->fresh()->status)->toBe(EstimateStatus::Sent);
 });
+
+test('an approval containing a card from a different quote records no decisions or contact details', function () {
+    Notification::fake();
+    $team = User::factory()->create()->currentTeam;
+    $quotes = Estimate::factory()->for($team)->sent()->state(['service_waiver_id' => null, 'customer_email' => null]);
+    $estimate = $quotes->create();
+    [$first, $second] = EstimateItem::factory()->for($estimate)->count(2)->create();
+    $other = EstimateItem::factory()->for($quotes)->create();
+
+    $this->post(route('estimate.respond', $estimate), [
+        'signer_name' => 'Alex Morgan',
+        'customer_email' => 'alex@example.com',
+        'accepted' => true,
+        'decisions' => [
+            ['id' => $first->id, 'decision' => 'approved'],
+            ['id' => $other->id, 'decision' => 'declined'],
+        ],
+    ])->assertSessionHasErrors(['decisions' => 'Approve or decline every card in this estimate.']);
+
+    expect($estimate->fresh())->status->toBe(EstimateStatus::Sent)->customer_email->toBeNull()->responded_at->toBeNull();
+    foreach ([$first, $second, $other] as $card) {
+        expect($card->fresh()->decision)->toBeNull();
+    }
+    Notification::assertNothingSent();
+});
+
+test('tax rounds once on the approved subtotal when it falls on a half cent', function () {
+    $estimate = Estimate::factory()->sent()->create(['tax_basis_points' => 500]);
+    [$first, $second] = EstimateItem::factory()->for($estimate)->count(2)->create(['fee_cents' => 1005]);
+    $declined = EstimateItem::factory()->for($estimate)->create(['fee_cents' => 5000]);
+
+    $this->post(route('estimate.respond', $estimate), [
+        'signer_name' => 'Alex Morgan',
+        'accepted' => true,
+        'decisions' => [
+            ['id' => $second->id, 'decision' => 'approved'],
+            ['id' => $declined->id, 'decision' => 'declined'],
+            ['id' => $first->id, 'decision' => 'approved'],
+        ],
+    ])->assertSessionHasNoErrors()->assertRedirect($estimate->customerUrl());
+
+    $this->get($estimate->customerUrl())->assertInertia(fn (Assert $page) => $page
+        ->where('estimate.approvedTotals.subtotal', 2010)
+        ->where('estimate.approvedTotals.tax', 101)
+        ->where('estimate.approvedTotals.total', 2111));
+});
+
+test('the shop owner gets one approval notice when the estimate creator has left the shop', function () {
+    Notification::fake();
+    $owner = User::factory()->create();
+    $formerMember = User::factory()->create();
+    $estimate = Estimate::factory()->for($owner->currentTeam)->sent()->create([
+        'service_waiver_id' => null,
+        'user_id' => $formerMember->id,
+    ]);
+    $item = EstimateItem::factory()->for($estimate)->create();
+    $approval = [
+        'signer_name' => 'Alex Morgan',
+        'accepted' => true,
+        'decisions' => [['id' => $item->id, 'decision' => 'approved']],
+    ];
+
+    $this->post(route('estimate.respond', $estimate), $approval)->assertSessionHasNoErrors();
+    $this->post(route('estimate.respond', $estimate), $approval)->assertSessionHasNoErrors();
+
+    Notification::assertSentToTimes($owner, EstimateResponded::class, 1);
+    Notification::assertNotSentTo($formerMember, EstimateResponded::class);
+    expect($estimate->fresh()->status)->toBe(EstimateStatus::Responded);
+});
+
+test('a queued customer decision reaches the estimate creator only while they still belong to the shop', function (bool $leavesShop) {
+    Queue::fake([SendQueuedNotifications::class]);
+    $team = User::factory()->create()->currentTeam;
+    $creator = User::factory()->create();
+    $team->members()->attach($creator, ['role' => TeamRole::Member->value]);
+    $estimate = Estimate::factory()->for($team)->sent()->create(['service_waiver_id' => null, 'user_id' => $creator->id]);
+    $item = EstimateItem::factory()->for($estimate)->create();
+
+    $this->post(route('estimate.respond', $estimate), [
+        'signer_name' => 'Alex Morgan',
+        'accepted' => true,
+        'decisions' => [['id' => $item->id, 'decision' => 'approved']],
+    ])->assertSessionHasNoErrors();
+
+    if ($leavesShop) {
+        $team->members()->detach($creator);
+    }
+    Queue::pushed(SendQueuedNotifications::class)->sole()->handle(app(ChannelManager::class));
+
+    $messages = Mail::mailer('array')->getSymfonyTransport()->messages();
+    if ($leavesShop) {
+        expect($messages)->toBeEmpty();
+    } else {
+        expect($messages->sole()->getOriginalMessage()->getTo()[0]->getAddress())->toBe($creator->email);
+    }
+})->with(['current teammate' => false, 'membership removed before delivery' => true]);

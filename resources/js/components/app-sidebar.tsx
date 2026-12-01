@@ -3,7 +3,6 @@ import {
     Banknote,
     Layers,
     Compass,
-    CreditCard,
     FileSignature,
     FileText,
     LayoutGrid,
@@ -29,7 +28,6 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
-import { show as billing } from '@/routes/billing';
 import { index as cards } from '@/routes/cards';
 import { index as customers } from '@/routes/customers';
 import { index as directory } from '@/routes/directory';
@@ -47,27 +45,6 @@ export function AppSidebar() {
     const page = usePage();
     const slug = page.props.currentTeam?.slug;
     const dashboardUrl = slug ? dashboard(slug) : '/';
-
-    const mainNavItems: NavItem[] = slug
-        ? [
-              { title: 'Dashboard', href: dashboard(slug), icon: LayoutGrid },
-              { title: 'Submissions', href: submissions(slug), icon: Package },
-              { title: 'Cards', href: cards(slug), icon: Layers },
-              {
-                  title: 'Inquiries',
-                  href: inquiries(slug),
-                  icon: MessageCircle,
-              },
-              { title: 'Customers', href: customers(slug), icon: Users },
-              { title: 'Waivers', href: waivers(slug), icon: FileSignature },
-              { title: 'Estimates', href: estimates(slug), icon: FileText },
-              { title: 'Payments', href: payments(slug), icon: Banknote },
-              { title: 'Expenses', href: expenses(slug), icon: Receipt },
-              { title: 'To-dos', href: todos(slug), icon: ListTodo },
-              { title: 'Shop profile', href: shop(slug), icon: Store },
-              { title: 'Billing', href: billing(slug), icon: CreditCard },
-          ]
-        : [{ title: 'Dashboard', href: dashboardUrl, icon: LayoutGrid }];
 
     const footerNavItems: NavItem[] = [
         {
@@ -102,7 +79,92 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain
+                    label="Workbench"
+                    items={[
+                        {
+                            title: 'Dashboard',
+                            href: dashboardUrl,
+                            icon: LayoutGrid,
+                        },
+                        ...(slug
+                            ? [
+                                  {
+                                      title: 'Submissions',
+                                      href: submissions(slug),
+                                      icon: Package,
+                                  },
+                                  {
+                                      title: 'Cards',
+                                      href: cards(slug),
+                                      icon: Layers,
+                                  },
+                              ]
+                            : []),
+                        ...(slug && page.props.todosEnabled
+                            ? [
+                                  {
+                                      title: 'To-dos',
+                                      href: todos(slug),
+                                      icon: ListTodo,
+                                  },
+                              ]
+                            : []),
+                    ]}
+                />
+                {slug && (
+                    <>
+                        <NavMain
+                            label="Intake"
+                            items={[
+                                ...(page.props.inquiriesEnabled
+                                    ? [
+                                          {
+                                              title: 'Inquiries',
+                                              href: inquiries(slug),
+                                              icon: MessageCircle,
+                                          },
+                                      ]
+                                    : []),
+                                {
+                                    title: 'Estimates',
+                                    href: estimates(slug),
+                                    icon: FileText,
+                                },
+                                {
+                                    title: 'Waivers',
+                                    href: waivers(slug),
+                                    icon: FileSignature,
+                                },
+                                {
+                                    title: 'Customers',
+                                    href: customers(slug),
+                                    icon: Users,
+                                },
+                            ]}
+                        />
+                        <NavMain
+                            label="Shop"
+                            items={[
+                                {
+                                    title: 'Payments',
+                                    href: payments(slug),
+                                    icon: Banknote,
+                                },
+                                {
+                                    title: 'Expenses',
+                                    href: expenses(slug),
+                                    icon: Receipt,
+                                },
+                                {
+                                    title: 'Shop profile',
+                                    href: shop(slug),
+                                    icon: Store,
+                                },
+                            ]}
+                        />
+                    </>
+                )}
             </SidebarContent>
 
             <SidebarFooter>

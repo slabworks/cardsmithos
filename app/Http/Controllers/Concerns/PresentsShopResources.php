@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Catalog\CatalogGames;
 use App\Enums\CardCondition;
+use App\Enums\CardIssue;
 use App\Enums\CardStatus;
 use App\Enums\CustomerCardStatus;
 use App\Enums\CustomerPhotoKind;
@@ -14,15 +15,18 @@ use App\Enums\ShipmentDirection;
 use App\Enums\SubmissionStatus;
 use App\Enums\Tcg;
 use App\Enums\TreatmentStage;
+use App\Models\BusinessSettings;
 use App\Models\Card;
 use App\Models\CardPhotoMark;
 use App\Models\CardTreatment;
 use App\Models\Customer;
+use App\Models\EstimateItem;
 use App\Models\Media;
 use App\Models\Payment;
 use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -100,6 +104,18 @@ trait PresentsShopResources
                 ]
                 : null,
             'createdAt' => $waiver->created_at?->toISOString(),
+        ];
+    }
+
+    /** @return array{currency: string, hourlyRate: ?string, defaultFixedRate: ?string} */
+    protected function submissionCardRates(Submission $submission, ?BusinessSettings $settings): array
+    {
+        $rates = $submission->cardRateSettings($settings);
+
+        return [
+            'currency' => $submission->billingCurrency($settings)->value,
+            'hourlyRate' => $rates?->hourly_rate,
+            'defaultFixedRate' => $rates?->default_fixed_rate,
         ];
     }
 
@@ -231,6 +247,31 @@ trait PresentsShopResources
         })->all());
     }
 
+    /**
+     * @param  Collection<int, Media>  $mediaById
+     * @return array<string, mixed>|null
+     */
+    protected function estimateInquiryDetails(EstimateItem $item, Collection $mediaById): ?array
+    {
+        $details = $item->inquiry_details;
+        if ($details === null) {
+            return null;
+        }
+        $photos = [];
+        foreach ($details['photos'] as $reference) {
+            $media = $mediaById->get($reference['id']);
+            if ($media instanceof Media) {
+                $photos[] = ['id' => $media->id, 'url' => $this->cardPhotoUrl($media), 'annotations' => $reference['annotations']];
+            }
+        }
+
+        return [
+            'issueLabels' => array_map(fn (string $issue): string => CardIssue::tryFrom($issue)?->label() ?? $issue, $details['issues']),
+            'notes' => $details['notes'],
+            'photos' => $photos,
+        ];
+    }
+
     protected function cardPhotoUrl(Media $media, string $conversion = ''): string
     {
         $disk = Storage::disk($media->disk);
@@ -280,6 +321,7 @@ trait PresentsShopResources
             'directionLabel' => $shipment->direction->label(),
             'amount' => $shipment->amount,
             'shipped_at' => $shipment->shipped_at?->toDateString(),
+            'hasShipped' => $shipment->shipped_at?->lte(today()) ?? false,
             'carrier' => $shipment->carrier?->value,
             'carrierLabel' => $shipment->carrier?->label(),
             'reference' => $shipment->reference,

@@ -7,11 +7,41 @@ use App\Models\CatalogSet;
 use App\Models\Estimate;
 use App\Models\EstimateItem;
 use App\Models\ServiceWaiver;
+use App\Models\Submission;
 use App\Models\User;
 use App\Notifications\Estimates\EstimatePublished;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+
+test('staff can find approved quotes awaiting intake without resurfacing declined or converted quotes', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $waiver = ServiceWaiver::factory()->for($team)->signed()->create();
+    $factory = Estimate::factory()->for($waiver, 'waiver')->responded();
+    $approved = $factory->create(['customer_email' => 'maple@repair.test']);
+    $converted = $factory->create(['customer_email' => 'maple@repair.test']);
+    $declined = $factory->create(['customer_email' => 'maple@repair.test']);
+    $foreign = Estimate::factory()->responded()->create(['customer_email' => 'maple@repair.test']);
+    foreach ([$approved, $converted, $foreign] as $quote) {
+        EstimateItem::factory()->for($quote)->create(['decision' => 'approved']);
+    }
+    EstimateItem::factory()->for($declined)->create(['decision' => 'declined']);
+    Submission::factory()->for($team)->for($converted)->create();
+
+    $this->actingAs($user);
+    foreach (['maple@repair', "#{$approved->id}"] as $search) {
+        $this->get(route('estimates.index', [$team, 'view' => 'intake', 'search' => $search]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('estimates.data', 1)
+                ->where('estimates.data.0.id', $approved->id)
+                ->where('awaitingIntake', true));
+    }
+});
 
 test('a shop can create an estimate for a signed waiver without copying its cards', function () {
     $user = User::factory()->create();
@@ -33,6 +63,8 @@ test('a shop can create an estimate for a signed waiver without copying its card
         ->post(route('estimates.store', $user->currentTeam), [
             'service_waiver_id' => $waiver->id,
             'import_cards' => false,
+            'customer_name' => 'Different contact',
+            'customer_email' => 'different@example.com',
         ])
         ->assertRedirect();
 
@@ -43,10 +75,22 @@ test('a shop can create an estimate for a signed waiver without copying its card
         ->and($estimate->items)->toHaveCount(0);
 });
 
+test('a direct estimate needs a recipient name and validates an email when supplied', function (array $input, array $errors) {
+    $owner = User::factory()->create();
+
+    $this->actingAs($owner)->post(route('estimates.store', $owner->currentTeam), $input)
+        ->assertSessionHasErrors($errors);
+
+    $this->assertDatabaseEmpty('estimates');
+    $this->assertDatabaseEmpty('service_waivers');
+})->with([
+    'missing name' => [[], ['customer_name']],
+    'invalid email' => [['customer_name' => 'Morgan', 'customer_email' => 'no-mailbox'], ['customer_email']],
+]);
+
 test('creating an estimate can copy the cards the customer listed on the waiver', function () {
     $user = User::factory()->create();
     $waiver = signedWaiver($user, [[
-        'catalog_card_id' => null,
         'name' => 'Charizard',
         'tcg' => 'pokemon',
         'collector_number' => '4',
@@ -194,12 +238,12 @@ test('a draft can add the waiver roster later and save its own cards', function 
         'items' => [
             [
                 'id' => $imported->id,
-                'name' => 'Blastoise',
+                'card_title' => 'Blastoise ex',
                 'tcg' => 'pokemon',
                 'fee' => '40.00',
             ],
             [
-                'name' => 'Venusaur',
+                'card_title' => 'Venusaur',
                 'tcg' => 'pokemon',
                 'collector_number' => '15',
                 'set_name' => 'Base Set',
@@ -208,9 +252,24 @@ test('a draft can add the waiver roster later and save its own cards', function 
         ],
     ])->assertSessionHasNoErrors();
 
-    expect($estimate->items()->orderBy('position')->pluck('name')->all())->toBe(['Blastoise', 'Venusaur']);
+    expect($estimate->items()->orderBy('position')->pluck('name')->all())->toBe(['Blastoise ex', 'Venusaur']);
     expect($estimate->items()->where('name', 'Venusaur')->sole()->fee_cents)->toBe(2550);
 });
+
+test('invalid card titles identify the affected row and preserve the draft', function (string $invalidTitle) {
+    $user = User::factory()->create();
+    $estimate = Estimate::factory()->for($user->currentTeam)->create();
+    $item = EstimateItem::factory()->for($estimate)->create(['name' => 'Cacnea']);
+
+    $this->actingAs($user)->patch(route('estimates.update', [$user->currentTeam, $estimate]), [
+        'items' => [
+            ['id' => $item->id, 'card_title' => 'Cacturne', 'tcg' => 'pokemon', 'fee' => '4.00'],
+            ['card_title' => $invalidTitle, 'tcg' => 'pokemon', 'fee' => '5.00'],
+        ],
+    ])->assertSessionHasErrors('items.1.card_title');
+
+    expect($estimate->items()->sole()->name)->toBe('Cacnea');
+})->with(['blank' => '', 'over 255 characters' => str_repeat('a', 256)]);
 
 test('saving an estimate can remove a card', function () {
     $user = User::factory()->create();
@@ -232,6 +291,34 @@ test('saving an estimate can remove a card', function () {
     expect($estimate->items()->pluck('name')->all())->toBe(['Charizard']);
 });
 
+test('a rejected card reference preserves the whole draft roster', function (string $reference, string $message) {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $estimate = Estimate::factory()->for($team)->create(['service_waiver_id' => null]);
+    $first = EstimateItem::factory()->for($estimate)->create(['name' => 'Pikachu']);
+    $second = EstimateItem::factory()->for($estimate)->create(['name' => 'Eevee', 'position' => 2]);
+    $secondReference = match ($reference) {
+        'duplicate' => $first->id,
+        'other estimate' => EstimateItem::factory()
+            ->for(Estimate::factory()->for($team)->state(['service_waiver_id' => null]))
+            ->create()->id,
+        'zero' => 0,
+    };
+
+    $this->actingAs($user)->patch(route('estimates.update', [$team, $estimate]), [
+        'items' => [
+            ['id' => $first->id, 'card_title' => 'Raichu', 'tcg' => 'pokemon', 'fee' => '20.00'],
+            ['id' => $secondReference, 'card_title' => 'Jolteon', 'tcg' => 'pokemon', 'fee' => '30.00'],
+        ],
+    ])->assertSessionHasErrors(['items' => $message]);
+
+    expect($estimate->items()->pluck('name', 'id')->all())->toBe([$first->id => 'Pikachu', $second->id => 'Eevee']);
+})->with([
+    'same card twice' => ['duplicate', 'Each card can only appear once in this save.'],
+    'card belonging to another estimate' => ['other estimate', 'Save only the cards on this estimate.'],
+    'zero supplied as a card ID' => ['zero', 'Save only the cards on this estimate.'],
+]);
+
 test('unsigned waivers and other shops cannot start an estimate', function () {
     $user = User::factory()->create();
     $unsigned = ServiceWaiver::factory()->create(['team_id' => $user->currentTeam->id]);
@@ -241,7 +328,9 @@ test('unsigned waivers and other shops cannot start an estimate', function () {
         ->post(route('estimates.store', $user->currentTeam), ['service_waiver_id' => $unsigned->id])
         ->assertSessionHasErrors('service_waiver_id');
 
-    $this->post(route('estimates.store', $user->currentTeam), ['service_waiver_id' => $foreign->id])
+    $this->post(route('estimates.store', $user->currentTeam), [
+        'service_waiver_id' => $foreign->id, 'customer_email' => 'alex@example.com', 'customer_name' => 'Alex Morgan',
+    ])
         ->assertSessionHasErrors('service_waiver_id');
 
     expect(Estimate::query()->count())->toBe(0);
@@ -305,6 +394,32 @@ test('an estimate with no cards is not emailed', function () {
     expect($estimate->fresh()->published_at)->toBeNull();
     Notification::assertNothingSent();
 });
+
+test('a queued estimate invitation is skipped once approval closes', function (string $reason) {
+    Queue::fake([SendQueuedNotifications::class]);
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+    $estimate = Estimate::factory()->for($team)->create(['service_waiver_id' => null]);
+    $item = EstimateItem::factory()->for($estimate)->create();
+
+    $this->actingAs($owner)->post(route('estimates.send', [$team, $estimate]))->assertSessionHasNoErrors();
+    $invitation = Queue::pushed(SendQueuedNotifications::class)->sole();
+
+    if ($reason === 'expired') {
+        $this->travel(31)->days();
+    } else {
+        auth()->logout();
+        $this->post(route('estimate.respond', $estimate), [
+            'signer_name' => 'Alex Morgan',
+            'accepted' => true,
+            'decisions' => [['id' => $item->id, 'decision' => 'approved']],
+        ])->assertSessionHasNoErrors();
+    }
+
+    $invitation->handle(app(ChannelManager::class));
+
+    expect(Mail::mailer('array')->getSymfonyTransport()->messages())->toBeEmpty();
+})->with(['expired', 'already answered']);
 
 test('an estimate card includes its catalog photo', function () {
     Storage::fake('s3');

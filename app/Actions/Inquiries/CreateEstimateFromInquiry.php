@@ -26,7 +26,7 @@ class CreateEstimateFromInquiry
             $settings = $inquiry->team->settings();
             $estimate = $inquiry->team->estimates()->create([
                 'inquiry_id' => $inquiry->id,
-                'service_waiver_id' => $inquiry->service_waiver_id,
+                'service_waiver_id' => $inquiry->confirmed_at === null ? null : $inquiry->service_waiver_id,
                 'user_id' => $user->id,
                 'status' => EstimateStatus::Draft,
                 'currency' => $settings->currency,

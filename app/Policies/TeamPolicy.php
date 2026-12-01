@@ -91,14 +91,6 @@ class TeamPolicy
     }
 
     /**
-     * Determine whether the user can start checkout or open the Stripe portal.
-     */
-    public function manageBilling(User $user, Team $team): bool
-    {
-        return $user->hasTeamPermission($team, TeamPermission::ManageBilling);
-    }
-
-    /**
      * Determine whether the user can delete the model.
      */
     public function delete(User $user, Team $team): bool

@@ -1,4 +1,5 @@
-import { Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import { Mail, MapPin, Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import { Link } from '@inertiajs/react';
 import ConfirmDeleteDialog from '@/components/confirm-delete-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
@@ -15,6 +16,8 @@ import {
 } from '@/components/ui/table';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate, formatMoney } from '@/lib/format';
+import { edit as editCustomer } from '@/routes/customers';
+import { store as sendEmail } from '@/routes/customers/communications';
 import {
     destroy as destroyShipment,
     store as storeShipment,
@@ -25,6 +28,7 @@ import type { SubmissionWorkspaceProps } from '@/types';
 type Props = Pick<
     SubmissionWorkspaceProps,
     | 'submission'
+    | 'customer'
     | 'shipments'
     | 'shop'
     | 'shipmentDirections'
@@ -33,6 +37,7 @@ type Props = Pick<
 
 export default function SubmissionShipping({
     submission,
+    customer,
     shipments,
     shop,
     shipmentDirections,
@@ -41,14 +46,23 @@ export default function SubmissionShipping({
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
     const currency = shop.currency;
+    const address = [
+        customer.address_line,
+        customer.address_city,
+        customer.address_region,
+        customer.address_postal_code,
+        customer.address_country,
+    ]
+        .filter(Boolean)
+        .join(', ');
 
     return (
         <section className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <Heading variant="small" title="Shipments" />
+                <Heading variant="small" title="Shipping and return" />
                 <FormDialog
                     trigger={
-                        <Button size="sm" variant="outline">
+                        <Button size="sm">
                             <Plus /> Add shipment
                         </Button>
                     }
@@ -64,6 +78,22 @@ export default function SubmissionShipping({
                         />
                     )}
                 />
+            </div>
+            <div className="bg-muted/40 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
+                <MapPin className="text-muted-foreground size-5" aria-hidden />
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">
+                        Customer mailing address
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                        {address || 'No address on file.'}
+                    </p>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                    <Link href={editCustomer([slug, customer.id])}>
+                        Edit address
+                    </Link>
+                </Button>
             </div>
             {shipments.length === 0 ? (
                 <EmptyState icon={Truck} title="No shipments yet" />
@@ -103,6 +133,73 @@ export default function SubmissionShipping({
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end gap-1">
+                                            {shipment.direction ===
+                                                'outbound' &&
+                                                shipment.hasShipped &&
+                                                shipment.tracking_number &&
+                                                customer.email && (
+                                                    <FormDialog
+                                                        trigger={
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                            >
+                                                                <Mail /> Email
+                                                                tracking
+                                                            </Button>
+                                                        }
+                                                        form={sendEmail.form([
+                                                            slug,
+                                                            customer.id,
+                                                        ])}
+                                                        title="Email return tracking?"
+                                                        description={`Send tracking number ${shipment.tracking_number} and the customer portal link to ${customer.email}.`}
+                                                        submitLabel="Send email"
+                                                        fields={({
+                                                            errors,
+                                                        }) => (
+                                                            <>
+                                                                <input
+                                                                    type="hidden"
+                                                                    name="submission_id"
+                                                                    value={
+                                                                        submission.id
+                                                                    }
+                                                                />
+                                                                <input
+                                                                    type="hidden"
+                                                                    name="type"
+                                                                    value="shipped"
+                                                                />
+                                                                <input
+                                                                    type="hidden"
+                                                                    name="tracking_number"
+                                                                    value={
+                                                                        shipment.tracking_number ??
+                                                                        ''
+                                                                    }
+                                                                />
+                                                                {Object.values(
+                                                                    errors,
+                                                                ).map(
+                                                                    (error) => (
+                                                                        <p
+                                                                            key={
+                                                                                error
+                                                                            }
+                                                                            role="alert"
+                                                                            className="text-destructive text-sm"
+                                                                        >
+                                                                            {
+                                                                                error
+                                                                            }
+                                                                        </p>
+                                                                    ),
+                                                                )}
+                                                            </>
+                                                        )}
+                                                    />
+                                                )}
                                             <FormDialog
                                                 trigger={
                                                     <Button

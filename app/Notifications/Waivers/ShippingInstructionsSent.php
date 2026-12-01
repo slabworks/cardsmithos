@@ -10,15 +10,13 @@ use Illuminate\Notifications\Notification;
 
 class ShippingInstructionsSent extends Notification implements ShouldQueue
 {
+    use IncludesShippingAddress;
     use Queueable;
 
     /**
      * Create a new notification instance.
      */
-    public function __construct(public ServiceWaiver $waiver)
-    {
-        //
-    }
+    public function __construct(public ServiceWaiver $waiver, private ?string $mailingAddress = null) {}
 
     /**
      * Get the notification's delivery channels.
@@ -37,21 +35,27 @@ class ShippingInstructionsSent extends Notification implements ShouldQueue
     {
         $waiver = $this->waiver->loadMissing('team');
 
-        return (new MailMessage)
+        $message = (new MailMessage)
             ->subject(__(':signer has received their shipping instructions', [
                 'signer' => $waiver->signer_name,
             ]))
             ->line(__(':signer (:email) was emailed shipping instructions and a printable package slip.', [
                 'signer' => $waiver->signer_name,
                 'email' => $waiver->signer_email,
-            ]))
-            ->action(
-                __('View waiver'),
-                route('waivers.show', [
-                    'current_team' => $waiver->team,
-                    'serviceWaiver' => $waiver,
-                ]),
-            );
+            ]));
+
+        if (isset($this->mailingAddress)) {
+            $message->line(__('Ship-to address sent to the customer'))
+                ->line($this->shippingAddressPanel($this->mailingAddress));
+        }
+
+        return $message->action(
+            __('View waiver'),
+            route('waivers.show', [
+                'current_team' => $waiver->team,
+                'serviceWaiver' => $waiver,
+            ]),
+        );
     }
 
     /**

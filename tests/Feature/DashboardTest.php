@@ -3,6 +3,7 @@
 use App\Enums\TeamRole;
 use App\Models\BusinessSettings;
 use App\Models\Card;
+use App\Models\Estimate;
 use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Shipment;
@@ -23,12 +24,16 @@ test('guests are redirected to the login page', function () {
 test('authenticated users can visit the dashboard', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;
+    Submission::factory()->for($team)->create();
 
     $response = $this
         ->actingAs($user)
         ->get(route('dashboard'));
 
-    $response->assertOk();
+    $response->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.openSubmissions', 1)
+            ->missing('recentSubmissions'));
 });
 
 test('dashboard includes pending invitations for the authenticated user', function () {
@@ -335,14 +340,18 @@ test('revenue this month does not remove more shipping than was charged', functi
             ->where('stats.revenueThisMonth', '180.00'));
 });
 
-test('revenue this month keeps tax and drops the shipping share of the payment', function () {
+test('revenue this month keeps tax and drops the shipping share of the payment', function (bool $quoted) {
     $this->travelTo('2026-10-07');
 
     $user = User::factory()->create();
     $team = $user->currentTeam;
     $submission = Submission::factory()->for($team)->create();
+    if ($quoted) {
+        $submission->estimate()->associate(Estimate::factory()->for($team)->create(['currency' => 'USD', 'tax_basis_points' => 1300]));
+        $submission->save();
+    }
 
-    BusinessSettings::factory()->for($team)->withTax(13)->create();
+    BusinessSettings::factory()->for($team)->withTax($quoted ? 0 : 13)->create();
     Card::factory()->for($submission)->manualFee(100)->create();
     Shipment::factory()->for($submission)->create(['amount' => '20.00']);
     Payment::factory()->for($submission)->create([
@@ -355,7 +364,7 @@ test('revenue this month keeps tax and drops the shipping share of the payment',
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('stats.revenueThisMonth', '56.50'));
-});
+})->with(['shop rate' => false, 'approved quote rate' => true]);
 
 test('submission profit allocates monthly non shipping expenses across paid submissions', function () {
     $this->travelTo('2026-10-07');

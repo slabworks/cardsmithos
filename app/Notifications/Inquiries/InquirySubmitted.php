@@ -23,6 +23,11 @@ class InquirySubmitted extends Notification implements ShouldQueue
         return ['mail'];
     }
 
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return Inquiry::enabled();
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $inquiry = $this->inquiry->loadMissing('team.businessSettings');

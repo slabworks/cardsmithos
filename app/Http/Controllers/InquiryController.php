@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Inquiries\ConfirmInquiryWaiver;
+use App\Actions\Inquiries\PrepareInquiryWaiver;
 use App\Enums\CardIssue;
 use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Models\CatalogCard;
 use App\Models\Inquiry;
 use App\Models\Media;
+use App\Models\ServiceWaiver;
 use App\Models\Team;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +53,8 @@ class InquiryController extends Controller
                 'email' => $inquiry->email,
                 'confirmed' => $inquiry->confirmed_at !== null,
                 'waiverId' => $inquiry->service_waiver_id,
+                'waiverSigningUrl' => $inquiry->waiver?->signingUrl(),
+                'waiverLinkExpired' => $inquiry->waiver?->isExpired() ?? false,
                 'customer' => $inquiry->customer?->only(['id', 'name']),
                 'cards' => collect($inquiry->cards)->map(function (array $card, int $index) use ($inquiry, $catalog): array {
                     return [...$card,
@@ -65,8 +69,7 @@ class InquiryController extends Controller
                     ];
                 }),
             ],
-            'waivers' => $current_team->serviceWaivers()->whereNotNull('signed_at')
-                ->whereRaw('LOWER(TRIM(signer_email)) = ?', [$inquiry->email])
+            'waivers' => $inquiry->matchingSignedWaivers()
                 ->latest('signed_at')->get(['id', 'signer_name', 'signed_at', 'customer_id']),
             'customers' => $current_team->customers()->whereRaw('LOWER(TRIM(email)) = ?', [$inquiry->email])
                 ->get(['id', 'name']),
@@ -77,6 +80,16 @@ class InquiryController extends Controller
                 }
             })->latest('id')->get(['id', 'status', 'inquiry_id']),
         ]);
+    }
+
+    public function prepareWaiver(Team $current_team, Inquiry $inquiry, PrepareInquiryWaiver $prepare): RedirectResponse
+    {
+        Gate::authorize('update', $inquiry);
+        Gate::authorize('create', ServiceWaiver::class);
+
+        $prepare->handle($inquiry);
+
+        return to_route('inquiries.show', [$current_team, $inquiry]);
     }
 
     public function confirm(Request $request, Team $current_team, Inquiry $inquiry, ConfirmInquiryWaiver $confirm): RedirectResponse

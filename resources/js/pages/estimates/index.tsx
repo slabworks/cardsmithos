@@ -1,10 +1,15 @@
-import { Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { FileText, Plus } from 'lucide-react';
 import ClickableTableRow from '@/components/clickable-table-row';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
+import {
+    sectionTabClassName,
+    sectionTabListClassName,
+} from '@/components/section-tabs';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Table,
     TableBody,
@@ -21,10 +26,19 @@ import { show as waiverShow } from '@/routes/waivers';
 import type { Paginated } from '@/types';
 import type { EstimateSummary } from '@/types/estimate';
 
-type Props = { estimates: Paginated<EstimateSummary> };
+type Props = {
+    estimates: Paginated<EstimateSummary>;
+    awaitingIntake: boolean;
+    search: string;
+};
 
-export default function EstimatesIndex({ estimates }: Props) {
+export default function EstimatesIndex({
+    estimates,
+    awaitingIntake,
+    search,
+}: Props) {
     const slug = useCurrentTeamSlug();
+    const { inquiriesEnabled } = usePage().props;
 
     return (
         <>
@@ -33,7 +47,7 @@ export default function EstimatesIndex({ estimates }: Props) {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Estimates"
-                        description="Create quotes from inquiries or signed waivers, then send them for customer approval."
+                        description="Set repair fees and send estimates to customers for approval."
                     />
                     <Button asChild>
                         <Link href={create(slug)}>
@@ -41,11 +55,81 @@ export default function EstimatesIndex({ estimates }: Props) {
                         </Link>
                     </Button>
                 </div>
-                {estimates.data.length === 0 ? (
+                <div className="space-y-3">
+                    <Form
+                        {...index.form(slug)}
+                        role="search"
+                        className="flex max-w-xl gap-2"
+                    >
+                        {awaitingIntake && (
+                            <input type="hidden" name="view" value="intake" />
+                        )}
+                        <Input
+                            key={search}
+                            type="search"
+                            name="search"
+                            aria-label="Find an estimate"
+                            placeholder="Estimate #, customer name, or email"
+                            defaultValue={search}
+                            maxLength={255}
+                        />
+                        <Button type="submit" variant="outline">
+                            Find
+                        </Button>
+                    </Form>
+                    <nav
+                        aria-label="Estimate views"
+                        className={sectionTabListClassName}
+                    >
+                        <Link
+                            href={index(slug, {
+                                query: { search: search || undefined },
+                            })}
+                            aria-current={!awaitingIntake ? 'page' : undefined}
+                            className={sectionTabClassName(!awaitingIntake)}
+                        >
+                            All estimates
+                        </Link>
+                        <Link
+                            href={index(slug, {
+                                query: {
+                                    view: 'intake',
+                                    search: search || undefined,
+                                },
+                            })}
+                            aria-current={awaitingIntake ? 'page' : undefined}
+                            className={sectionTabClassName(awaitingIntake)}
+                        >
+                            Approved for intake
+                        </Link>
+                    </nav>
+                </div>
+                {estimates.data.length === 0 && (awaitingIntake || search) ? (
+                    <EmptyState
+                        icon={FileText}
+                        title={
+                            search
+                                ? 'No matching estimates'
+                                : 'No approved estimates awaiting intake'
+                        }
+                        description={
+                            search
+                                ? 'Try another customer or estimate number.'
+                                : 'Estimates appear here when a customer approves at least one card and the shop has yet to start a submission.'
+                        }
+                        action={
+                            <Button variant="outline" asChild>
+                                <Link href={index(slug)}>
+                                    Show all estimates
+                                </Link>
+                            </Button>
+                        }
+                    />
+                ) : estimates.data.length === 0 ? (
                     <EmptyState
                         icon={FileText}
                         title="No estimates yet"
-                        description="Start from a customer inquiry or a signed waiver, set the card fees, and send the quote for approval."
+                        description="Start with the customer’s name or handle, then add cards and prices."
                         action={
                             <Button asChild>
                                 <Link href={create(slug)}>
@@ -61,7 +145,11 @@ export default function EstimatesIndex({ estimates }: Props) {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Customer</TableHead>
-                                        <TableHead>Source</TableHead>
+                                        <TableHead>
+                                            {inquiriesEnabled
+                                                ? 'Source'
+                                                : 'Waiver'}
+                                        </TableHead>
                                         <TableHead>Cards</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Updated</TableHead>
@@ -74,12 +162,21 @@ export default function EstimatesIndex({ estimates }: Props) {
                                             href={show([slug, estimate.id])}
                                         >
                                             <TableCell>
-                                                <p className="font-medium">
+                                                <Link
+                                                    href={show([
+                                                        slug,
+                                                        estimate.id,
+                                                    ])}
+                                                    className="font-medium hover:underline"
+                                                >
+                                                    #{estimate.id} ·{' '}
                                                     {estimate.customerName}
-                                                </p>
-                                                <p className="text-muted-foreground text-sm">
-                                                    {estimate.customerEmail}
-                                                </p>
+                                                </Link>
+                                                {estimate.customerEmail && (
+                                                    <p className="text-muted-foreground text-sm">
+                                                        {estimate.customerEmail}
+                                                    </p>
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 {estimate.waiverId ? (
@@ -93,7 +190,8 @@ export default function EstimatesIndex({ estimates }: Props) {
                                                         Waiver #
                                                         {estimate.waiverId}
                                                     </Link>
-                                                ) : estimate.inquiryId ? (
+                                                ) : inquiriesEnabled &&
+                                                  estimate.inquiryId ? (
                                                     <Link
                                                         href={inquiryShow([
                                                             slug,

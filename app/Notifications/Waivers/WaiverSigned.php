@@ -37,7 +37,8 @@ class WaiverSigned extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $waiver = $this->waiver->loadMissing(['team.businessSettings', 'customer']);
-        $shopName = $waiver->team->businessSettings->company_name ?? $waiver->team->name;
+        $settings = $waiver->team->businessSettings;
+        $shopName = $settings->company_name ?? $waiver->team->name;
         $signedAt = $waiver->signed_at?->timezone(config('app.timezone'))->toDayDateTimeString();
 
         $message = (new MailMessage)
@@ -48,6 +49,12 @@ class WaiverSigned extends Notification implements ShouldQueue
                 'shop' => $shopName,
             ]))
             ->line(__('Signed :when.', ['when' => $signedAt]));
+
+        if ($waiver->shipping_instructions_sent_at === null
+            && ($settings->sends_shipping_instructions_on_sign ?? true)
+            && blank($settings?->mailing_address)) {
+            $message->line(__('The shipping instructions are waiting for your shop’s mailing address. Add it in Shop profile, then open this waiver and choose “Email shipping instructions”.'));
+        }
 
         if ($waiver->customer) {
             $customer = $waiver->customer->email

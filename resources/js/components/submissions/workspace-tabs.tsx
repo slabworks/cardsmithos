@@ -1,12 +1,21 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import {
+    SectionTabLabel,
+    sectionTabClassName,
+    sectionTabListClassName,
+} from '@/components/section-tabs';
 
 type Props = {
     label: string;
     value: string;
     onValueChange: (value: string) => void;
-    tabs: { value: string; label: string; content: ReactNode }[];
+    tabs: {
+        value: string;
+        label: string;
+        shortLabel?: string;
+        content: ReactNode;
+    }[];
 };
 
 export default function WorkspaceTabs({
@@ -22,7 +31,7 @@ export default function WorkspaceTabs({
             <div
                 role="tablist"
                 aria-label={label}
-                className="flex gap-1 overflow-x-auto border-b"
+                className={sectionTabListClassName}
             >
                 {tabs.map((tab, index) => (
                     <button
@@ -33,12 +42,7 @@ export default function WorkspaceTabs({
                         aria-controls={`${id}-panel-${tab.value}`}
                         aria-selected={value === tab.value}
                         tabIndex={value === tab.value ? 0 : -1}
-                        className={cn(
-                            'shrink-0 border-b-2 px-4 py-3 text-sm font-medium outline-offset-[-4px] transition-colors',
-                            value === tab.value
-                                ? 'border-primary text-foreground'
-                                : 'text-muted-foreground hover:text-foreground border-transparent',
-                        )}
+                        className={sectionTabClassName(value === tab.value)}
                         onClick={() => onValueChange(tab.value)}
                         onKeyDown={(event) => {
                             let next = index;
@@ -57,7 +61,10 @@ export default function WorkspaceTabs({
                                 ?.focus();
                         }}
                     >
-                        {tab.label}
+                        <SectionTabLabel
+                            label={tab.label}
+                            shortLabel={tab.shortLabel}
+                        />
                     </button>
                 ))}
             </div>

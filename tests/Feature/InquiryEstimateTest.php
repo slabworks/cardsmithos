@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    config(['cardsmithos.inquiries.enabled' => true]);
+});
+
 test('an inquiry creates a draft with its cards and damage and reopens that draft on repeated requests', function () {
     Notification::fake();
     Storage::fake('s3');

@@ -4,6 +4,8 @@ use App\Enums\CardStatus;
 use App\Enums\SubmissionStatus;
 use App\Models\BusinessSettings;
 use App\Models\Card;
+use App\Models\Estimate;
+use App\Models\EstimateItem;
 use App\Models\Submission;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -69,6 +71,48 @@ test('a typed fee overrides the computed one', function () {
 
     expect($card->estimated_fee)->toBe('150.00')
         ->and($card->fee_is_manual)->toBeTrue();
+});
+
+test('card pricing and invoices on a quote use fees in its currency after the shop changes currency', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    BusinessSettings::factory()->for($team)->hourly(50)->flat(30)->create(['currency' => 'USD']);
+    $estimate = Estimate::factory()->for($team)->create(['currency' => 'CAD']);
+    $item = EstimateItem::factory()->for($estimate)->create(['fee_cents' => 3250]);
+    $submission = Submission::factory()->for($team)->for($estimate)->create();
+    $card = Card::factory()->for($submission)->for($item, 'estimateItem')->manualFee(32.5)->create();
+    $fields = ['name' => $card->name, 'tcg' => $card->tcg->value, 'rate_type' => 'hourly', 'restoration_time' => 7200];
+
+    $this->actingAs($user)->get(route('submissions.show', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('shop.hourlyRate', null)
+            ->where('shop.defaultFixedRate', null));
+    $this->get(route('submissions.cards.edit', [$team, $submission, $card]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('shop.currency', 'CAD')
+            ->where('shop.hourlyRate', null)
+            ->where('shop.defaultFixedRate', null)
+            ->where('card.quotedFee', '32.50'));
+
+    $this->patch(route('submissions.cards.update', [$team, $submission, $card]), [...$fields, 'estimated_fee' => null])
+        ->assertSessionHasNoErrors();
+    expect($card->fresh()->estimated_fee)->toBe('32.50');
+    $this->post(route('submissions.cards.store', [$team, $submission]), [...$fields, 'name' => 'Additional repair'])
+        ->assertSessionHasNoErrors();
+    $extra = $submission->cards()->where('name', 'Additional repair')->sole();
+    expect($extra->estimated_fee)->toBeNull();
+
+    $this->get(route('submissions.invoice.create', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('defaults.items', 1)
+            ->where('defaults.items.0.quantity', 1)
+            ->where('defaults.items.0.unit_price', 32.5));
+
+    $this->patch(route('submissions.cards.update', [$team, $submission, $extra]), [...$fields, 'estimated_fee' => '17.25'])
+        ->assertSessionHasNoErrors();
+    $this->patch(route('submissions.cards.update', [$team, $submission, $extra]), [...$fields, 'work_done' => 'Cleaned the surface'])
+        ->assertSessionHasNoErrors();
+    expect($extra->fresh()->estimated_fee)->toBe('17.25');
 });
 
 test('a declared value is stored separately from the fee', function () {

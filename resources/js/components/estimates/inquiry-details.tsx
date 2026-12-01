@@ -1,12 +1,16 @@
+import { usePage } from '@inertiajs/react';
 import { InquiryAnnotatedPhoto } from '@/components/inquiry-photo-annotations';
 import type { EstimateInquiryDetails } from '@/types/estimate';
 
 export default function InquiryDetails({
     details,
+    photosOpen = false,
 }: {
     details: EstimateInquiryDetails | null;
+    photosOpen?: boolean;
 }) {
-    if (!details) return null;
+    const { inquiriesEnabled } = usePage().props;
+    if (!inquiriesEnabled || !details) return null;
     return (
         <div className="space-y-3 rounded-lg border p-4">
             <h3 className="text-sm font-semibold">Customer reported damage</h3>
@@ -28,7 +32,7 @@ export default function InquiryDetails({
                 </p>
             ) : null}
             {details.photos.length ? (
-                <details className="space-y-3">
+                <details open={photosOpen} className="space-y-3">
                     <summary className="cursor-pointer text-sm">
                         View {details.photos.length} customer photo
                         {details.photos.length === 1 ? '' : 's'} and annotations

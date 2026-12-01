@@ -41,6 +41,34 @@ test('ready emails are queued to the customer with a portal link and sender cont
     ['finished', 'Your cards are finished!'],
 ]);
 
+test('a return tracking email includes the recorded shipment number and the submission portal', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    $shipment = $submission->shipments()->create(['direction' => 'outbound', 'shipped_at' => today(), 'tracking_number' => 'TRACK123']);
+    $submission->shipments()->create(['direction' => 'outbound', 'shipped_at' => today()->addDay()]);
+
+    $this->actingAs($user)->get(route('submissions.show', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('shipments.0.hasShipped', false)
+            ->where('shipments.1.hasShipped', true)
+            ->where('shipments.1.tracking_number', $shipment->tracking_number));
+    $this->post(route('customers.communications.store', [$team, $submission->customer]), [
+        'submission_id' => $submission->id,
+        'type' => 'shipped',
+        'tracking_number' => $shipment->tracking_number,
+    ])->assertSessionHasNoErrors();
+
+    Notification::assertSentOnDemand(CustomerCommunication::class, function ($notification, $channels, $notifiable) use ($submission) {
+        expect($notification->toMail($notifiable)->actionUrl)->toBe($submission->portalUrl())
+            ->and(implode(' ', $notification->lines))->toContain('TRACK123')
+            ->and($notifiable->routes['mail'])->toBe($submission->customer->email);
+
+        return true;
+    });
+});
+
 test('estimated invoices account for fees shipping tax and payments', function () {
     $user = User::factory()->create();
     BusinessSettings::factory()->for($user->currentTeam)->withTax(10)->create(['currency' => 'CAD']);

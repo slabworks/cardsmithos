@@ -404,7 +404,12 @@ export default function InvoicesCreate({
                                     </Button>
                                     <Button variant="ghost" asChild>
                                         <Link
-                                            href={show([slug, submission.id])}
+                                            href={
+                                                show.url([
+                                                    slug,
+                                                    submission.id,
+                                                ]) + '#billing'
+                                            }
                                         >
                                             Back to submission
                                         </Link>
@@ -458,7 +463,9 @@ InvoicesCreate.layout = (props: {
         { title: 'Submissions', href: index(props.currentTeam.slug) },
         {
             title: `#${props.submission.id}`,
-            href: show([props.currentTeam.slug, props.submission.id]),
+            href:
+                show.url([props.currentTeam.slug, props.submission.id]) +
+                '#billing',
         },
         {
             title: 'Invoice',

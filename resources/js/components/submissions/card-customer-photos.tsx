@@ -29,6 +29,11 @@ export default function CardCustomerPhotos({
                 These photos are shared on the customer portal. Click one to
                 mark an issue. Those marks appear on the portal too.
             </p>
+            <PhotoUpload
+                action={store.url([slug, submissionId, card.id])}
+                kinds={kinds}
+                onUploadingChange={onUploadingChange}
+            />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {photos.map((photo) => (
                     <div
@@ -74,11 +79,6 @@ export default function CardCustomerPhotos({
                     </div>
                 ))}
             </div>
-            <PhotoUpload
-                action={store.url([slug, submissionId, card.id])}
-                kinds={kinds}
-                onUploadingChange={onUploadingChange}
-            />
         </div>
     );
 }

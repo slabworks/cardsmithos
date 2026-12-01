@@ -20,20 +20,21 @@ class EmailShippingInstructions
             return false;
         }
 
-        if (blank($waiver->team->businessSettings?->mailing_address)) {
+        $mailingAddress = trim((string) $waiver->team->businessSettings?->mailing_address);
+        if ($mailingAddress === '') {
             return false;
         }
 
         $waiver->ensurePackageCode();
 
         Notification::route('mail', $waiver->signer_email)
-            ->notify(new ShippingInstructions($waiver));
+            ->notify(new ShippingInstructions($waiver, $mailingAddress));
 
         $waiver->update([
             'shipping_instructions_sent_at' => now(),
         ]);
 
-        $waiver->team->owner()?->notify(new ShippingInstructionsSent($waiver));
+        $waiver->team->owner()?->notify(new ShippingInstructionsSent($waiver, $mailingAddress));
 
         return true;
     }

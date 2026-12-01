@@ -68,6 +68,7 @@ type MethodTotal = {
 };
 
 type Filters = {
+    currency: string;
     period: string;
     from: string | null;
     to: string | null;
@@ -104,6 +105,8 @@ type Props = {
     periods: Option[];
     methods: Option[];
     currency: string;
+    currencies: string[];
+    shopCurrency: string;
 };
 
 export default function PaymentsIndex({
@@ -115,6 +118,8 @@ export default function PaymentsIndex({
     periods,
     methods,
     currency,
+    currencies,
+    shopCurrency,
 }: Props) {
     const slug = useCurrentTeamSlug();
     const rangeLabel =
@@ -146,7 +151,7 @@ export default function PaymentsIndex({
                         }
                         form={store.form(slug)}
                         title="Add one-off payment"
-                        description="A one-off payment is not tied to a submission."
+                        description={`Record a payment in the shop currency (${shopCurrency}).`}
                         submitLabel="Record"
                         fields={({ errors }) => (
                             <div className="space-y-4">
@@ -163,7 +168,9 @@ export default function PaymentsIndex({
                 <div className="grid gap-4 lg:grid-cols-3">
                     <CardPanel className="lg:col-span-2">
                         <CardHeader>
-                            <CardDescription>{rangeLabel}</CardDescription>
+                            <CardDescription>
+                                {rangeLabel} · {currency}
+                            </CardDescription>
                             <CardTitle className="text-2xl">
                                 {formatMoney(summary.total, currency)}
                             </CardTitle>
@@ -246,6 +253,7 @@ export default function PaymentsIndex({
                 <PaymentFilters
                     key={[
                         filters.period,
+                        filters.currency,
                         filters.from,
                         filters.to,
                         filters.method,
@@ -254,6 +262,7 @@ export default function PaymentsIndex({
                     slug={slug}
                     filters={filters}
                     periods={periods}
+                    currencies={currencies}
                     methods={methods}
                 />
 
@@ -275,7 +284,7 @@ export default function PaymentsIndex({
                                 <Button variant="outline" asChild>
                                     <Link
                                         href={index(slug, {
-                                            query: { period: 'all' },
+                                            query: { period: 'all', currency },
                                         })}
                                     >
                                         Show all payments
@@ -403,7 +412,8 @@ function PaymentTableRow({
     );
 
     if (payment.submissionId) {
-        const href = showSubmission([slug, payment.submissionId]);
+        const href =
+            showSubmission.url([slug, payment.submissionId]) + '#billing';
 
         return (
             <ClickableTableRow href={href}>
@@ -466,11 +476,13 @@ function PaymentTableRow({
 }
 
 function PaymentFilters({
+    currencies,
     slug,
     filters,
     periods,
     methods,
 }: {
+    currencies: string[];
     slug: string;
     filters: Filters;
     periods: Option[];
@@ -492,6 +504,21 @@ function PaymentFilters({
                 replace: true,
             }}
         >
+            {currencies.length > 1 && (
+                <div className="w-28">
+                    <NativeSelect
+                        name="currency"
+                        defaultValue={filters.currency}
+                        aria-label="Report currency"
+                    >
+                        {currencies.map((code) => (
+                            <option key={code} value={code}>
+                                {code}
+                            </option>
+                        ))}
+                    </NativeSelect>
+                </div>
+            )}
             <input type="hidden" name="sort" value={filters.sort} />
             <input type="hidden" name="direction" value={filters.direction} />
             <div className="w-40">
@@ -638,6 +665,7 @@ function paymentQuery(
 ): Record<string, string> {
     const next = { ...filters, ...overrides };
     const query: Record<string, string> = {
+        currency: next.currency,
         period: next.period,
         sort: next.sort,
         direction: next.direction,

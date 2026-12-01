@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\InquiryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -39,6 +40,11 @@ class Inquiry extends Model implements HasMedia
 
     public const string PHOTOS_COLLECTION = 'damage_photos';
 
+    public static function enabled(): bool
+    {
+        return (bool) config('cardsmithos.inquiries.enabled');
+    }
+
     /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
@@ -55,6 +61,13 @@ class Inquiry extends Model implements HasMedia
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return Builder<ServiceWaiver> */
+    public function matchingSignedWaivers(): Builder
+    {
+        return ServiceWaiver::query()->where('team_id', $this->team_id)->whereNotNull('signed_at')
+            ->whereRaw('LOWER(TRIM(signer_email)) = ?', [$this->email]);
     }
 
     /** @return HasMany<Estimate, $this> */

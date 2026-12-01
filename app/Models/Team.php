@@ -14,17 +14,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Laravel\Cashier\Billable;
 
 /**
  * @property int $id
  * @property string $name
  * @property string $slug
  * @property bool $is_personal
- * @property string|null $stripe_id
- * @property string|null $pm_type
- * @property string|null $pm_last_four
- * @property Carbon|null $trial_ends_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -39,11 +34,11 @@ use Laravel\Cashier\Billable;
  * @property-read Collection<int, Todo> $todos
  * @property-read Collection<int, Estimate> $estimates
  */
-#[Fillable(['name', 'slug', 'is_personal', 'trial_ends_at'])]
+#[Fillable(['name', 'slug', 'is_personal'])]
 class Team extends Model
 {
     /** @use HasFactory<TeamFactory> */
-    use Billable, GeneratesUniqueTeamSlugs, HasFactory, SoftDeletes;
+    use GeneratesUniqueTeamSlugs, HasFactory, SoftDeletes;
 
     /**
      * Bootstrap the model and its traits.
@@ -185,22 +180,6 @@ class Team extends Model
     }
 
     /**
-     * Whether the shop may use the application: on a card-free trial or subscribed.
-     */
-    public function hasActiveAccess(): bool
-    {
-        return $this->onGenericTrial() || $this->subscribed();
-    }
-
-    /**
-     * Stripe receives the owner's email, since the team itself has none.
-     */
-    public function stripeEmail(): ?string
-    {
-        return $this->owner()?->email;
-    }
-
-    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -209,7 +188,6 @@ class Team extends Model
     {
         return [
             'is_personal' => 'boolean',
-            'trial_ends_at' => 'datetime',
         ];
     }
 

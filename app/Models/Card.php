@@ -21,6 +21,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 /**
  * @property int $id
  * @property int $submission_id
+ * @property int|null $estimate_item_id
  * @property int|null $catalog_card_id
  * @property string $name
  * @property Tcg $tcg
@@ -37,11 +38,13 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Submission $submission
+ * @property-read EstimateItem|null $estimateItem
  * @property-read CatalogCard|null $catalogCard
  * @property-read CardCustomerUpdate $customerUpdate
  */
 #[Fillable([
     'submission_id',
+    'estimate_item_id',
     'catalog_card_id',
     'name',
     'tcg',
@@ -84,6 +87,12 @@ class Card extends Model implements HasMedia
     public function submission(): BelongsTo
     {
         return $this->belongsTo(Submission::class);
+    }
+
+    /** @return BelongsTo<EstimateItem, $this> */
+    public function estimateItem(): BelongsTo
+    {
+        return $this->belongsTo(EstimateItem::class);
     }
 
     /**
@@ -136,6 +145,13 @@ class Card extends Model implements HasMedia
             ->width(400);
     }
 
+    public function quotedFee(): ?string
+    {
+        $cents = $this->estimateItem->fee_cents ?? null;
+
+        return $cents === null ? null : number_format($cents / 100, 2, '.', '');
+    }
+
     /**
      * Apply the shop's rate to this card unless the fee was entered by hand.
      */
@@ -145,15 +161,27 @@ class Card extends Model implements HasMedia
             return;
         }
 
+        $quotedFee = $this->quotedFee();
+        if ($quotedFee !== null) {
+            $this->estimated_fee = $quotedFee;
+            $this->fee_is_manual = true;
+
+            return;
+        }
+
+        if ($settings === null) {
+            return;
+        }
+
         $this->estimated_fee = match ($this->rate_type) {
             RateType::Hourly => $this->hourlyFee($settings),
-            RateType::Flat => $settings?->default_fixed_rate,
+            RateType::Flat => $settings->default_fixed_rate,
         };
     }
 
-    private function hourlyFee(?BusinessSettings $settings): ?string
+    private function hourlyFee(BusinessSettings $settings): ?string
     {
-        if ($settings?->hourly_rate === null || $this->restoration_time === null) {
+        if ($settings->hourly_rate === null || $this->restoration_time === null) {
             return null;
         }
 

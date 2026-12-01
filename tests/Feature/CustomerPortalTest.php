@@ -4,6 +4,7 @@ use App\Enums\CustomerCardStatus;
 use App\Models\BusinessSettings;
 use App\Models\Card;
 use App\Models\Customer;
+use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -47,6 +48,31 @@ test('a guest can open the customer portal with a valid token', function () {
             ->missing('cards.0.estimated_fee')
             ->missing('cards.0.declared_value')
             ->missing('cards.0.photos'));
+});
+
+test('the portal shows only dispatched returns for this submission and keeps shipping costs and addresses private', function () {
+    $submission = Submission::factory()->create();
+    $other = Submission::factory()->for($submission->team)->for($submission->customer)->create();
+    $return = Shipment::factory()->for($submission)->outbound()->withAddress()->create([
+        'shipped_at' => today(),
+        'carrier' => 'canada_post',
+        'tracking_number' => 'TRACK-42',
+        'reference' => 'Private shop reference',
+    ]);
+    Shipment::factory()->for($submission)->inbound()->create();
+    Shipment::factory()->for($submission)->outbound()->create(['shipped_at' => null]);
+    Shipment::factory()->for($submission)->outbound()->create(['shipped_at' => today()->addDay()]);
+    Shipment::factory()->for($other)->outbound()->create();
+
+    $this->get(route('portal.show', $submission))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submission.id', $submission->id)
+            ->where('returns', [[
+                'id' => $return->id,
+                'shippedOn' => today()->toDateString(),
+                'carrier' => 'Canada Post',
+                'trackingNumber' => 'TRACK-42',
+            ]]));
 });
 
 test('an invalid portal token is not found', function () {

@@ -27,7 +27,12 @@ class CardRepairStepController extends Controller
     {
         Gate::authorize('update', $card);
         $validated = $request->validate(['completed' => ['required', 'boolean']]);
-        $repairStep->update(['completed_at' => $validated['completed'] ? now() : null]);
+        $step = $card->repairSteps()->whereKey($repairStep->id);
+        if ($validated['completed']) {
+            $step->whereNull('completed_at')->update(['completed_at' => now()]);
+        } else {
+            $step->whereNotNull('completed_at')->update(['completed_at' => null]);
+        }
 
         return back();
     }

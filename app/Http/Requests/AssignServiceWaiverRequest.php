@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Customer;
+use App\Models\Inquiry;
 use App\Models\ServiceWaiver;
 use App\Models\Team;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -45,6 +47,16 @@ class AssignServiceWaiverRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             /** @var ServiceWaiver $waiver */
             $waiver = $this->route('serviceWaiver');
+
+            $contact = $waiver->pendingInquiryEmail();
+            if ($contact !== null) {
+                if (Inquiry::enabled()) {
+                    $validator->errors()->add('customer_id', 'Confirm the customer on the linked repair inquiry.');
+                } elseif (! Customer::query()->where('team_id', $waiver->team_id)->whereKey($this->integer('customer_id'))
+                    ->matchingEmail($contact)->exists()) {
+                    $validator->errors()->add('customer_id', 'Choose the customer with the email address this waiver was issued for.');
+                }
+            }
 
             if ($waiver->customer_id !== null) {
                 $validator->errors()->add('customer_id', 'This waiver is already assigned to a customer.');

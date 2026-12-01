@@ -106,3 +106,43 @@ test('a shipment from another shop is not found', function () {
 
     $this->assertModelExists($shipment);
 });
+
+test('correcting a tracking number keeps the recorded shipping charge and destination country', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    $shipment = Shipment::factory()->for($submission)->outbound()->withAddress()->create(['amount' => '16.75']);
+
+    $this->actingAs($user)
+        ->patch(route('submissions.shipments.update', [$team, $submission, $shipment]), [
+            'direction' => 'outbound',
+            'tracking_number' => 'CORRECTED-42',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('shipments', [
+        'id' => $shipment->id,
+        'tracking_number' => 'CORRECTED-42',
+        'amount' => '16.75',
+        'address_country' => 'CA',
+    ]);
+});
+
+test('staff can explicitly clear a shipping charge and destination country', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    $shipment = Shipment::factory()->for($submission)->outbound()->withAddress()->create(['amount' => '16.75']);
+
+    $this->actingAs($user)
+        ->patch(route('submissions.shipments.update', [$team, $submission, $shipment]), [
+            'direction' => 'outbound',
+            'amount' => '',
+            'address_country' => '',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'amount' => 0, 'address_country' => null]);
+});

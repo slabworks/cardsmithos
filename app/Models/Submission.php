@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Currency;
 use App\Enums\SubmissionStatus;
 use Database\Factories\SubmissionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,6 +18,8 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int $team_id
  * @property int|null $user_id
+ * @property int|null $estimate_id
+ * @property-read Estimate|null $estimate
  * @property int $customer_id
  * @property SubmissionStatus $status
  * @property string|null $notes
@@ -51,6 +54,12 @@ class Submission extends Model
             }
 
             $submission->portal_token = static::generatePortalToken();
+        });
+
+        static::updating(function (Submission $submission): void {
+            if ($submission->isDirty('customer_id')) {
+                $submission->portal_token = static::generatePortalToken();
+            }
         });
     }
 
@@ -100,6 +109,12 @@ class Submission extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /** @return BelongsTo<Estimate, $this> */
+    public function estimate(): BelongsTo
+    {
+        return $this->belongsTo(Estimate::class);
+    }
+
     /**
      * @return HasMany<Card, $this>
      */
@@ -122,6 +137,23 @@ class Submission extends Model
     public function shipments(): HasMany
     {
         return $this->hasMany(Shipment::class);
+    }
+
+    public function billingCurrency(?BusinessSettings $settings): Currency
+    {
+        return $this->estimate->currency ?? $settings->currency ?? Currency::Usd;
+    }
+
+    public function cardRateSettings(?BusinessSettings $settings): ?BusinessSettings
+    {
+        return $settings?->currency === $this->billingCurrency($settings) ? $settings : null;
+    }
+
+    public function billingTaxRate(?BusinessSettings $settings): float
+    {
+        return $this->estimate === null
+            ? (float) ($settings->tax_rate ?? 0)
+            : $this->estimate->tax_basis_points / 100;
     }
 
     /**

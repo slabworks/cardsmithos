@@ -31,21 +31,23 @@ class InvoiceController extends Controller
         $submission->load(['customer', 'cards', 'shipments']);
         $settings = $current_team->settings();
 
+        $hourlyRate = $submission->cardRateSettings($settings)?->hourly_rate;
         $items = $submission->cards
             ->filter(fn (Card $card) => $card->estimated_fee !== null)
-            ->map(fn (Card $card) => $card->rate_type === RateType::Hourly && $card->restoration_time
-                ? [
+            ->map(function (Card $card) use ($hourlyRate): array {
+                $description = "{$card->name} — {$card->tcg->label()}";
+                $fee = (float) $card->estimated_fee;
+                $hours = round(($card->restoration_time ?? 0) / 3600, 2);
+                $useHourlyRate = ! $card->fee_is_manual && $card->rate_type === RateType::Hourly
+                    && $hours > 0 && $hourlyRate !== null && round($hours * (float) $hourlyRate, 2) === $fee;
+
+                return [
                     'card_id' => $card->id,
-                    'description' => "{$card->name} — {$card->tcg->label()} (hourly)",
-                    'quantity' => round($card->restoration_time / 3600, 2),
-                    'unit_price' => (float) ($settings->hourly_rate ?? 0),
-                ]
-                : [
-                    'card_id' => $card->id,
-                    'description' => "{$card->name} — {$card->tcg->label()}",
-                    'quantity' => 1,
-                    'unit_price' => (float) $card->estimated_fee,
-                ])
+                    'description' => $useHourlyRate ? $description.' (hourly)' : $description,
+                    'quantity' => $useHourlyRate ? $hours : 1,
+                    'unit_price' => $useHourlyRate ? (float) $hourlyRate : $fee,
+                ];
+            })
             ->values();
 
         return Inertia::render('invoices/create', [
@@ -58,11 +60,11 @@ class InvoiceController extends Controller
                 'shipping' => (float) $submission->shipments->sum(fn (Shipment $shipment) => (float) $shipment->amount),
                 'packaging' => 0,
                 'handling' => 0,
-                'tax_rate' => (float) ($settings->tax_rate ?? 0),
+                'tax_rate' => $submission->billingTaxRate($settings),
             ],
             'shop' => [
                 'name' => $settings->company_name ?? $current_team->name,
-                'currency' => $settings->currency->value,
+                'currency' => $submission->billingCurrency($settings)->value,
                 'contactEmail' => $settings->contact_email,
             ],
         ]);
@@ -113,7 +115,7 @@ class InvoiceController extends Controller
             'taxRate' => $taxRate,
             'tax' => $tax,
             'total' => $total,
-            'currency' => $settings->currency,
+            'currency' => $submission->billingCurrency($settings),
             'notes' => $validated['notes'] ?? null,
         ])->setPaper('letter');
 

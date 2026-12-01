@@ -22,7 +22,7 @@ class CustomerCommunicationController extends Controller
 
         return Inertia::render('customers/communications', [
             'customer' => $customer->only(['id', 'name', 'email']),
-            'submissions' => $customer->submissions()->with(['cards', 'shipments', 'payments'])->latest()->get()->map(fn (Submission $submission) => [
+            'submissions' => $customer->submissions()->with(['cards', 'shipments', 'payments', 'estimate:id,currency,tax_basis_points'])->latest()->get()->map(fn (Submission $submission) => [
                 'id' => $submission->id,
                 'status' => $submission->status->label(),
                 'invoice' => $this->invoiceTotals($submission, $current_team),
@@ -97,13 +97,13 @@ class CustomerCommunicationController extends Controller
         $fees = round((float) $submission->cards->sum('estimated_fee'), 2);
         $shipping = round((float) $submission->shipments->sum('amount'), 2);
         $paid = round((float) $submission->payments->sum('amount'), 2);
-        $taxRate = (float) ($settings->tax_rate ?? 0);
+        $taxRate = $submission->billingTaxRate($settings);
         $subtotal = round($fees + $shipping + $additionalFees + $shippingNeeded, 2);
         $tax = round(($fees + $additionalFees) * $taxRate / 100, 2);
         $total = round($subtotal + $tax, 2);
 
         return [
-            'currency' => $settings->currency->value,
+            'currency' => $submission->billingCurrency($settings)->value,
             'fees' => $fees,
             'shipping' => $shipping,
             'paid' => $paid,

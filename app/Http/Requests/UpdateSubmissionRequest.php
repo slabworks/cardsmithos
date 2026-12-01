@@ -61,6 +61,12 @@ class UpdateSubmissionRequest extends FormRequest
             if ($this->filled('customer_id')) {
                 $incomingId = (int) $this->input('customer_id');
                 $customerIdChanged = $incomingId !== $submission->customer_id;
+                if ($customerIdChanged && $submission->estimate_id !== null) {
+                    $validator->errors()->add('customer_id', 'This submission belongs to the customer who approved its quote.');
+
+                    return;
+                }
+
                 $customer = Customer::query()
                     ->where('team_id', $team->id)
                     ->find($incomingId) ?? $customer;

@@ -14,6 +14,7 @@ use App\Models\Payment;
 use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\Team;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,24 +30,51 @@ class SubmissionController extends Controller
     {
         Gate::authorize('viewAny', Submission::class);
 
-        $status = SubmissionStatus::tryFrom((string) $request->query('status', ''));
-        $search = trim((string) $request->query('search', ''));
+        $filters = $request->validate([
+            'status' => ['nullable', 'string'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+        $status = $filters['status'] ?? '';
+        $search = trim($filters['search'] ?? '');
 
         $submissions = $current_team->submissions()
-            ->with(['customer.currentWaiver'])
+            ->with([
+                'customer.currentWaiver',
+                'cards' => fn ($query) => $query->select('id', 'submission_id', 'name')->orderBy('id')->limit(2),
+            ])
             ->withCount('cards')
-            ->when($status, fn ($query) => $query->where('status', $status))
-            ->when($search !== '', fn ($query) => $query->whereHas('customer', fn ($inner) => $inner
-                ->where('name', 'like', "%{$search}%")))
+            ->when($status === 'open', fn ($query) => $query->whereIn('status', [SubmissionStatus::Pending, SubmissionStatus::InProgress]))
+            ->when(SubmissionStatus::tryFrom($status), fn ($query, $selected) => $query->where('status', $selected))
+            ->when($search !== '', fn ($query) => $query->where(function (Builder $match) use ($search): void {
+                if (preg_match('/^#([0-9]+)$/D', $search, $number)) {
+                    $match->whereKey((int) $number[1]);
+
+                    return;
+                }
+
+                $like = "%{$search}%";
+                $match->whereHas('customer', fn ($customer) => $customer
+                    ->whereLike('name', $like)->orWhereLike('email', $like)->orWhereLike('handle', $like))
+                    ->orWhereHas('cards', fn ($card) => $card->whereLike('name', $like)->orWhereLike('collector_number', $like))
+                    ->orWhereHas('shipments', fn ($shipment) => $shipment->whereLike('tracking_number', $like));
+
+                if (ctype_digit($search)) {
+                    $match->orWhere('submissions.id', (int) $search);
+                }
+            }))
             ->latest()
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString()
-            ->through(fn (Submission $submission) => $this->submissionSummary($submission));
+            ->through(fn (Submission $submission) => [
+                ...$this->submissionSummary($submission),
+                'cardNames' => $submission->cards->pluck('name')->all(),
+            ]);
 
         return Inertia::render('submissions/index', [
             'submissions' => $submissions,
             'filters' => [
-                'status' => $status?->value,
+                'status' => $status === 'open' ? 'open' : SubmissionStatus::tryFrom($status)?->value,
                 'search' => $search,
             ],
             'statuses' => SubmissionStatus::options(),
@@ -57,9 +85,17 @@ class SubmissionController extends Controller
     {
         Gate::authorize('create', Submission::class);
 
+        $data = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'customer' => ['nullable', 'integer'],
+        ]);
+        $search = trim($data['search'] ?? '');
+        $selectedId = $request->integer('customer');
+
         return Inertia::render('submissions/create', [
-            'customers' => $this->customerOptions($current_team),
-            'selectedCustomerId' => $request->integer('customer') ?: null,
+            'customers' => fn () => $this->customerOptions($current_team, search: $search),
+            'selectedCustomer' => $selectedId ? ($this->customerOptions($current_team, customerId: $selectedId)[0] ?? null) : null,
+            'search' => $search,
         ]);
     }
 
@@ -94,13 +130,15 @@ class SubmissionController extends Controller
         $feesTotal = $submission->cards->sum(fn (Card $card) => (float) $card->estimated_fee);
         $shippingTotal = $submission->shipments->sum(fn (Shipment $shipment) => (float) $shipment->amount);
         $paidTotal = $submission->payments->sum(fn (Payment $payment) => (float) $payment->amount);
-        $taxRate = (float) ($settings === null ? 0 : $settings->tax_rate);
+        $taxRate = $submission->billingTaxRate($settings);
         $tax = round($feesTotal * $taxRate / 100, 2);
 
         return Inertia::render('submissions/show', [
             'submission' => $this->submissionSummary($submission),
             'customer' => $this->customerSummary($submission->customer),
-            'waiver' => $this->waiverPayload($submission->customer->currentWaiver),
+            'sourceEstimateId' => $submission->estimate_id,
+            'waiver' => fn () => $this->waiverPayload($submission->customer->currentWaiver
+                ?? $current_team->serviceWaivers()->where('customer_id', $submission->customer_id)->orderByDesc('expires_at')->orderByDesc('id')->first()),
             'cards' => $submission->cards->map(fn (Card $card) => $this->cardPayload($card))->values(),
             'payments' => $submission->payments->map(fn (Payment $payment) => $this->paymentPayload($payment))->values(),
             'shipments' => $submission->shipments->map(fn (Shipment $shipment) => $this->shipmentPayload($shipment))->values(),
@@ -112,12 +150,8 @@ class SubmissionController extends Controller
                 'paid' => number_format($paidTotal, 2, '.', ''),
                 'balance' => number_format($feesTotal + $shippingTotal + $tax - $paidTotal, 2, '.', ''),
             ],
-            'shop' => [
-                'currency' => $settings?->currency->value ?? 'USD',
-                'hourlyRate' => $settings?->hourly_rate,
-                'defaultFixedRate' => $settings?->default_fixed_rate,
-            ],
-            'customers' => Inertia::defer(fn () => $this->customerOptions($current_team)),
+            'shop' => $this->submissionCardRates($submission, $settings),
+            'customers' => Inertia::optional(fn () => $submission->estimate_id === null ? $this->customerOptions($current_team) : []),
             ...$this->workflowOptions(),
         ]);
     }
@@ -153,18 +187,25 @@ class SubmissionController extends Controller
     }
 
     /**
-     * @return list<array{id: int, name: string, hasSignedWaiver: bool}>
+     * @return list<array{id: int, name: string, email: ?string, hasSignedWaiver: bool}>
      */
-    private function customerOptions(Team $team): array
+    private function customerOptions(Team $team, ?string $search = null, ?int $customerId = null): array
     {
         return array_values($team->customers()
-            ->with('currentWaiver')
+            ->select(['id', 'name', 'email'])
+            ->withExists(['serviceWaivers as has_signed_waiver' => fn ($waivers) => $waivers->whereNotNull('signed_at')])
+            ->when($customerId !== null, fn ($query) => $query->whereKey($customerId))
+            ->when($search !== null, fn ($query) => $query->limit(10))
+            ->when($search !== null && $search !== '', fn ($query) => $query->where(fn ($customer) => $customer
+                ->whereLike('name', "%{$search}%")->orWhereLike('email', "%{$search}%")->orWhereLike('handle', "%{$search}%")))
             ->orderBy('name')
+            ->orderBy('id')
             ->get()
             ->map(fn (Customer $customer) => [
                 'id' => $customer->id,
                 'name' => $customer->name,
-                'hasSignedWaiver' => $customer->hasSignedWaiver(),
+                'email' => $customer->email,
+                'hasSignedWaiver' => (bool) $customer->getAttribute('has_signed_waiver'),
             ])
             ->all());
     }

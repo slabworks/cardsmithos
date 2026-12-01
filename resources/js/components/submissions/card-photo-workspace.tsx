@@ -1,15 +1,18 @@
 import { useState } from 'react';
+import InquiryDetails from '@/components/estimates/inquiry-details';
 import CardCustomerPhotos from '@/components/submissions/card-customer-photos';
 import CardPhotoAnnotator from '@/components/submissions/card-photo-annotator';
 import CardPhotos from '@/components/submissions/card-photos';
 import WorkspaceTabs from '@/components/submissions/workspace-tabs';
 import type { Card, Option } from '@/types';
+import type { EstimateInquiryDetails } from '@/types/estimate';
 
 type Props = {
     slug: string;
     submissionId: number;
     card: Card;
     kinds: Option[];
+    inquiryDetails: EstimateInquiryDetails | null;
 };
 
 export default function CardPhotoWorkspace({
@@ -17,6 +20,7 @@ export default function CardPhotoWorkspace({
     submissionId,
     card,
     kinds,
+    inquiryDetails,
 }: Props) {
     const [tab, setTab] = useState('internal');
     const [annotatingId, setAnnotatingId] = useState<number | null>(null);
@@ -48,7 +52,9 @@ export default function CardPhotoWorkspace({
         <WorkspaceTabs
             label="Photo visibility"
             value={tab}
-            onValueChange={setTab}
+            onValueChange={(next) => {
+                if (!uploading) setTab(next);
+            }}
             tabs={[
                 {
                     value: 'internal',
@@ -59,13 +65,16 @@ export default function CardPhotoWorkspace({
                             submissionId={submissionId}
                             card={card}
                             onUploadingChange={setInternalUploading}
-                            onAnnotate={(item) => setAnnotatingId(item.id)}
+                            onAnnotate={(item) => {
+                                if (!uploading) setAnnotatingId(item.id);
+                            }}
                         />
                     ),
                 },
                 {
                     value: 'portal',
                     label: `Customer portal (${card.customerUpdate.photos.length})`,
+                    shortLabel: `Portal (${card.customerUpdate.photos.length})`,
                     content: (
                         <CardCustomerPhotos
                             slug={slug}
@@ -73,10 +82,27 @@ export default function CardPhotoWorkspace({
                             card={card}
                             kinds={kinds}
                             onUploadingChange={setPortalUploading}
-                            onAnnotate={(item) => setAnnotatingId(item.id)}
+                            onAnnotate={(item) => {
+                                if (!uploading) setAnnotatingId(item.id);
+                            }}
                         />
                     ),
                 },
+                ...(inquiryDetails
+                    ? [
+                          {
+                              value: 'inquiry',
+                              label: `Original inquiry (${inquiryDetails.photos.length})`,
+                              shortLabel: `Inquiry (${inquiryDetails.photos.length})`,
+                              content: tab === 'inquiry' && (
+                                  <InquiryDetails
+                                      details={inquiryDetails}
+                                      photosOpen
+                                  />
+                              ),
+                          },
+                      ]
+                    : []),
             ]}
         />
     );

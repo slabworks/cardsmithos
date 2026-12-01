@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CardStatus;
+use App\Enums\SubmissionStatus;
 use App\Jobs\SendCardTreatmentReminder;
 use App\Models\Card;
 use App\Models\CardTreatment;
@@ -67,10 +68,13 @@ test('queued reminders recheck changes before sending', function (string $change
         'closed' => $card->update(['status' => CardStatus::Complete]),
         'recipient_deleted' => $treatment->update(['user_id' => null]),
         'different_shop' => $treatment->update(['user_id' => User::factory()->create()->id]),
+        'shop_deleted' => $submission->team->delete(),
+        'submission_complete' => $submission->update(['status' => SubmissionStatus::Complete]),
+        'submission_cancelled' => $submission->update(['status' => SubmissionStatus::Cancelled]),
     };
     $job->handle();
     Notification::assertNothingSent();
-})->with(['ended', 'cancelled', 'rescheduled', 'sent', 'deleted', 'closed', 'recipient_deleted', 'different_shop']);
+})->with(['ended', 'cancelled', 'rescheduled', 'sent', 'deleted', 'closed', 'recipient_deleted', 'different_shop', 'shop_deleted', 'submission_complete', 'submission_cancelled']);
 
 test('future reminders do not send even if a job runs early', function () {
     $this->freezeTime();

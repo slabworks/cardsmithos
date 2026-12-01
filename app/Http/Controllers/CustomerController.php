@@ -51,11 +51,14 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('create', Customer::class);
 
-        return Inertia::render('customers/create', $this->formOptions());
+        return Inertia::render('customers/create', [
+            ...$this->formOptions(),
+            'forSubmission' => $request->query('next') === 'submission',
+        ]);
     }
 
     public function store(StoreCustomerRequest $request, Team $current_team): RedirectResponse
@@ -68,6 +71,10 @@ class CustomerController extends Controller
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Customer created.')]);
+
+        if ($request->input('next') === 'submission') {
+            return to_route('submissions.create', ['current_team' => $current_team->slug, 'customer' => $customer->id]);
+        }
 
         return to_route('customers.show', ['current_team' => $current_team->slug, 'customer' => $customer]);
     }

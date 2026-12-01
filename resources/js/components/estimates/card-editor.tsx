@@ -15,7 +15,7 @@ export type DraftCard = {
     id: number | null;
     catalog_card_id: number | null;
     image_url: string | null;
-    name: string;
+    card_title: string;
     tcg: string;
     collector_number: string;
     set_name: string;
@@ -45,6 +45,14 @@ type Props = {
     onRemove: (key: string) => void;
 };
 
+const cardTextInputProps = {
+    autoComplete: 'off',
+    autoCorrect: 'off',
+    autoCapitalize: 'none',
+    spellCheck: false,
+    writingsuggestions: 'false',
+} as const;
+
 function isCatalogHit(value: unknown): value is CatalogHit {
     if (value === null || typeof value !== 'object') {
         return false;
@@ -64,14 +72,14 @@ function isCatalogHit(value: unknown): value is CatalogHit {
     );
 }
 
-export function blankCard(tcg = 'pokemon'): DraftCard {
+function blankCard(key: string): DraftCard {
     return {
-        key: crypto.randomUUID(),
+        key,
         id: null,
         catalog_card_id: null,
         image_url: null,
-        name: '',
-        tcg,
+        card_title: '',
+        tcg: 'pokemon',
         collector_number: '',
         set_name: '',
         fee: '0.00',
@@ -89,6 +97,13 @@ export default function EstimateCardEditor({
     onChange,
     onRemove,
 }: Props) {
+    const nextDraftCard = useRef(0);
+
+    const addCard = () => {
+        nextDraftCard.current += 1;
+        onChange([...cards, blankCard(`draft-${nextDraftCard.current}`)]);
+    };
+
     const update = (key: string, patch: Partial<DraftCard>) => {
         onChange(
             cards.map((card) =>
@@ -120,7 +135,7 @@ export default function EstimateCardEditor({
                 type="button"
                 variant="outline"
                 disabled={disabled}
-                onClick={() => onChange([...cards, blankCard()])}
+                onClick={addCard}
             >
                 Add card
             </Button>
@@ -157,7 +172,7 @@ function EstimateCardRow({
     const requestId = useRef(0);
     const [results, setResults] = useState<CatalogHit[]>([]);
     const searchable = catalogGames.includes(card.tcg);
-    const id = `estimate-card-${card.key}`;
+    const id = `estimate-item-${card.key}`;
 
     useEffect(() => {
         getRef.current = get;
@@ -167,14 +182,14 @@ function EstimateCardRow({
         if (
             !searchable ||
             card.catalog_card_id !== null ||
-            card.name.trim() === ''
+            card.card_title.trim() === ''
         ) {
             setResults([]);
 
             return;
         }
 
-        const query = card.name.trim();
+        const query = card.card_title.trim();
         const current = ++requestId.current;
         const handle = window.setTimeout(() => {
             void getRef.current(
@@ -201,7 +216,7 @@ function EstimateCardRow({
         }, 250);
 
         return () => window.clearTimeout(handle);
-    }, [card.name, card.tcg, card.catalog_card_id, searchable, slug]);
+    }, [card.card_title, card.tcg, card.catalog_card_id, searchable, slug]);
 
     return (
         <fieldset
@@ -224,15 +239,15 @@ function EstimateCardRow({
                 {card.image_url ? (
                     <img
                         src={card.image_url}
-                        alt={card.name}
+                        alt={card.card_title}
                         className="mx-auto w-40 shrink-0 rounded border object-contain sm:mx-0"
                     />
                 ) : null}
                 <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
                     <FormField
-                        id={`${id}-name`}
+                        id={`${id}-catalog-query`}
                         label="Card"
-                        error={errors[`items.${index}.name`]}
+                        error={errors[`items.${index}.card_title`]}
                         className="relative sm:col-span-2"
                         hint={
                             searchable
@@ -241,14 +256,16 @@ function EstimateCardRow({
                         }
                     >
                         <Input
-                            id={`${id}-name`}
-                            value={card.name}
+                            {...cardTextInputProps}
+                            id={`${id}-catalog-query`}
+                            name={`items[${index}][card_title]`}
+                            type="search"
+                            value={card.card_title}
                             required
                             maxLength={255}
-                            autoComplete="off"
                             onChange={(event) =>
                                 onChange({
-                                    name: event.target.value,
+                                    card_title: event.target.value,
                                     catalog_card_id: null,
                                     image_url: null,
                                 })
@@ -257,7 +274,7 @@ function EstimateCardRow({
                         {searchable &&
                         card.catalog_card_id === null &&
                         results.length > 0 ? (
-                            <ul className="bg-popover absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-md">
+                            <ul className="bg-popover absolute top-full z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-md">
                                 {results.map((hit) => (
                                     <li key={hit.id}>
                                         <button
@@ -267,7 +284,7 @@ function EstimateCardRow({
                                                 onChange({
                                                     catalog_card_id: hit.id,
                                                     image_url: hit.imageUrl,
-                                                    name: hit.name,
+                                                    card_title: hit.name,
                                                     tcg: hit.tcg,
                                                     collector_number:
                                                         hit.printedNumber ??
@@ -314,6 +331,7 @@ function EstimateCardRow({
                     >
                         <NativeSelect
                             id={`${id}-game`}
+                            autoComplete="off"
                             value={card.tcg}
                             onChange={(event) =>
                                 onChange({
@@ -331,12 +349,13 @@ function EstimateCardRow({
                         </NativeSelect>
                     </FormField>
                     <FormField
-                        id={`${id}-number`}
+                        id={`${id}-collector-code`}
                         label="Collector number"
                         error={errors[`items.${index}.collector_number`]}
                     >
                         <Input
-                            id={`${id}-number`}
+                            {...cardTextInputProps}
+                            id={`${id}-collector-code`}
                             value={card.collector_number}
                             maxLength={255}
                             onChange={(event) =>
@@ -352,6 +371,7 @@ function EstimateCardRow({
                         error={errors[`items.${index}.set_name`]}
                     >
                         <Input
+                            {...cardTextInputProps}
                             id={`${id}-set`}
                             value={card.set_name}
                             maxLength={255}
@@ -368,6 +388,7 @@ function EstimateCardRow({
                         <Input
                             id={`${id}-fee`}
                             type="number"
+                            autoComplete="off"
                             min={0}
                             step="0.01"
                             required

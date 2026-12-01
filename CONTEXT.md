@@ -8,7 +8,7 @@ This file is the product source of truth. Implementation details live in code.
 
 ## What it is
 
-A shop team signs up, subscribes, then:
+A shop team signs up, then:
 
 1. Configures **shop profile / business settings**
 2. Creates **customers**
@@ -29,7 +29,6 @@ The previous codebase (`~/Herd/cardsmithos-bak`) is the domain reference. This p
 | App            | Laravel 13, PHP 8.3+                                                 |
 | UI             | React 19, Inertia.js 3, Tailwind CSS 4, React Starter Kit            |
 | Auth           | Laravel Fortify (registration, login, password reset, 2FA, passkeys) |
-| Billing        | Stripe Billing + Checkout (`mode: subscription`) + Customer Portal   |
 | Routing / TS   | Wayfinder                                                            |
 | Mail           | Postmark                                                             |
 | Database       | MySQL                                                                |
@@ -40,8 +39,6 @@ The previous codebase (`~/Herd/cardsmithos-bak`) is the domain reference. This p
 
 Frontend package versions and Fortify views already ship with the starter kit. Do not replace Fortify with a custom auth stack.
 
-Adding `laravel/cashier` (or the Stripe PHP SDK) requires approval before install. Prefer Cashier for subscriptions, invoices, and the customer portal.
-
 ## Tenancy
 
 The starter kit already has **Teams**. A team is a shop.
@@ -49,35 +46,16 @@ The starter kit already has **Teams**. A team is a shop.
 - A user can belong to one or more teams (owner / admin / member).
 - Registration creates a personal team.
 - The current team (`current_team_id` + team slug in the URL) is the tenant boundary.
-- Every shop resource belongs to a **team**: customers, submissions, cards, payments, shipments, waivers, expenses, business settings, and the Stripe subscription. Every team (including the auto-created personal team) is a shop with its own trial / subscription.
+- Every shop resource belongs to a **team**: customers, submissions, cards, payments, shipments, waivers, expenses, and business settings. Every team, including the auto-created personal team, is a shop.
 - `user_id` on a record means “who created it,” not “who owns it.”
 
-**Authorization:** any member of a team can create, view, update, and delete that team’s resources. Starter-kit team _management_ (rename, invite, role changes, delete team) still follows Owner / Admin / Member permissions. **Billing is owner-only.**
+**Authorization:** any member of a team can create, view, update, and delete that team’s resources. Starter-kit team _management_ (rename, invite, role changes, delete team) still follows Owner / Admin / Member permissions.
 
 This is a change from the backup app, which scoped everything to `user_id`.
 
-## Billing (CardsmithOS subscription)
+## Free access
 
-CardsmithOS is not free. Access requires an active trial or an active paid subscription on the **team**. Per-team billing is the right model: one shop, one subscription, every teammate covered.
-
-**Plan:** one paid tier. Unlimited customers, submissions, cards, invoices, expenses, photos, and directory listing for that shop.
-
-|              |                                                                                                            |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| Price        | **$29 USD / month** (live price; create the live Stripe Price later)                                       |
-| Trial        | 7 days                                                                                                     |
-| Subscriber   | The team, not each user                                                                                    |
-| Who pays     | Team **owner** only                                                                                        |
-| Test product | `prod_VF5sYNvVwSoYF4` / `price_1UEbgvFguNXZmS7mqkkZzzhb` on Slabworks test account `acct_1N9GMXFguNXZmS7m` |
-
-Rules:
-
-- **Card-free trial.** The trial starts when the team is created (`trial_ends_at = now + 7 days`), no payment method required. Checkout is only required once the trial ends.
-- Use Checkout Sessions in `subscription` mode. Do not pass `payment_method_types`.
-- Use the Stripe Customer Portal for payment method updates and cancellation. Only the team owner can open Checkout or the portal.
-- Webhooks (`customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`, `checkout.session.completed`) keep local subscription status in sync.
-- **No grace period.** Trial expired, canceled, unpaid, or past-due means **no app access** — not even read-only. The owner may only reach billing / checkout to subscribe or fix payment.
-- If we charge US, CA, or EU customers, enable Stripe Tax and register the right jurisdictions before turning on `automatic_tax`. Stripe collects no tax until a registration is active.
+CardsmithOS is free forever for every shop. All features are included, with unlimited customers, submissions, cards, waivers, photos, invoices, and expenses. Shops set their own prices for repair work.
 
 ## Core workflow
 
@@ -85,7 +63,6 @@ Rules:
 Team (shop) ── BusinessSettings / shop profile
   ├── Users (any teammate can operate on shop data)
   ├── Expenses
-  ├── Subscription (Stripe)
   └── Customers
         └── Submissions
               ├── Waiver (one, required before work)
@@ -229,7 +206,7 @@ Fee rules:
 
 ### Payments
 
-Money received against a submission (shop collecting from _their_ customer — not the CardsmithOS Stripe subscription).
+Payments a shop receives from its customer for a submission.
 
 | Field           | Notes                            |
 | --------------- | -------------------------------- |
@@ -266,7 +243,7 @@ A shop generates an invoice from a submission. **Invoices are one-off PDFs, not 
 - Company name / shop profile on the header
 - Streamed as a download (DomPDF via `barryvdh/laravel-dompdf`)
 
-Approved dependencies: `laravel/cashier`, `barryvdh/laravel-dompdf`, `spatie/laravel-medialibrary`.
+Approved dependencies: `barryvdh/laravel-dompdf`, `spatie/laravel-medialibrary`.
 
 ### Expenses
 
@@ -289,8 +266,8 @@ Use backed string enums with `label()` (and `color()` where the UI needs it). Pe
 ## Auth and mail
 
 - Fortify handles all authentication screens and endpoints. Inertia pages live under `resources/js/pages/auth`.
-- Transactional mail goes through Postmark: verification, password reset, team invitations, waiver links, billing receipts if we send our own.
-- Rate-limit auth, waiver-signing, and checkout endpoints.
+- Transactional mail goes through Postmark: verification, password reset, team invitations, and waiver links.
+- Rate-limit authentication and waiver-signing endpoints.
 
 ## Infrastructure
 
@@ -321,10 +298,10 @@ php artisan test --compact tests/Feature/SomeFeatureTest.php
 
 Rules:
 
-- Auth, billing, CRUD, authorization, directory, invoices, and public waiver flows all get tests
+- Auth, CRUD, authorization, directory, invoices, and public waiver flows all get tests
 - Use factories and model states; do not hand-roll fixture graphs
-- Cover the happy path and important failure modes (other-team access, unsigned waiver blocking work, expired waiver, expired trial / no subscription blocking the app, non-owner billing, validation)
-- Fake Stripe / HTTP at the boundary; do not hit live Stripe in tests
+- Cover the happy path and important failure modes (other-team access, unsigned waiver blocking work, expired waiver, validation)
+- Fake external HTTP calls in tests
 - Read the `testing-best-practices` skill before writing tests
 - After a focused run passes, ask for a full `php artisan test --compact`
 
@@ -335,7 +312,6 @@ Rules:
 | Backup app                                                | CardsmithOS (this rebuild)                                          |
 | --------------------------------------------------------- | ------------------------------------------------------------------- |
 | Tenant = `user_id`                                        | Tenant = Team                                                       |
-| Free to use                                               | Paid Stripe subscription per shop                                   |
 | Customer `contact_detail` + `platform`                    | Customer `email`, `phone`, `platform`, `handle`, address            |
 | Referral on the submission                                | Referral on the customer                                            |
 | Waiver owned by user, not a submission                    | One waiver per submission; required before work                     |

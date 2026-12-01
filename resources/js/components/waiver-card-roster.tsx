@@ -18,6 +18,8 @@ export type WaiverCard = {
     notes: string | null;
 };
 
+export type SuggestedWaiverCard = WaiverCard & { imageUrl: string | null };
+
 type CardInput = Omit<WaiverCard, 'name'> & { card_name: string };
 
 type CatalogHit = {
@@ -71,6 +73,7 @@ type Props = {
     issueOptions?: Option[];
     wizard?: boolean;
     onReadyChange?: (ready: boolean) => void;
+    suggestedCards?: SuggestedWaiverCard[];
 };
 
 function RosterRow({
@@ -85,6 +88,7 @@ function RosterRow({
     issueOptions = [],
     wizard = false,
     complete = false,
+    suggestedCards,
     onCompleteChange,
 }: Omit<Props, 'disabled'> & {
     index: number;
@@ -155,18 +159,20 @@ function RosterRow({
         }
     }
 
+    const suggested = suggestedCards?.[rowId];
     const [card, setCard] = useState<CardInput>({
-        catalog_card_id: null,
-        card_name: '',
-        tcg: 'pokemon',
-        collector_number: '',
-        set_name: '',
-        notes: '',
+        catalog_card_id: suggested?.catalog_card_id ?? null,
+        card_name: suggested?.name ?? '',
+        tcg: suggested?.tcg ?? 'pokemon',
+        collector_number: suggested?.collector_number ?? '',
+        set_name: suggested?.set_name ?? '',
+        notes: suggested?.notes ?? '',
     });
     const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
-    const [imageUrl, setImageUrl] = useState<string | null>(null);
+    const [imageUrl, setImageUrl] = useState(suggested?.imageUrl ?? null);
     const [results, setResults] = useState<CatalogHit[]>([]);
     const [status, setStatus] = useState('');
+    const [searchEnabled, setSearchEnabled] = useState(!suggested);
     const { post, transform } = useHttp<
         Record<string, never>,
         { cards: CatalogHit[] }
@@ -184,6 +190,7 @@ function RosterRow({
         setResults([]);
         setStatus('');
         if (
+            !searchEnabled ||
             !searchable ||
             card.catalog_card_id !== null ||
             !card.card_name.trim()
@@ -225,7 +232,14 @@ function RosterRow({
             active = false;
             window.clearTimeout(timer);
         };
-    }, [card.card_name, card.tcg, card.catalog_card_id, searchable, searchUrl]);
+    }, [
+        card.card_name,
+        card.tcg,
+        card.catalog_card_id,
+        searchable,
+        searchEnabled,
+        searchUrl,
+    ]);
 
     const prefix = `cards[${index}]`;
     const id = `roster-${rowId}`;
@@ -335,6 +349,7 @@ function RosterRow({
                             name={`${prefix}[tcg]`}
                             value={card.tcg}
                             onChange={(event) => {
+                                setSearchEnabled(true);
                                 setCard({
                                     ...card,
                                     tcg: event.target.value,
@@ -380,6 +395,7 @@ function RosterRow({
                             spellCheck={false}
                             {...{ writingsuggestions: 'false' }}
                             placeholder="Charizard 4/102 Base Set"
+                            onFocus={() => setSearchEnabled(true)}
                             onChange={(event) => {
                                 setCard({
                                     ...card,
@@ -670,8 +686,12 @@ function RosterRow({
 }
 
 export default function WaiverCardRoster(props: Props) {
-    const [rows, setRows] = useState<number[]>(props.damagePhotos ? [0] : []);
-    const nextId = useRef(props.damagePhotos ? 1 : 0);
+    const [rows, setRows] = useState<number[]>(() =>
+        props.damagePhotos
+            ? [0]
+            : (props.suggestedCards ?? []).map((_, index) => index),
+    );
+    const nextId = useRef(rows.length);
     const [completedRows, setCompletedRows] = useState<Set<number>>(new Set());
     const ready =
         rows.length > 0 && rows.every((rowId) => completedRows.has(rowId));

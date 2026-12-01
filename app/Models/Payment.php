@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\Currency;
 use App\Enums\PaymentMethod;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,6 +54,24 @@ class Payment extends Model
 
             $payment->team_id = $submission->team_id;
         });
+    }
+
+    /**
+     * One-off payments and manual submissions use the shop currency. Quoted submissions use the approved currency.
+     *
+     * @param  Builder<Payment>  $query
+     * @return Builder<Payment>
+     */
+    public function scopeInCurrency(Builder $query, Team $team, Currency $currency): Builder
+    {
+        $shopCurrency = $team->businessSettings->currency ?? Currency::Usd;
+        $submissions = $team->submissions()->select('submissions.id')
+            ->leftJoin('estimates', 'estimates.id', '=', 'submissions.estimate_id')
+            ->where(fn ($match) => $match->where('estimates.currency', $currency)
+                ->when($currency === $shopCurrency, fn ($defaults) => $defaults->orWhereNull('submissions.estimate_id')));
+
+        return $query->where(fn ($match) => $match->whereIn('payments.submission_id', $submissions)
+            ->when($currency === $shopCurrency, fn ($defaults) => $defaults->orWhereNull('payments.submission_id')));
     }
 
     /**

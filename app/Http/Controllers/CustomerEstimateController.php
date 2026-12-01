@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Inquiries\PrepareInquiryWaiver;
+use App\Enums\EstimateDecision;
 use App\Enums\EstimateStatus;
 use App\Http\Controllers\Concerns\PresentsEstimates;
 use App\Http\Requests\RespondToEstimateRequest;
 use App\Models\Estimate;
+use App\Models\Inquiry;
 use App\Notifications\Estimates\EstimateResponded;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +26,10 @@ class CustomerEstimateController extends Controller
         $estimate->load(['items.catalogCard', 'team.businessSettings']);
         $settings = $estimate->team->settings();
 
+        $inquiry = Inquiry::enabled() ? $this->inquiryForWaiver($estimate) : null;
+        $waiver = $inquiry?->waiver()->where('team_id', $estimate->team_id)->whereNull('customer_id')->first();
+        $canRequestWaiver = $inquiry !== null && $inquiry->service_waiver_id === null && ! $inquiry->matchingSignedWaivers()->exists();
+
         return Inertia::render('portal/estimate', [
             'shop' => [
                 'name' => $settings->company_name ?? $estimate->team->name,
@@ -30,8 +37,37 @@ class CustomerEstimateController extends Controller
             ],
             'estimate' => $this->estimatePayload($estimate),
             'canRespond' => $estimate->status === EstimateStatus::Sent && ! $estimate->isExpired(),
+            'waiverSigningUrl' => $waiver?->signingUrl(),
+            'waiverLinkExpired' => $waiver?->isExpired() ?? false,
+            'requestWaiverUrl' => $canRequestWaiver ? route('estimate.waiver', $estimate) : null,
             'respondUrl' => route('estimate.respond', $estimate),
         ]);
+    }
+
+    public function waiver(Estimate $estimate, PrepareInquiryWaiver $prepare): RedirectResponse
+    {
+        abort_if($estimate->published_at === null, 404);
+        $inquiry = $this->inquiryForWaiver($estimate);
+        if ($inquiry !== null && ($url = $prepare->handle($inquiry)?->signingUrl()) !== null) {
+            return redirect()->to($url);
+        }
+
+        return to_route('estimate.show', $estimate);
+    }
+
+    private function inquiryForWaiver(Estimate $estimate): ?Inquiry
+    {
+        if ($estimate->status !== EstimateStatus::Responded || ! $estimate->items->contains('decision', EstimateDecision::Approved)) {
+            return null;
+        }
+
+        $inquiry = $estimate->inquiry;
+        if ($inquiry === null || $inquiry->confirmed_at !== null || $inquiry->team_id !== $estimate->team_id
+            || $inquiry->email !== mb_strtolower(trim((string) $estimate->customer_email))) {
+            return null;
+        }
+
+        return $inquiry;
     }
 
     public function store(RespondToEstimateRequest $request, Estimate $estimate): RedirectResponse
@@ -68,6 +104,7 @@ class CustomerEstimateController extends Controller
                 'status' => EstimateStatus::Responded,
                 'responded_at' => now(),
                 'signer_name' => $request->validated('signer_name'),
+                'customer_email' => $request->validated('customer_email'),
                 'signer_ip' => $request->ip(),
                 'signer_user_agent' => mb_substr($request->userAgent() ?? '', 0, 2000),
                 'customer_note' => $request->validated('customer_note'),

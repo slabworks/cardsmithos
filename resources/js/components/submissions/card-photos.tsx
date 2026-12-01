@@ -25,6 +25,10 @@ export default function CardPhotos({
                 Internal reference photos. Click a photo to circle a dent, point
                 at it, or add a label. Customers cannot see these.
             </p>
+            <PhotoUpload
+                action={store.url([slug, submissionId, card.id])}
+                onUploadingChange={onUploadingChange}
+            />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {card.photos.map((photo) => (
                     <div
@@ -67,10 +71,6 @@ export default function CardPhotos({
                     </div>
                 ))}
             </div>
-            <PhotoUpload
-                action={store.url([slug, submissionId, card.id])}
-                onUploadingChange={onUploadingChange}
-            />
         </div>
     );
 }

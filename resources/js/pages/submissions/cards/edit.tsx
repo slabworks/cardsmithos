@@ -1,7 +1,13 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import InquiryDetails from '@/components/estimates/inquiry-details';
 import Heading from '@/components/heading';
+import {
+    SectionTabLabel,
+    sectionTabClassName,
+    sectionTabListClassName,
+} from '@/components/section-tabs';
 import { StatusBadge } from '@/components/status-badge';
 import CardCustomerFacingFields from '@/components/submissions/card-customer-facing-fields';
 import CardFormFields from '@/components/submissions/card-form-fields';
@@ -10,10 +16,12 @@ import CardTreatments from '@/components/submissions/card-treatments';
 import CardRepairSteps from '@/components/submissions/card-repair-steps';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { index, show } from '@/routes/submissions';
 import { edit, update } from '@/routes/submissions/cards';
 import type { Card, SubmissionWorkspaceProps } from '@/types';
+import type { EstimateInquiryDetails } from '@/types/estimate';
 
 type Props = Pick<
     SubmissionWorkspaceProps,
@@ -27,11 +35,40 @@ type Props = Pick<
     | 'customerCardStatuses'
     | 'customerPhotoKinds'
     | 'treatmentStages'
-> & { card: Card };
+> & { card: Card; inquiryDetails: EstimateInquiryDetails | null };
+
+const sections = [
+    { id: 'details', label: 'Details' },
+    { id: 'repair-steps', label: 'Repair steps' },
+    { id: 'treatments', label: 'Treatments' },
+    { id: 'photos', label: 'Photos' },
+] as const;
 
 export default function CardEdit(props: Props) {
     const { card, submission, shop } = props;
     const slug = useCurrentTeamSlug();
+    const source = usePage().props.inquiriesEnabled
+        ? props.inquiryDetails
+        : null;
+    const inquiryDetails =
+        source &&
+        (source.notes || source.issueLabels.length || source.photos.length)
+            ? source
+            : null;
+    const [section, setSection] =
+        useState<(typeof sections)[number]['id']>('details');
+    useEffect(() => {
+        function readSection() {
+            const hash = window.location.hash.slice(1);
+            setSection(
+                sections.find((item) => item.id === hash)?.id ?? 'details',
+            );
+        }
+        readSection();
+        window.addEventListener('hashchange', readSection);
+        return () => window.removeEventListener('hashchange', readSection);
+    }, [card.id]);
+
     const [now, setNow] = useState<number | null>(null);
     useEffect(() => {
         const tick = () => setNow(Date.now());
@@ -43,7 +80,7 @@ export default function CardEdit(props: Props) {
     return (
         <>
             <Head title={card.name} />
-            <div className="flex flex-col gap-6 p-4 md:p-6">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-2">
                         <Heading
@@ -55,7 +92,7 @@ export default function CardEdit(props: Props) {
                         </StatusBadge>
                     </div>
                     <Button variant="outline" asChild>
-                        <Link href={show([slug, submission.id])}>
+                        <Link href={show.url([slug, submission.id]) + '#cards'}>
                             <ArrowLeft /> Back to submission
                         </Link>
                     </Button>
@@ -63,23 +100,46 @@ export default function CardEdit(props: Props) {
 
                 <nav
                     aria-label="Card sections"
-                    className="flex flex-wrap gap-4 border-b pb-3 text-sm"
+                    className={cn(
+                        sectionTabListClassName,
+                        'justify-between sm:justify-start',
+                    )}
                 >
-                    <a href="#details" className="hover:underline">
-                        Details
-                    </a>
-                    <a href="#repair-steps" className="hover:underline">
-                        Repair steps
-                    </a>
-                    <a href="#treatments" className="hover:underline">
-                        Treatments
-                    </a>
-                    <a href="#photos" className="hover:underline">
-                        Photos
-                    </a>
+                    {sections.map(({ id, label }) => (
+                        <a
+                            key={id}
+                            href={`#${id}`}
+                            aria-current={
+                                section === id ? 'location' : undefined
+                            }
+                            className={sectionTabClassName(section === id)}
+                            onClick={(event) => {
+                                if (
+                                    event.metaKey ||
+                                    event.ctrlKey ||
+                                    event.shiftKey ||
+                                    event.altKey
+                                )
+                                    return;
+                                event.preventDefault();
+                                setSection(id);
+                                window.history.replaceState(
+                                    window.history.state,
+                                    '',
+                                    `#${id}`,
+                                );
+                            }}
+                        >
+                            <SectionTabLabel
+                                label={label}
+                                shortLabel={
+                                    id === 'repair-steps' ? 'Repair' : undefined
+                                }
+                            />
+                        </a>
+                    ))}
                 </nav>
-
-                {!submission.waiverSigned && (
+                {!submission.waiverSigned && section !== 'photos' && (
                     <Alert>
                         <AlertTitle>Waiting on the service waiver</AlertTitle>
                         <AlertDescription>
@@ -89,93 +149,95 @@ export default function CardEdit(props: Props) {
                     </Alert>
                 )}
 
-                <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                    <section
-                        id="details"
-                        aria-labelledby="card-details-title"
-                        className="min-w-0 scroll-mt-6 space-y-4 rounded-xl border p-4 md:p-6"
+                <section
+                    id="details"
+                    hidden={section !== 'details'}
+                    aria-labelledby="card-details-title"
+                    className="min-w-0 scroll-mt-6 space-y-4 rounded-xl border p-4 md:p-6"
+                >
+                    <h2
+                        id="card-details-title"
+                        className="text-lg font-semibold"
                     >
+                        Card details
+                    </h2>
+                    <Form
+                        {...update.form([slug, submission.id, card.id])}
+                        options={{ preserveScroll: true }}
+                        setDefaultsOnSuccess
+                        className="space-y-6"
+                    >
+                        {({ errors, processing, recentlySuccessful }) => (
+                            <>
+                                <CardFormFields
+                                    card={card}
+                                    errors={errors}
+                                    tcgs={props.tcgs}
+                                    catalogGames={props.catalogGames}
+                                    cardStatuses={props.cardStatuses}
+                                    cardConditions={props.cardConditions}
+                                    rateTypes={props.rateTypes}
+                                    waiverSigned={submission.waiverSigned}
+                                    shop={shop}
+                                />
+                                <CardCustomerFacingFields
+                                    card={card}
+                                    errors={errors}
+                                    customerCardStatuses={
+                                        props.customerCardStatuses
+                                    }
+                                />
+                                <div className="flex items-center gap-3">
+                                    <Button type="submit" disabled={processing}>
+                                        Save details
+                                    </Button>
+                                    {recentlySuccessful && (
+                                        <p
+                                            role="status"
+                                            className="text-muted-foreground text-sm"
+                                        >
+                                            Saved.
+                                        </p>
+                                    )}
+                                </div>
+                            </>
+                        )}
+                    </Form>
+                </section>
+                <section
+                    id="treatments"
+                    hidden={section !== 'treatments'}
+                    aria-labelledby="card-treatments-title"
+                    className="min-w-0 scroll-mt-6 space-y-4 rounded-xl border p-4 md:p-6"
+                >
+                    <div className="space-y-1">
                         <h2
-                            id="card-details-title"
+                            id="card-treatments-title"
                             className="text-lg font-semibold"
                         >
-                            Card details
+                            Treatments
                         </h2>
-                        <Form
-                            {...update.form([slug, submission.id, card.id])}
-                            options={{ preserveScroll: true }}
-                            setDefaultsOnSuccess
-                            className="space-y-6"
-                        >
-                            {({ errors, processing, recentlySuccessful }) => (
-                                <>
-                                    <CardFormFields
-                                        card={card}
-                                        errors={errors}
-                                        tcgs={props.tcgs}
-                                        catalogGames={props.catalogGames}
-                                        cardStatuses={props.cardStatuses}
-                                        cardConditions={props.cardConditions}
-                                        rateTypes={props.rateTypes}
-                                        waiverSigned={submission.waiverSigned}
-                                        shop={shop}
-                                    />
-                                    <CardCustomerFacingFields
-                                        card={card}
-                                        errors={errors}
-                                        customerCardStatuses={
-                                            props.customerCardStatuses
-                                        }
-                                    />
-                                    <div className="flex items-center gap-3">
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}
-                                        >
-                                            Save details
-                                        </Button>
-                                        {recentlySuccessful && (
-                                            <p
-                                                role="status"
-                                                className="text-muted-foreground text-sm"
-                                            >
-                                                Saved.
-                                            </p>
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </Form>
-                    </section>
-                    <section
-                        id="treatments"
-                        aria-labelledby="card-treatments-title"
-                        className="min-w-0 scroll-mt-6 space-y-4 rounded-xl border p-4 md:p-6"
-                    >
-                        <div className="space-y-1">
-                            <h2
-                                id="card-treatments-title"
-                                className="text-lg font-semibold"
-                            >
-                                Treatments
-                            </h2>
-                            <p className="text-muted-foreground text-sm">
-                                Track stages and reminders separately from
-                                billable work. Timers never finish a stage
-                                automatically.
-                            </p>
-                        </div>
-                        <CardTreatments
-                            card={card}
-                            submission={submission}
-                            stages={props.treatmentStages}
-                            now={now}
-                        />
-                    </section>
+                        <p className="text-muted-foreground text-sm">
+                            Track stages and reminders separately from billable
+                            work. Timers never finish a stage automatically.
+                        </p>
+                    </div>
+                    <CardTreatments
+                        card={card}
+                        submission={submission}
+                        stages={props.treatmentStages}
+                        now={now}
+                    />
+                </section>
+                <div hidden={section !== 'repair-steps'} className="space-y-4">
+                    {section === 'repair-steps' && inquiryDetails && (
+                        <InquiryDetails details={inquiryDetails} />
+                    )}
+                    <CardRepairSteps card={card} submission={submission} />
                 </div>
-                <CardRepairSteps card={card} submission={submission} />
                 <section
                     id="photos"
+                    hidden={section !== 'photos'}
                     aria-labelledby="card-photos-title"
                     className="min-w-0 scroll-mt-6 space-y-4 rounded-xl border p-4 md:p-6"
                 >
@@ -196,6 +258,7 @@ export default function CardEdit(props: Props) {
                         submissionId={submission.id}
                         card={card}
                         kinds={props.customerPhotoKinds}
+                        inquiryDetails={inquiryDetails}
                     />
                 </section>
             </div>

@@ -208,6 +208,7 @@ export type CardTreatment = {
 };
 
 export type Card = {
+    quotedFee?: string | null;
     id: number;
     catalog_card_id: number | null;
     name: string;
@@ -254,6 +255,7 @@ export type Shipment = Address & {
     directionLabel: string;
     amount: string;
     shipped_at: string | null;
+    hasShipped: boolean;
     carrier: string | null;
     carrierLabel: string | null;
     reference: string | null;
@@ -336,6 +338,7 @@ export type DashboardStats = {
 };
 
 export type SubmissionWorkspaceProps = WorkflowOptions & {
+    sourceEstimateId: number | null;
     submission: SubmissionSummary;
     customer: CustomerSummary;
     waiver: Waiver | null;

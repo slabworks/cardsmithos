@@ -3,12 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CardStatus;
+use App\Enums\Currency;
 use App\Enums\ExpenseCategory;
 use App\Enums\SubmissionStatus;
-use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Models\Card;
 use App\Models\Shipment;
-use App\Models\Submission;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use Carbon\CarbonImmutable;
@@ -18,8 +17,6 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    use PresentsShopResources;
-
     public function __invoke(Request $request, Team $current_team): Response
     {
         $email = strtolower($request->user()->email);
@@ -86,14 +83,6 @@ class DashboardController extends Controller
             '',
         );
 
-        $recentSubmissions = $current_team->submissions()
-            ->with(['customer.currentWaiver'])
-            ->withCount('cards')
-            ->latest()
-            ->limit(8)
-            ->get()
-            ->map(fn (Submission $submission) => $this->submissionSummary($submission));
-
         return Inertia::render('dashboard', [
             'pendingInvitations' => $pendingInvitations,
             'stats' => $stats,
@@ -103,7 +92,6 @@ class DashboardController extends Controller
                 'daysInMonth' => $daysInMonth,
                 'projectedTotal' => $projectedRevenue,
             ],
-            'recentSubmissions' => $recentSubmissions,
             'submissionProfit' => $this->submissionProfit(
                 $current_team,
                 $revenue['bySubmission'],
@@ -165,9 +153,9 @@ class DashboardController extends Controller
     private function monthlyRevenue(Team $team, CarbonImmutable $month, int $today): array
     {
         $nextMonth = $month->addMonth()->toDateString();
-        $payments = $team->payments()->toBase()
-            ->where(fn ($query) => $query->whereNull('submission_id')
-                ->orWhereIn('submission_id', $team->submissions()->select('id')))
+        $payments = $team->payments()
+            ->inCurrency($team, $team->businessSettings->currency ?? Currency::Usd)
+            ->toBase()
             ->where('paid_at', '>=', $month->toDateString())
             ->where('paid_at', '<', $nextMonth)
             ->select('submission_id')
@@ -211,11 +199,14 @@ class DashboardController extends Controller
             ->pluck('total', 'submission_id');
 
         $feesBySubmission = Card::query()
-            ->whereIntegerInRaw('submission_id', $submissionIds)
+            ->whereIntegerInRaw('cards.submission_id', $submissionIds)
+            ->join('submissions', 'submissions.id', '=', 'cards.submission_id')
+            ->leftJoin('estimates', 'estimates.id', '=', 'submissions.estimate_id')
             ->toBase()
-            ->selectRaw('submission_id, SUM(estimated_fee) as total')
-            ->groupBy('submission_id')
-            ->pluck('total', 'submission_id');
+            ->selectRaw('cards.submission_id, SUM(cards.estimated_fee) as total, MAX(estimates.tax_basis_points) as quoted_tax')
+            ->groupBy('cards.submission_id')
+            ->get()
+            ->keyBy('submission_id');
 
         $paidBySubmission = $team->payments()
             ->whereIntegerInRaw('submission_id', $submissionIds)
@@ -224,11 +215,13 @@ class DashboardController extends Controller
             ->groupBy('submission_id')
             ->pluck('total', 'submission_id');
 
-        $taxRate = (float) ($team->businessSettings->tax_rate ?? 0);
+        $shopTaxRate = (float) ($team->businessSettings->tax_rate ?? 0);
 
         $revenueInCents = [];
         foreach ($submissionPayments as $payment) {
-            $fees = (float) ($feesBySubmission[$payment->submission_id] ?? 0);
+            $quotedFees = $feesBySubmission->get($payment->submission_id);
+            $fees = (float) ($quotedFees->total ?? 0);
+            $taxRate = isset($quotedFees->quoted_tax) ? $quotedFees->quoted_tax / 100 : $shopTaxRate;
             $shipping = (float) ($shippingBySubmission[$payment->submission_id] ?? 0);
             $tax = round($fees * $taxRate / 100, 2);
             $bill = round($fees + $shipping + $tax, 2);

@@ -143,7 +143,7 @@ export default function Welcome() {
                                     </Button>
                                     <Button asChild>
                                         <Link href={register()}>
-                                            Start free trial
+                                            Sign up free
                                         </Link>
                                     </Button>
                                 </>
@@ -165,7 +165,7 @@ export default function Welcome() {
                             Customers, submissions, waivers, cards, payments,
                             shipping, invoices, and expenses. Everything a
                             repair shop needs to run a job from intake to return
-                            mail, without spreadsheets or DMs.
+                            mail.
                         </p>
                         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                             {auth.user ? (
@@ -178,7 +178,7 @@ export default function Welcome() {
                                 <>
                                     <Button size="lg" asChild>
                                         <Link href={register()}>
-                                            Start your 7-day free trial
+                                            Create your free shop
                                         </Link>
                                     </Button>
                                     <Button size="lg" variant="outline" asChild>
@@ -188,7 +188,7 @@ export default function Welcome() {
                             )}
                         </div>
                         <p className="text-muted-foreground mt-4 text-sm">
-                            No credit card required to start.
+                            Free forever for every shop.
                         </p>
                     </section>
 
@@ -265,34 +265,24 @@ export default function Welcome() {
                                 </div>
 
                                 <div className="bg-card rounded-xl border p-8">
-                                    <p className="text-muted-foreground text-sm font-medium">
-                                        One plan
-                                    </p>
-                                    <p className="mt-2 text-4xl font-semibold tracking-tight">
-                                        $29
-                                        <span className="text-muted-foreground text-base font-normal">
-                                            {' '}
-                                            USD / month per shop
-                                        </span>
-                                    </p>
+                                    <h2 className="text-4xl font-semibold tracking-tight">
+                                        Free forever
+                                    </h2>
                                     <ul className="text-muted-foreground mt-6 space-y-2 text-sm">
                                         <li>
                                             Unlimited customers and submissions
                                         </li>
                                         <li>Unlimited cards and photos</li>
                                         <li>
-                                            Digital waivers and PDF invoices
+                                            Unlimited waivers and PDF invoices
                                         </li>
                                         <li>Expense tracking</li>
                                         <li>Directory listing</li>
-                                        <li>
-                                            7-day free trial, no card required
-                                        </li>
                                     </ul>
                                     {!auth.user ? (
                                         <Button className="mt-8 w-full" asChild>
                                             <Link href={register()}>
-                                                Start free trial
+                                                Sign up free
                                             </Link>
                                         </Button>
                                     ) : null}

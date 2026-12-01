@@ -92,6 +92,27 @@ test('an invoice needs at least one valid line item', function () {
         ->assertSessionHasErrors(['items.0.description', 'items.0.quantity', 'items.0.unit_price']);
 });
 
+test('the downloaded invoice preserves the recorded hourly fee', function (int $seconds, float $currentRate, float $fee) {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    BusinessSettings::factory()->for($team)->hourly($currentRate)->create();
+    $submission = Submission::factory()->for($team)->create();
+    Card::factory()->for($submission)->hourly($seconds)->create(['estimated_fee' => $fee]);
+    $items = $this->actingAs($user)->get(route('submissions.invoice.create', [$team, $submission]))
+        ->assertOk()->inertiaProps('defaults.items');
+
+    Illuminate\Support\Facades\View::composer('invoices.pdf', function (View $view) use ($fee): void {
+        expect($view->getData()['total'])->toBe($fee);
+    });
+
+    $this->post(route('submissions.invoice.store', [$team, $submission]), ['items' => $items])
+        ->assertOk()
+        ->assertDownload();
+})->with([
+    'twenty minutes at sixty dollars per hour' => [1200, 60.0, 20.0],
+    'an hour recorded at sixty dollars before a rate increase' => [3600, 90.0, 60.0],
+]);
+
 test('an invoice cannot be built for another shop submission', function () {
     $user = User::factory()->create();
     $foreign = Submission::factory()->withSignedWaiver()->create();

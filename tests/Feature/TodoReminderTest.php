@@ -3,6 +3,23 @@
 use App\Models\Todo;
 use App\Models\User;
 use App\Notifications\Todos\TodoReminder;
+use Illuminate\Notifications\Events\NotificationSkipped;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+
+test('a queued to-do reminder is skipped when to-dos are hidden before mail delivery', function () {
+    config(['cardsmithos.todos.enabled' => false]);
+    Event::fake([NotificationSkipped::class]);
+    $author = User::factory()->create();
+    $todo = Todo::factory()->for($author->currentTeam)->create([
+        'user_id' => $author->id,
+        'remind_on' => '2026-09-28',
+    ]);
+
+    Notification::sendNow($author, new TodoReminder($todo), ['mail']);
+
+    Event::assertDispatched(NotificationSkipped::class);
+});
 
 test('the reminder email names the task, the due date, and the to-do list', function () {
     $user = User::factory()->create(['name' => 'Alex Chen']);

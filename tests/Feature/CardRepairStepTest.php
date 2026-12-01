@@ -38,3 +38,24 @@ test('repair steps validate descriptions and cannot cross cards or teams', funct
     $foreignCard = Card::factory()->for($foreign)->create();
     $this->post(route('submissions.cards.repair-steps.store', [$user->currentTeam, $foreign, $foreignCard]), ['description' => 'No'])->assertNotFound();
 });
+
+test('retrying a completed repair step preserves the time it was finished', function () {
+    $this->freezeSecond();
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    $card = Card::factory()->for($submission)->create();
+    $step = $card->repairSteps()->create(['description' => 'Repair the lifted edge']);
+    $url = route('submissions.cards.repair-steps.update', [$user->currentTeam, $submission, $card, $step]);
+    $finishedAt = now();
+
+    $this->actingAs($user)->patch($url, ['completed' => true])->assertRedirect();
+    $this->travel(10)->minutes();
+    $this->patch($url, ['completed' => true])->assertRedirect();
+
+    expect($step->refresh()->completed_at->equalTo($finishedAt))->toBeTrue();
+
+    $this->patch($url, ['completed' => false])->assertRedirect();
+    $this->patch($url, ['completed' => true])->assertRedirect();
+
+    expect($step->refresh()->completed_at->equalTo(now()))->toBeTrue();
+});

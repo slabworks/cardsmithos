@@ -7,6 +7,7 @@ use App\Enums\ReferralSource;
 use Database\Factories\CustomerFactory;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -75,6 +76,15 @@ class Customer extends Model
         'address_postal_code',
         'address_country',
     ];
+
+    /**
+     * @param  Builder<Customer>  $query
+     * @return Builder<Customer>
+     */
+    public function scopeMatchingEmail(Builder $query, string $email): Builder
+    {
+        return $query->whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim($email))]);
+    }
 
     /**
      * Encrypt contact columns that are still stored as plaintext.

@@ -3,7 +3,9 @@
 namespace App\Actions\Waivers;
 
 use App\Models\Customer;
+use App\Models\Inquiry;
 use App\Models\ServiceWaiver;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -20,6 +22,10 @@ class CreateCustomerFromWaiver
     public function handle(ServiceWaiver $waiver, User $creator): Customer
     {
         return DB::transaction(function () use ($waiver, $creator): Customer {
+            $contact = Inquiry::enabled() ? null : $waiver->pendingInquiryEmail();
+            if ($contact !== null) {
+                Team::query()->lockForUpdate()->findOrFail($waiver->team_id);
+            }
             $locked = ServiceWaiver::query()->lockForUpdate()->findOrFail($waiver->id);
 
             if ($locked->customer_id !== null) {
@@ -28,6 +34,11 @@ class CreateCustomerFromWaiver
 
             if (blank($locked->signer_name)) {
                 throw new LogicException('This waiver has no signer name to create a customer from.');
+            }
+
+            if ($contact !== null && Customer::query()->where('team_id', $locked->team_id)->matchingEmail($contact)
+                ->lockForUpdate()->first(['id']) !== null) {
+                throw new LogicException('Assign the existing customer with this email address.');
             }
 
             $customer = Customer::query()->create([

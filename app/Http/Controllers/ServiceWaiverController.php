@@ -11,6 +11,7 @@ use App\Http\Controllers\Concerns\PresentsShopResources;
 use App\Http\Requests\AssignServiceWaiverRequest;
 use App\Http\Requests\StoreServiceWaiverRequest;
 use App\Models\Customer;
+use App\Models\Inquiry;
 use App\Models\ServiceWaiver;
 use App\Models\Team;
 use App\Models\User;
@@ -100,16 +101,29 @@ class ServiceWaiverController extends Controller
         return to_route('waivers.show', ['current_team' => $current_team->slug, 'serviceWaiver' => $waiver]);
     }
 
-    public function show(Team $current_team, ServiceWaiver $serviceWaiver): Response
+    public function show(Request $request, Team $current_team, ServiceWaiver $serviceWaiver): Response
     {
         Gate::authorize('view', $serviceWaiver);
 
         $serviceWaiver->load('customer');
+        $inquiries = Inquiry::enabled() ? $current_team->inquiries()->where('service_waiver_id', $serviceWaiver->id)
+            ->latest('id')->get(['id', 'name', 'confirmed_at']) : collect();
+        $contact = ! Inquiry::enabled() && $serviceWaiver->customer_id === null ? $serviceWaiver->pendingInquiryEmail() : null;
+        $customers = $serviceWaiver->customer_id === null && $inquiries->whereNull('confirmed_at')->isEmpty()
+            ? $this->customerOptions($current_team, $contact) : [];
 
         return Inertia::render('waivers/show', [
             'waiver' => $this->waiverPayload($serviceWaiver),
+            'returnSubmissionId' => $serviceWaiver->customer_id !== null && $request->filled('submission')
+                ? $current_team->submissions()->where('customer_id', $serviceWaiver->customer_id)
+                    ->whereKey($request->integer('submission'))->value('id')
+                : null,
+            'inquiries' => $inquiries,
+            'estimates' => $current_team->estimates()->where('service_waiver_id', $serviceWaiver->id)
+                ->latest('id')->get(['id', 'status']),
             'cards' => $serviceWaiver->card_roster ?? [],
-            'customers' => $this->customerOptions($current_team),
+            'customers' => $customers,
+            'hasMatchingCustomer' => $contact !== null && $customers !== [],
             'canEmailShippingInstructions' => $this->canEmailShippingInstructions($current_team, $serviceWaiver),
         ]);
     }
@@ -160,6 +174,12 @@ class ServiceWaiverController extends Controller
     {
         Gate::authorize('update', $serviceWaiver);
         Gate::authorize('create', Customer::class);
+
+        if (Inquiry::enabled() && $serviceWaiver->inquiries()->whereNull('confirmed_at')->exists()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Confirm the customer on the linked repair inquiry.')]);
+
+            return back();
+        }
 
         $creator = $request->user();
 
@@ -218,9 +238,10 @@ class ServiceWaiverController extends Controller
     /**
      * @return list<array{id: int, name: string, hasSignedWaiver: bool}>
      */
-    private function customerOptions(Team $team): array
+    private function customerOptions(Team $team, ?string $email = null): array
     {
         return array_values($team->customers()
+            ->when($email !== null, fn ($query) => $query->matchingEmail($email))
             ->with('currentWaiver')
             ->orderBy('name')
             ->get()

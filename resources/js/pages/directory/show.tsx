@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, MapPin } from 'lucide-react';
 import Heading from '@/components/heading';
 import { ShopContactList, shopLocation } from '@/components/shop-profile-card';
@@ -19,6 +19,7 @@ type Props = {
 
 export default function DirectoryShow({ shop }: Props) {
     const location = shopLocation(shop);
+    const { inquiriesEnabled } = usePage().props;
 
     return (
         <>
@@ -58,11 +59,13 @@ export default function DirectoryShow({ shop }: Props) {
                         </CardHeader>
                         <CardContent>
                             <ShopContactList shop={shop} />
-                            <Button asChild className="mt-4 w-full">
-                                <Link href={createInquiry(shop.slug)}>
-                                    Start an inquiry
-                                </Link>
-                            </Button>
+                            {inquiriesEnabled && (
+                                <Button asChild className="mt-4 w-full">
+                                    <Link href={createInquiry(shop.slug)}>
+                                        Start an inquiry
+                                    </Link>
+                                </Button>
+                            )}
                         </CardContent>
                     </CardPanel>
                 </div>

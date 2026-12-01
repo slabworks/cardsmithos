@@ -1,4 +1,7 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
+import { ArrowRight, Copy } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import FormField from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import {
@@ -8,34 +11,111 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
+import { show as showEstimate } from '@/routes/estimates';
 import { update } from '@/routes/submissions';
-import { create as createWaiver, show as showWaiver } from '@/routes/waivers';
+import { store as issueWaiver } from '@/routes/submissions/waiver';
+import { show as showWaiver } from '@/routes/waivers';
 import type { SubmissionWorkspaceProps } from '@/types';
 
 type Props = Pick<
     SubmissionWorkspaceProps,
-    'submission' | 'customer' | 'waiver' | 'customers'
+    'submission' | 'customer' | 'waiver' | 'customers' | 'sourceEstimateId'
 >;
 
 export default function SubmissionDetails({
     submission,
     customer,
     waiver,
-    customers = [],
+    customers,
+    sourceEstimateId,
 }: Props) {
     const slug = useCurrentTeamSlug();
     const ids: [string, number] = [slug, submission.id];
     const waiverSigned = submission.waiverSigned;
+    const signingUrl = waiver?.signingUrl;
+    const [loadingCustomers, setLoadingCustomers] = useState(false);
 
     return (
         <div className="grid gap-6 lg:grid-cols-3">
+            <div className="flex flex-col gap-6">
+                <CardPanel>
+                    <CardHeader>
+                        <CardTitle>Service waiver</CardTitle>
+                        <CardDescription>
+                            {waiverSigned && waiver
+                                ? `Covered by waiver signed ${formatDate(waiver.signedAt)} by ${waiver.signerName}`
+                                : waiver?.isExpired
+                                  ? 'The signing link has expired. Open the waiver to renew it.'
+                                  : waiver
+                                    ? 'Waiting for the customer to sign. Share the signing link with the customer.'
+                                    : 'Issue a waiver before starting repair work.'}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-wrap gap-2">
+                        {signingUrl && (
+                            <Button
+                                size="sm"
+                                onClick={async () => {
+                                    try {
+                                        await navigator.clipboard.writeText(
+                                            signingUrl,
+                                        );
+                                        toast.success(
+                                            'Waiver signing link copied.',
+                                        );
+                                    } catch {
+                                        toast.error(
+                                            'Could not copy the signing link.',
+                                        );
+                                    }
+                                }}
+                            >
+                                <Copy /> Copy signing link
+                            </Button>
+                        )}
+                        {waiver ? (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link
+                                    href={showWaiver([slug, waiver.id], {
+                                        query: { submission: submission.id },
+                                    })}
+                                >
+                                    {waiverSigned
+                                        ? 'View signed waiver'
+                                        : 'Open waiver'}
+                                </Link>
+                            </Button>
+                        ) : (
+                            <Form
+                                {...issueWaiver.form(ids)}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <Button size="sm" disabled={processing}>
+                                        Issue waiver
+                                    </Button>
+                                )}
+                            </Form>
+                        )}
+                    </CardContent>
+                </CardPanel>
+                {sourceEstimateId && (
+                    <Button asChild variant="outline">
+                        <Link href={showEstimate([slug, sourceEstimateId])}>
+                            View source estimate #{sourceEstimateId}{' '}
+                            <ArrowRight />
+                        </Link>
+                    </Button>
+                )}
+            </div>
             <CardPanel className="lg:col-span-2">
                 <CardHeader>
-                    <CardTitle>Details</CardTitle>
+                    <CardTitle>Customer and intake notes</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Form
@@ -50,32 +130,55 @@ export default function SubmissionDetails({
                                     label="Customer"
                                     error={errors.customer_id}
                                 >
-                                    <NativeSelect
-                                        id="customer_id"
-                                        name="customer_id"
-                                        defaultValue={String(customer.id)}
-                                        disabled={customers.length === 0}
-                                        className={
-                                            customers.length === 0
-                                                ? 'animate-pulse'
-                                                : undefined
-                                        }
-                                    >
-                                        {customers.length === 0 ? (
-                                            <option value={customer.id}>
-                                                {customer.name}
-                                            </option>
-                                        ) : (
-                                            customers.map((option) => (
+                                    {sourceEstimateId === null && customers ? (
+                                        <NativeSelect
+                                            id="customer_id"
+                                            name="customer_id"
+                                            defaultValue={String(customer.id)}
+                                        >
+                                            {customers.map((option) => (
                                                 <option
                                                     key={option.id}
                                                     value={option.id}
                                                 >
                                                     {option.name}
                                                 </option>
-                                            ))
-                                        )}
-                                    </NativeSelect>
+                                            ))}
+                                        </NativeSelect>
+                                    ) : (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <Input
+                                                id="customer_id"
+                                                className="min-w-32 flex-1"
+                                                value={customer.name}
+                                                readOnly
+                                            />
+                                            {sourceEstimateId === null && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={loadingCustomers}
+                                                    onClick={() => {
+                                                        setLoadingCustomers(
+                                                            true,
+                                                        );
+                                                        router.reload({
+                                                            only: ['customers'],
+                                                            onFinish: () =>
+                                                                setLoadingCustomers(
+                                                                    false,
+                                                                ),
+                                                        });
+                                                    }}
+                                                >
+                                                    {loadingCustomers
+                                                        ? 'Loading…'
+                                                        : 'Change customer'}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    )}
                                 </FormField>
                                 <FormField
                                     id="notes"
@@ -96,7 +199,7 @@ export default function SubmissionDetails({
                                         size="sm"
                                         disabled={processing}
                                     >
-                                        Save
+                                        Save intake details
                                     </Button>
                                     {recentlySuccessful ? (
                                         <span className="text-muted-foreground text-sm">
@@ -109,40 +212,6 @@ export default function SubmissionDetails({
                     </Form>
                 </CardContent>
             </CardPanel>
-
-            <div className="flex flex-col gap-6">
-                <CardPanel>
-                    <CardHeader>
-                        <CardTitle>Service waiver</CardTitle>
-                        <CardDescription>
-                            {waiverSigned && waiver
-                                ? `Covered by waiver signed ${formatDate(waiver.signedAt)} by ${waiver.signerName}`
-                                : 'Customer has no signed waiver.'}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                        {waiverSigned && waiver ? (
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={showWaiver([slug, waiver.id])}>
-                                    View waiver
-                                </Link>
-                            </Button>
-                        ) : (
-                            <Button variant="outline" size="sm" asChild>
-                                <Link
-                                    href={createWaiver(slug, {
-                                        query: {
-                                            customer: customer.id,
-                                        },
-                                    })}
-                                >
-                                    Issue waiver
-                                </Link>
-                            </Button>
-                        )}
-                    </CardContent>
-                </CardPanel>
-            </div>
         </div>
     );
 }

@@ -19,6 +19,12 @@ class SendTodoReminders extends Command
      */
     public function handle(): int
     {
+        if (! Todo::enabled()) {
+            $this->info('To-do reminders are paused.');
+
+            return self::SUCCESS;
+        }
+
         Todo::query()
             ->whereNull('completed_at')
             ->whereNull('reminder_sent_at')

@@ -11,10 +11,11 @@ import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDate } from '@/lib/format';
 import { show as customerShow } from '@/routes/customers';
 import { show as estimateShow } from '@/routes/estimates';
+import { store as prepareWaiver } from '@/routes/inquiries/waiver';
 import { confirm, index } from '@/routes/inquiries';
 import { store as createInquiryEstimate } from '@/routes/inquiries/estimates';
 import InputError from '@/components/input-error';
-import { show as waiverShow } from '@/routes/waivers';
+import { show as waiverShow, renew as renewWaiver } from '@/routes/waivers';
 
 type Props = {
     inquiry: {
@@ -23,6 +24,8 @@ type Props = {
         email: string;
         confirmed: boolean;
         waiverId: number | null;
+        waiverSigningUrl: string | null;
+        waiverLinkExpired: boolean;
         customer: { id: number; name: string } | null;
         cards: {
             name: string;
@@ -57,14 +60,22 @@ export default function InquiryShow({
 }: Props) {
     const slug = useCurrentTeamSlug();
     const [copiedText, copy] = useClipboard();
-    const [waiverId, setWaiverId] = useState('');
+    const [waiverId, setWaiverId] = useState(
+        waivers
+            .find((waiver) => waiver.id === inquiry.waiverId)
+            ?.id.toString() ??
+            (waivers.length === 1 ? String(waivers[0].id) : ''),
+    );
+    const latestQuote = estimates.find(
+        (estimate) => estimate.inquiry_id === inquiry.id,
+    );
     const selectedWaiver = waivers.find(
         (waiver) => String(waiver.id) === waiverId,
     );
     return (
         <>
             <Head title={`Inquiry from ${inquiry.name}`} />
-            <div className="space-y-6 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
                 <Link href={index(slug)} className="text-sm underline">
                     All inquiries
                 </Link>
@@ -92,33 +103,55 @@ export default function InquiryShow({
                     </Button>
                 </div>
                 <section className="space-y-4 rounded-xl border p-5">
-                    <h2 className="text-lg font-semibold">Estimates</h2>
+                    <h2 className="text-lg font-semibold">Quote the repair</h2>
                     <p className="text-muted-foreground text-sm">
-                        Create a draft with these cards, damage selections,
-                        notes, and photos. You can quote before the waiver is
-                        signed; a signed waiver is still required before repair
-                        work.
+                        Price the cards below and send the estimate for
+                        approval. Open a responded estimate to start intake with
+                        the approved cards.
                     </p>
-                    <Form {...createInquiryEstimate.form([slug, inquiry.id])}>
-                        {({ processing, errors }) => (
-                            <div className="space-y-2">
-                                <Button disabled={processing}>
-                                    {processing
-                                        ? 'Opening estimate…'
-                                        : estimates.some(
-                                                (estimate) =>
-                                                    estimate.status ===
-                                                        'draft' &&
-                                                    estimate.inquiry_id ===
-                                                        inquiry.id,
-                                            )
-                                          ? 'Open draft estimate'
-                                          : 'Create estimate'}
-                                </Button>
-                                <InputError message={errors.estimate} />
-                            </div>
-                        )}
-                    </Form>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {latestQuote ? (
+                            <Button asChild>
+                                <Link
+                                    href={estimateShow([slug, latestQuote.id])}
+                                >
+                                    {latestQuote.status === 'draft'
+                                        ? 'Continue draft'
+                                        : latestQuote.status === 'responded'
+                                          ? 'Review decision and continue intake'
+                                          : 'View sent estimate'}
+                                </Link>
+                            </Button>
+                        ) : null}
+                        {latestQuote?.status !== 'draft' ? (
+                            <Form
+                                {...createInquiryEstimate.form([
+                                    slug,
+                                    inquiry.id,
+                                ])}
+                            >
+                                {({ processing, errors }) => (
+                                    <div className="space-y-2">
+                                        <Button
+                                            variant={
+                                                latestQuote
+                                                    ? 'outline'
+                                                    : 'default'
+                                            }
+                                            disabled={processing}
+                                        >
+                                            {processing
+                                                ? 'Opening estimate…'
+                                                : latestQuote
+                                                  ? 'Create revised estimate'
+                                                  : 'Create estimate'}
+                                        </Button>
+                                        <InputError message={errors.estimate} />
+                                    </div>
+                                )}
+                            </Form>
+                        ) : null}
+                    </div>
                     {estimates.length ? (
                         <div className="flex flex-wrap gap-3">
                             {estimates.map((estimate) => (
@@ -133,8 +166,13 @@ export default function InquiryShow({
                         </div>
                     ) : null}
                 </section>
-                <section className="space-y-4 rounded-xl border p-5">
-                    <h2 className="text-lg font-semibold">Connected records</h2>
+                <section
+                    id="intake-waiver"
+                    className="scroll-mt-6 space-y-4 rounded-xl border p-5"
+                >
+                    <h2 className="text-lg font-semibold">
+                        Confirm the waiver and customer
+                    </h2>
                     {inquiry.confirmed ? (
                         <div className="flex flex-wrap gap-4">
                             {inquiry.customer ? (
@@ -253,10 +291,84 @@ export default function InquiryShow({
                             )}
                         </Form>
                     ) : (
-                        <p className="text-muted-foreground text-sm">
-                            No signed waivers match this email yet. Matching
-                            waivers will appear here after the customer signs.
-                        </p>
+                        <div className="space-y-3">
+                            <p className="text-muted-foreground text-sm">
+                                {inquiry.waiverLinkExpired
+                                    ? 'The signing link has expired. Renew it to let the customer continue from their estimate.'
+                                    : inquiry.waiverId
+                                      ? 'Once the customer signs with their inquiry email, confirm the signature here to continue intake.'
+                                      : 'Prepare a signing link for this customer. The link will also appear on their estimate after they approve a repair.'}
+                            </p>
+                            {inquiry.waiverId ? (
+                                <div className="flex flex-wrap gap-2">
+                                    {inquiry.waiverLinkExpired ? (
+                                        <Form
+                                            {...renewWaiver.form([
+                                                slug,
+                                                inquiry.waiverId,
+                                            ])}
+                                            options={{ preserveScroll: true }}
+                                        >
+                                            {({ processing }) => (
+                                                <Button disabled={processing}>
+                                                    Renew signing link
+                                                </Button>
+                                            )}
+                                        </Form>
+                                    ) : null}
+                                    {inquiry.waiverSigningUrl ? (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={async () => {
+                                                if (
+                                                    !(await copy(
+                                                        inquiry.waiverSigningUrl!,
+                                                    ))
+                                                )
+                                                    toast.error(
+                                                        'Could not copy the link. Open the waiver to copy it manually.',
+                                                    );
+                                            }}
+                                        >
+                                            {copiedText ===
+                                            inquiry.waiverSigningUrl ? (
+                                                <Check />
+                                            ) : (
+                                                <Copy />
+                                            )}
+                                            {copiedText ===
+                                            inquiry.waiverSigningUrl
+                                                ? 'Copied'
+                                                : 'Copy signing link'}
+                                        </Button>
+                                    ) : null}
+                                    <Button variant="outline" asChild>
+                                        <Link
+                                            href={waiverShow([
+                                                slug,
+                                                inquiry.waiverId,
+                                            ])}
+                                        >
+                                            Manage waiver
+                                        </Link>
+                                    </Button>
+                                </div>
+                            ) : (
+                                <Form
+                                    {...prepareWaiver.form([slug, inquiry.id])}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            Prepare waiver link
+                                        </Button>
+                                    )}
+                                </Form>
+                            )}
+                        </div>
                     )}
                 </section>
                 <section className="space-y-4">
