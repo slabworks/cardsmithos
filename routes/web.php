@@ -106,6 +106,8 @@ Route::prefix('{current_team}')
 
         Route::get('shop', [BusinessSettingsController::class, 'edit'])->name('shop.edit');
         Route::patch('shop', [BusinessSettingsController::class, 'update'])->name('shop.update');
+        Route::get('shop/waiver', [BusinessSettingsController::class, 'editWaiver'])->name('shop.waiver.edit');
+        Route::patch('shop/waiver', [BusinessSettingsController::class, 'updateWaiver'])->name('shop.waiver.update');
         Route::get('shop/mailing-address', [BusinessSettingsController::class, 'editMailingAddress'])
             ->middleware(RequirePassword::class)
             ->name('shop.mailing-address.edit');

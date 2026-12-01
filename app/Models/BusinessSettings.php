@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $country
  * @property string|null $location_name
  * @property string|null $mailing_address
+ * @property string|null $waiver_agreement_text
  * @property bool $is_listed_in_directory
  * @property bool $sends_shipping_instructions_on_sign
  * @property Carbon|null $created_at
@@ -49,6 +50,7 @@ use Illuminate\Support\Carbon;
     'country',
     'location_name',
     'mailing_address',
+    'waiver_agreement_text',
     'is_listed_in_directory',
     'sends_shipping_instructions_on_sign',
 ])]

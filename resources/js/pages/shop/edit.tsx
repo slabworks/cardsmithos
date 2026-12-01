@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { edit as editMailingAddress } from '@/routes/shop/mailing-address';
+import { edit as editWaiver } from '@/routes/shop/waiver';
 import { edit, update } from '@/routes/shop';
 import type { Option, ShopSettings } from '@/types';
 
@@ -28,10 +29,15 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
             <Head title="Shop profile" />
 
             <div className="flex flex-col gap-6 p-4 md:p-6">
-                <Heading
-                    title="Shop profile"
-                    description="Your rates, currency, tax, and how your shop appears in the public directory."
-                />
+                <div className="flex max-w-2xl flex-wrap items-start justify-between gap-4">
+                    <Heading
+                        title="Shop profile"
+                        description="Your rates, currency, tax, and how your shop appears in the public directory."
+                    />
+                    <Button variant="outline" asChild>
+                        <Link href={editWaiver(slug)}>Edit Waiver</Link>
+                    </Button>
+                </div>
 
                 <Form
                     {...update.form(slug)}

@@ -62,7 +62,7 @@ class WaiverController extends Controller
                 'signedAt' => $serviceWaiver->signed_at?->toISOString(),
                 'signerName' => $serviceWaiver->signer_name,
                 'shippingInstructionsSent' => $serviceWaiver->shipping_instructions_sent_at !== null,
-                'agreementText' => $serviceWaiver->agreement_text ?? config('cardsmithos.waiver.agreement_text'),
+                'agreementText' => $serviceWaiver->agreementText(),
             ],
             'shop' => [
                 'name' => $settings->company_name ?? $serviceWaiver->team->name,
@@ -123,7 +123,7 @@ class WaiverController extends Controller
                 'signer_email' => $request->validated('signer_email'),
                 'signer_ip' => $request->ip(),
                 'signer_user_agent' => substr((string) $request->userAgent(), 0, 1000),
-                'agreement_text' => config('cardsmithos.waiver.agreement_text'),
+                'agreement_text' => $serviceWaiver->agreementText(),
             ]);
 
             return $serviceWaiver;
