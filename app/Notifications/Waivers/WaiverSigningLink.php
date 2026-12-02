@@ -55,7 +55,7 @@ class WaiverSigningLink extends Notification implements ShouldQueue
         return ShopMail::message($shop, $replyTo)
             ->subject('Please sign your service waiver for '.$shopName)
             ->greeting('Hi '.($this->estimate->signer_name ?: $this->estimate->customer_name).',')
-            ->line('You approved repairs on estimate #'.$this->estimate->id.'. Please review and sign the service waiver so '.$shopName.' can start your submission.')
+            ->line('You approved repairs on estimate #'.$this->estimate->team_number.'. Please review and sign the service waiver so '.$shopName.' can start your submission.')
             ->action('Sign service waiver', $this->waiver->signedUrlFor('waiver.show'))
             ->line('This link expires on '.$this->waiver->expires_at->toFormattedDateString().'.')
             ->salutation($shopName);

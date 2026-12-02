@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\BindsToActiveShop;
+use App\Concerns\HasTeamNumber;
 use App\Enums\Currency;
 use App\Enums\EstimateDecision;
 use App\Enums\EstimateStatus;
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property int|null $service_waiver_id
@@ -76,6 +78,8 @@ class Estimate extends Model
 
     /** @use HasFactory<EstimateFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     public const string TERMS = 'I confirm the cards and prices I approved. A price change requires my approval. No payment is taken when I approve. Return shipping is quoted separately. Repair outcomes and grading results are not guaranteed.';
 

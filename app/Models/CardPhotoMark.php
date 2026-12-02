@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use App\Enums\CardPhotoMarkType;
 use Carbon\CarbonImmutable;
 use Database\Factories\CardPhotoMarkFactory;
@@ -25,10 +26,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Media $media
+ * @property int $team_id
+ * @property int $team_number
  */
 #[Fillable(['media_id', 'type', 'label', 'geometry', 'completed_at'])]
 class CardPhotoMark extends Model
 {
+    use HasTeamNumber;
+
+    protected function numberingTeamId(): int
+    {
+        return $this->media->team_id;
+    }
+
     /** @use HasFactory<CardPhotoMarkFactory> */
     use HasFactory;
 

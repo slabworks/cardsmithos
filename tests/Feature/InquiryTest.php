@@ -180,7 +180,9 @@ test('inquiry review only exposes matching records in the current shop', functio
 
 test('cross-shop inquiries and waivers cannot be accessed or linked', function () {
     $user = User::factory()->create();
-    $otherInquiry = Inquiry::factory()->create();
+    $otherShop = User::factory()->create()->currentTeam;
+    Inquiry::factory()->for($otherShop)->create();
+    $otherInquiry = Inquiry::factory()->for($otherShop)->create();
     $inquiry = Inquiry::factory()->for($user->currentTeam)->create();
     $waiver = ServiceWaiver::factory()->signed()->create(['signer_email' => $inquiry->email]);
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use App\Enums\CustomerPlatform;
 use App\Enums\ReferralSource;
 use Database\Factories\CustomerFactory;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property int|null $user_id
@@ -62,6 +64,8 @@ class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     /**
      * Phone and address stay readable in PHP, and are omitted from JSON serialization.

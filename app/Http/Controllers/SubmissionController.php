@@ -47,7 +47,7 @@ class SubmissionController extends Controller
             ->when(SubmissionStatus::tryFrom($status), fn ($query, $selected) => $query->where('status', $selected))
             ->when($search !== '', fn ($query) => $query->where(function (Builder $match) use ($search): void {
                 if (preg_match('/^#([0-9]+)$/D', $search, $number)) {
-                    $match->whereKey((int) $number[1]);
+                    $match->where('team_number', (int) $number[1]);
 
                     return;
                 }
@@ -59,7 +59,7 @@ class SubmissionController extends Controller
                     ->orWhereHas('shipments', fn ($shipment) => $shipment->whereLike('tracking_number', $like));
 
                 if (ctype_digit($search)) {
-                    $match->orWhere('submissions.id', (int) $search);
+                    $match->orWhere('submissions.team_number', (int) $search);
                 }
             }))
             ->latest()
@@ -136,7 +136,7 @@ class SubmissionController extends Controller
         return Inertia::render('submissions/show', [
             'submission' => $this->submissionSummary($submission),
             'customer' => $this->customerSummary($submission->customer),
-            'sourceEstimateId' => $submission->sourceEstimate()?->id,
+            'sourceEstimateId' => $submission->sourceEstimate()?->team_number,
             'waiver' => fn () => $this->waiverPayload($submission->customer->currentWaiver
                 ?? $current_team->serviceWaivers()->where('customer_id', $submission->customer_id)->orderByDesc('expires_at')->orderByDesc('id')->first()),
             'cards' => $submission->cards->map(fn (Card $card) => $this->cardPayload($card))->values(),
@@ -197,9 +197,9 @@ class SubmissionController extends Controller
     private function customerOptions(Team $team, ?string $search = null, ?int $customerId = null): array
     {
         return array_values($team->customers()
-            ->select(['id', 'name', 'email'])
+            ->select(['id', 'team_number', 'name', 'email'])
             ->withExists(['serviceWaivers as has_signed_waiver' => fn (Builder $waivers) => $waivers->whereNotNull('signed_at')])
-            ->when($customerId !== null, fn ($query) => $query->whereKey($customerId))
+            ->when($customerId !== null, fn ($query) => $query->where('team_number', $customerId))
             ->when($search !== null, fn ($query) => $query->limit(10))
             ->when($search !== null && $search !== '', fn ($query) => $query->where(fn ($customer) => $customer
                 ->whereLike('name', "%{$search}%")->orWhereLike('email', "%{$search}%")->orWhereLike('handle', "%{$search}%")))
@@ -207,7 +207,7 @@ class SubmissionController extends Controller
             ->orderBy('id')
             ->get()
             ->map(fn (Customer $customer) => [
-                'id' => $customer->id,
+                'id' => $customer->team_number,
                 'name' => $customer->name,
                 'email' => $customer->email,
                 'hasSignedWaiver' => (bool) $customer->getAttribute('has_signed_waiver'),

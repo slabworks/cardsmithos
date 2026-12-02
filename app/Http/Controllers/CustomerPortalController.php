@@ -39,7 +39,7 @@ class CustomerPortalController extends Controller
                 'name' => $submission->customer->name,
             ],
             'submission' => [
-                'id' => $submission->id,
+                'id' => $submission->team_number,
                 'status' => $submission->status->value,
                 'statusLabel' => $submission->status->label(),
                 'statusColor' => $submission->status->color(),
@@ -50,9 +50,9 @@ class CustomerPortalController extends Controller
                 ->where('shipped_at', '<', today()->addDay()->toDateString())
                 ->orderByDesc('shipped_at')
                 ->orderByDesc('id')
-                ->get(['id', 'shipped_at', 'carrier', 'tracking_number'])
+                ->get(['id', 'team_number', 'shipped_at', 'carrier', 'tracking_number'])
                 ->map(fn (Shipment $shipment) => [
-                    'id' => $shipment->id,
+                    'id' => $shipment->team_number,
                     'shippedOn' => $shipment->shipped_at?->toDateString(),
                     'carrier' => $shipment->carrier?->label(),
                     'trackingNumber' => $shipment->tracking_number,

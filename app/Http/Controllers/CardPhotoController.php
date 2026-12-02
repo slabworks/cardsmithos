@@ -5,13 +5,13 @@ namespace App\Http\Controllers;
 use App\Actions\Submissions\StoreCardPhotos;
 use App\Http\Requests\StoreCardPhotoRequest;
 use App\Models\Card;
+use App\Models\Media;
 use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class CardPhotoController extends Controller
 {

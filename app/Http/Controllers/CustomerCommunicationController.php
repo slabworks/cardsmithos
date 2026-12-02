@@ -24,9 +24,9 @@ class CustomerCommunicationController extends Controller
         Gate::authorize('view', $customer);
 
         return Inertia::render('customers/communications', [
-            'customer' => $customer->only(['id', 'name', 'email']),
+            'customer' => ['id' => $customer->team_number, ...$customer->only(['name', 'email'])],
             'submissions' => $customer->submissions()->with(['cards', 'shipments', 'payments', 'estimate:id,team_id,currency,tax_basis_points'])->latest()->get()->map(fn (Submission $submission) => [
-                'id' => $submission->id,
+                'id' => $submission->team_number,
                 'status' => $submission->status->label(),
                 'invoice' => $this->invoiceTotals($submission, $current_team),
                 'createdAt' => $submission->created_at?->toISOString(),
@@ -76,7 +76,7 @@ class CustomerCommunicationController extends Controller
         $money = fn (float $amount): string => $totals['currency'].' '.number_format($amount, 2);
 
         return [
-            __('Estimated invoice for submission #:id. These amounts are estimates and may change.', ['id' => $submission->id]),
+            __('Estimated invoice for submission #:id. These amounts are estimates and may change.', ['id' => $submission->team_number]),
             'Card fees: '.$money($totals['fees']),
             'Additional fees: '.$money($additionalFees),
             'Recorded shipping: '.$money($totals['shipping']),

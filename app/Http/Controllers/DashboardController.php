@@ -119,11 +119,11 @@ class DashboardController extends Controller
             ->whereIntegerInRaw('submissions.id', array_keys($recent))
             ->toBase()
             ->orderByDesc('submissions.id')
-            ->get(['submissions.id', 'customers.name']);
+            ->get(['submissions.id', 'submissions.team_number', 'customers.name']);
 
         $rows = [];
         foreach ($submissions as $index => $submission) {
-            if (! is_numeric($submission->id) || ! is_string($submission->name)) {
+            if (! is_numeric($submission->id) || ! is_numeric($submission->team_number) || ! is_string($submission->name)) {
                 continue;
             }
             $submissionId = (int) $submission->id;
@@ -131,7 +131,7 @@ class DashboardController extends Controller
             $allocatedExpenses = $share + ($index < $remainder ? 1 : 0);
             $profit = $revenue - $allocatedExpenses;
             $rows[] = [
-                'id' => $submissionId,
+                'id' => (int) $submission->team_number,
                 'customerName' => $submission->name,
                 'revenue' => number_format($revenue / 100, 2, '.', ''),
                 'expenses' => number_format($allocatedExpenses / 100, 2, '.', ''),

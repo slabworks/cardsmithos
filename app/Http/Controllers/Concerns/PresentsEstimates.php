@@ -20,8 +20,8 @@ trait PresentsEstimates
         $photos = $inquiry?->getMedia(Inquiry::PHOTOS_COLLECTION)->keyBy('id');
 
         return [
-            'id' => $estimate->id,
-            'inquiryId' => $inquiry?->id,
+            'id' => $estimate->team_number,
+            'inquiryId' => $inquiry?->team_number,
             'status' => $estimate->status->value,
             'statusLabel' => $estimate->status->label(),
             'currency' => $estimate->currency->value,

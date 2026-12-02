@@ -78,7 +78,9 @@ test('card edit pages require authentication and the correct shop and submission
     $this->actingAs($user)->get(route('submissions.cards.edit', [$user->currentTeam, $otherSubmission, $card]))->assertNotFound();
     $foreignSubmission = Submission::factory()->create();
     $foreignCard = Card::factory()->for($foreignSubmission)->create();
-    $this->get(route('submissions.cards.edit', [$user->currentTeam, $foreignSubmission, $foreignCard]))->assertNotFound();
+    $this->get(route('submissions.cards.edit', [$user->currentTeam, $foreignSubmission, $foreignCard]))
+        ->assertInertia(fn (Assert $page) => $page->where('card.name', $card->name));
+    $this->get(route('submissions.cards.edit', [$foreignSubmission->team, $foreignSubmission, $foreignCard]))->assertForbidden();
 });
 
 test('staff see the original damage report for the exact quoted card without publishing it to the submission portal', function () {

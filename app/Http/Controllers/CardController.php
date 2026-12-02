@@ -48,8 +48,8 @@ class CardController extends Controller
             ->when($filters['customer'] !== '', fn ($query) => $query->where('customers.name', 'like', '%'.$filters['customer'].'%'))
             ->when($filters['status'] !== '', fn ($query) => $query->where('cards.status', $filters['status']))
             ->select([
-                'cards.id', 'cards.name', 'cards.tcg', 'cards.collector_number', 'cards.status',
-                'cards.submission_id', 'cards.catalog_card_id', 'customers.id as customer_id', 'customers.name as customer_name',
+                'cards.id', 'cards.team_number', 'cards.name', 'cards.tcg', 'cards.collector_number', 'cards.status',
+                'submissions.team_number as submission_number', 'cards.catalog_card_id', 'customers.team_number as customer_number', 'customers.name as customer_name',
             ])
             ->with('catalogCard:id,image_path')
             ->latest('cards.id')
@@ -57,7 +57,7 @@ class CardController extends Controller
             ->withQueryString()
             ->through(function (Card $card): array {
                 return [
-                    'id' => $card->id,
+                    'id' => $card->team_number,
                     'name' => $card->name,
                     'tcgLabel' => $card->tcg->label(),
                     'collector_number' => $card->collector_number,
@@ -65,10 +65,10 @@ class CardController extends Controller
                     'statusColor' => $card->status->color(),
                     'imageUrl' => $card->catalogCard?->imageUrl(),
                     'customer' => [
-                        'id' => $card->getAttribute('customer_id'),
+                        'id' => $card->getAttribute('customer_number'),
                         'name' => $card->getAttribute('customer_name'),
                     ],
-                    'submissionId' => $card->submission_id,
+                    'submissionId' => $card->getAttribute('submission_number'),
                 ];
             });
 

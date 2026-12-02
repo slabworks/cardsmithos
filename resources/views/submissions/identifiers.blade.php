@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Card identifiers @if ($submission) · Submission #{{ $submission->id }} @endif</title>
+    <title>Card identifiers @if ($submission) · Submission #{{ $submission->team_number }} @endif</title>
     <style>
         * { box-sizing: border-box; }
         @page { margin: 0.4in; size: letter; }
@@ -63,7 +63,7 @@
 <body>
     <div class="banner">
         @if ($submission)
-            Submission #{{ $submission->id }} · {{ $customerName }}
+            Submission #{{ $submission->team_number }} · {{ $customerName }}
         @else
             Selected cards
         @endif

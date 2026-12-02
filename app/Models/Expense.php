@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use App\Enums\ExpenseCategory;
 use Database\Factories\ExpenseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property int|null $user_id
@@ -29,6 +31,8 @@ class Expense extends Model
 {
     /** @use HasFactory<ExpenseFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     /**
      * @return BelongsTo<Team, $this>

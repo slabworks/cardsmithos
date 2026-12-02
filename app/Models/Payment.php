@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use App\Enums\Currency;
 use App\Enums\PaymentMethod;
 use Database\Factories\PaymentFactory;
@@ -14,6 +15,7 @@ use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property int|null $submission_id
@@ -32,6 +34,8 @@ class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     protected static function booted(): void
     {

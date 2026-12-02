@@ -105,7 +105,7 @@ class TodoController extends Controller
         $today = now()->startOfDay();
 
         return [
-            'id' => $todo->id,
+            'id' => $todo->team_number,
             'body' => $todo->body,
             'completed' => $todo->completed_at !== null,
             'dueOn' => $todo->due_on?->toDateString(),

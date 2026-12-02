@@ -65,7 +65,7 @@ class PaymentController extends Controller
 
         $payments = (clone $query)
             ->select('payments.*')
-            ->with(['submission:id,customer_id', 'submission.customer:id,name'])
+            ->with(['submission:id,team_number,customer_id', 'submission.customer:id,name'])
             ->tap(fn (Builder $builder) => $this->applySort($builder, $filters['sort'], $filters['direction']))
             ->paginate(25, total: $count)
             ->withQueryString()
@@ -285,7 +285,7 @@ class PaymentController extends Controller
                         ->orWhere('customers.name', 'like', "%{$search}%");
 
                     if (ctype_digit($search)) {
-                        $inner->orWhere('submissions.id', (int) $search);
+                        $inner->orWhere('submissions.team_number', (int) $search);
                     }
                 });
             });
@@ -488,7 +488,7 @@ class PaymentController extends Controller
     private function paymentPayload(Payment $payment): array
     {
         return [
-            'id' => $payment->id,
+            'id' => $payment->team_number,
             'amount' => $payment->amount,
             'paid_at' => $payment->paid_at->toDateString(),
             'method' => $payment->method->value,
@@ -497,7 +497,7 @@ class PaymentController extends Controller
             'reference' => $payment->reference,
             'note' => $payment->note,
             'customerName' => $payment->submission?->customer->name,
-            'submissionId' => $payment->submission_id,
+            'submissionId' => $payment->submission?->team_number,
         ];
     }
 

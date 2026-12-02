@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use Database\Factories\TodoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property int|null $user_id
@@ -29,6 +31,8 @@ class Todo extends Model
 {
     /** @use HasFactory<TodoFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     public static function enabled(): bool
     {

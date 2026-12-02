@@ -41,6 +41,10 @@ class ServiceWaiverController extends Controller
                     $query->where('signer_name', 'like', '%'.$search.'%')
                         ->orWhereHas('customer', fn ($query) => $query->whereBelongsTo($current_team)->where('name', 'like', '%'.$search.'%'));
 
+                    if (preg_match('/^#?(\d+)$/D', $search, $number)) {
+                        $query->orWhere('team_number', (int) $number[1]);
+                    }
+
                     if ($packageCode !== '') {
                         $query->orWhere('package_code', 'like', '%'.$packageCode.'%');
                     }
@@ -107,7 +111,7 @@ class ServiceWaiverController extends Controller
 
         $serviceWaiver->load(['customer' => fn ($query) => $query->whereBelongsTo($current_team)]);
         $inquiries = Inquiry::enabled() ? $current_team->inquiries()->where('service_waiver_id', $serviceWaiver->id)
-            ->latest('id')->get(['id', 'name', 'confirmed_at']) : collect();
+            ->latest('id')->get(['team_number as id', 'name', 'confirmed_at']) : collect();
         $contact = ! Inquiry::enabled() && $serviceWaiver->customer_id === null ? $serviceWaiver->pendingInquiryEmail() : null;
         $customers = $serviceWaiver->customer_id === null && $inquiries->whereNull('confirmed_at')->isEmpty()
             ? $this->customerOptions($current_team, $contact) : [];
@@ -116,11 +120,11 @@ class ServiceWaiverController extends Controller
             'waiver' => $this->waiverPayload($serviceWaiver),
             'returnSubmissionId' => $serviceWaiver->customer_id !== null && $request->filled('submission')
                 ? $current_team->submissions()->where('customer_id', $serviceWaiver->customer_id)
-                    ->whereKey($request->integer('submission'))->value('id')
+                    ->where('team_number', $request->integer('submission'))->value('team_number')
                 : null,
             'inquiries' => $inquiries,
             'estimates' => $current_team->estimates()->where('service_waiver_id', $serviceWaiver->id)
-                ->latest('id')->get(['id', 'status']),
+                ->latest('id')->get(['team_number as id', 'status']),
             'cards' => $serviceWaiver->card_roster ?? [],
             'customers' => $customers,
             'hasMatchingCustomer' => $contact !== null && $customers !== [],
@@ -246,7 +250,7 @@ class ServiceWaiverController extends Controller
             ->orderBy('name')
             ->get()
             ->map(fn (Customer $customer) => [
-                'id' => $customer->id,
+                'id' => $customer->team_number,
                 'name' => $customer->name,
                 'hasSignedWaiver' => $customer->hasSignedWaiver(),
             ])

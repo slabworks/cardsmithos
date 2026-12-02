@@ -54,7 +54,7 @@ test('an inquiry creates a draft with its cards and damage and reopens that draf
         ->where('estimate.inquiryId', $inquiry->id)
         ->where('estimate.items.0.inquiryDetails.issueLabels', ['Edge lifts', 'Whitening'])
         ->has('estimate.items.0.inquiryDetails.photos', 0)
-        ->where('estimate.items.1.inquiryDetails.photos.0.id', $photo->id)
+        ->where('estimate.items.1.inquiryDetails.photos.0.id', $photo->team_number)
         ->where('estimate.items.1.inquiryDetails.photos.0.annotations.0.label', 'Dent'));
     $this->get(route('estimate.show', $estimate))->assertNotFound();
     $this->assertDatabaseCount('customers', 0);
@@ -157,7 +157,7 @@ test('inquiry snapshots retain damage and pins and never include another inquiry
 
     $this->get(route('estimates.show', [$user->currentTeam, $estimate]))->assertInertia(fn (Assert $page) => $page
         ->has('estimate.items.0.inquiryDetails.photos', 1)
-        ->where('estimate.items.0.inquiryDetails.photos.0.id', $photo->id)
+        ->where('estimate.items.0.inquiryDetails.photos.0.id', $photo->team_number)
         ->where('estimate.items.0.inquiryDetails.photos.0.annotations.0.label', 'Original crease')
         ->where('estimate.items.0.inquiryDetails.notes', 'Crease near the corner.'));
 });

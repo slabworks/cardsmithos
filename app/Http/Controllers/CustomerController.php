@@ -34,7 +34,7 @@ class CustomerController extends Controller
             ->paginate(20)
             ->withQueryString()
             ->through(fn (Customer $customer) => [
-                'id' => $customer->id,
+                'id' => $customer->team_number,
                 'name' => $customer->name,
                 'email' => $customer->email,
                 'phone' => $customer->phone,
@@ -47,7 +47,7 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/index', [
             'customers' => $customers,
-            'printCustomers' => Inertia::optional(fn () => $current_team->customers()->orderBy('name')->toBase()->get(['id', 'name'])),
+            'printCustomers' => Inertia::optional(fn () => $current_team->customers()->orderBy('name')->toBase()->get(['team_number as id', 'name'])),
             'filters' => ['search' => $search],
         ]);
     }
@@ -74,7 +74,7 @@ class CustomerController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Customer created.')]);
 
         if ($request->input('next') === 'submission') {
-            return to_route('submissions.create', ['current_team' => $current_team->slug, 'customer' => $customer->id]);
+            return to_route('submissions.create', ['current_team' => $current_team->slug, 'customer' => $customer->team_number]);
         }
 
         return to_route('customers.show', ['current_team' => $current_team->slug, 'customer' => $customer]);
@@ -95,7 +95,7 @@ class CustomerController extends Controller
             ->paginate(20)
             ->withQueryString()
             ->through(fn (Submission $submission) => [
-                'id' => $submission->id,
+                'id' => $submission->team_number,
                 'status' => $submission->status->value,
                 'statusLabel' => $submission->status->label(),
                 'statusColor' => $submission->status->color(),
@@ -106,7 +106,7 @@ class CustomerController extends Controller
         return Inertia::render('customers/show', [
             'customer' => $this->customerPayload($customer),
             'waivers' => $customer->serviceWaivers->map(fn ($waiver) => [
-                'id' => $waiver->id,
+                'id' => $waiver->team_number,
                 'status' => $waiver->status(),
                 'statusLabel' => $waiver->statusLabel(),
                 'statusColor' => $waiver->statusColor(),
@@ -165,7 +165,7 @@ class CustomerController extends Controller
     private function customerPayload(Customer $customer): array
     {
         return [
-            'id' => $customer->id,
+            'id' => $customer->team_number,
             'name' => $customer->name,
             'email' => $customer->email,
             'phone' => $customer->phone,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use Carbon\CarbonImmutable;
 use Database\Factories\InquiryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +16,7 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property string $name
@@ -34,6 +36,8 @@ class Inquiry extends Model implements HasMedia
 {
     /** @use HasFactory<InquiryFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     /** @use InteractsWithMedia<Media> */
     use InteractsWithMedia;

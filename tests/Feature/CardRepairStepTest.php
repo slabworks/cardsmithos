@@ -36,7 +36,8 @@ test('repair steps validate descriptions and cannot cross cards or teams', funct
     $this->delete(route('submissions.cards.repair-steps.destroy', [$user->currentTeam, $submission, $card, $step]))->assertNotFound();
     $foreign = Submission::factory()->create();
     $foreignCard = Card::factory()->for($foreign)->create();
-    $this->post(route('submissions.cards.repair-steps.store', [$user->currentTeam, $foreign, $foreignCard]), ['description' => 'No'])->assertNotFound();
+    $this->post(route('submissions.cards.repair-steps.store', [$foreign->team, $foreign, $foreignCard]), ['description' => 'No'])->assertForbidden();
+    expect($foreignCard->repairSteps()->count())->toBe(0);
 });
 
 test('retrying a completed repair step preserves the time it was finished', function () {

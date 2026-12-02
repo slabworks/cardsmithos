@@ -22,9 +22,13 @@ test('a member of two shops works only with records in the requested workspace',
         ->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('currentTeam.id', $second->id)
         ->has('customers.data', 1)
-        ->where('customers.data.0.id', $secondCustomer->id));
+        ->where('customers.data.0.id', $secondCustomer->team_number)
+        ->where('customers.data.0.name', $secondCustomer->name));
 
-    $this->delete(route('customers.destroy', [$second, $firstCustomer]))->assertNotFound();
+    $firstOnly = Customer::factory()->for($first)->create();
+    $this->delete(route('customers.destroy', [$second, $firstOnly]))->assertNotFound();
+    $this->assertModelExists($firstOnly);
+    $this->get(route('customers.show', [$second, $firstCustomer]))->assertInertia(fn (Assert $page) => $page->where('customer.name', $secondCustomer->name));
     $this->assertModelExists($firstCustomer);
 
     $this->post(route('customers.store', $second), [
@@ -35,8 +39,7 @@ test('a member of two shops works only with records in the requested workspace',
     $this->assertDatabaseHas('customers', ['name' => 'New intake', 'team_id' => $second->id]);
     $this->get(route('customers.index', $first))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('currentTeam.id', $first->id)
-        ->has('customers.data', 1)
-        ->where('customers.data.0.id', $firstCustomer->id));
+        ->has('customers.data', 2));
 });
 
 test('loss of shop membership denies access before looking up a requested record', function () {

@@ -41,7 +41,7 @@ class InvoiceController extends Controller
                     && $hours > 0 && $hourlyRate !== null && round($hours * (float) $hourlyRate, 2) === $fee;
 
                 return [
-                    'card_id' => $card->id,
+                    'card_id' => $card->team_number,
                     'description' => $useHourlyRate ? $description.' (hourly)' : $description,
                     'quantity' => $useHourlyRate ? $hours : 1,
                     'unit_price' => $useHourlyRate ? (float) $hourlyRate : $fee,
@@ -122,6 +122,6 @@ class InvoiceController extends Controller
 
     private function defaultInvoiceNumber(Submission $submission): string
     {
-        return sprintf('INV-%s-%04d', now()->format('Ymd'), $submission->id);
+        return sprintf('INV-%s-%04d', now()->format('Ymd'), $submission->team_number);
     }
 }

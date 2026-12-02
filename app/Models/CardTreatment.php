@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use App\Enums\TreatmentStage;
 use Database\Factories\CardTreatmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,10 +23,19 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $reminder_sent_at
  * @property-read Card $card
  * @property-read User|null $creator
+ * @property int $team_id
+ * @property int $team_number
  */
 #[Fillable(['stage', 'notes', 'user_id', 'started_at', 'ended_at', 'remind_at', 'reminder_sent_at'])]
 class CardTreatment extends Model
 {
+    use HasTeamNumber;
+
+    protected function numberingTeamId(): int
+    {
+        return $this->card->team_id;
+    }
+
     /** @use HasFactory<CardTreatmentFactory> */
     use HasFactory;
 

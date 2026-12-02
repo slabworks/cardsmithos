@@ -29,7 +29,7 @@ class InquiryController extends Controller
         return Inertia::render('inquiries/index', [
             'inquiries' => $current_team->inquiries()->latest('id')->paginate(25)
                 ->through(fn (Inquiry $inquiry) => [
-                    'id' => $inquiry->id,
+                    'id' => $inquiry->team_number,
                     'name' => $inquiry->name,
                     'email' => $inquiry->email,
                     'cardCount' => count($inquiry->cards),
@@ -52,21 +52,21 @@ class InquiryController extends Controller
 
         return Inertia::render('inquiries/show', [
             'inquiry' => [
-                'id' => $inquiry->id,
+                'id' => $inquiry->team_number,
                 'name' => $inquiry->name,
                 'email' => $inquiry->email,
                 'confirmed' => $inquiry->confirmed_at !== null,
-                'waiverId' => $inquiry->waiver?->id,
+                'waiverId' => $inquiry->waiver?->team_number,
                 'waiverSigningUrl' => $inquiry->waiver?->signingUrl(),
                 'waiverLinkExpired' => $inquiry->waiver?->isExpired() ?? false,
-                'customer' => $inquiry->customer?->only(['id', 'name']),
+                'customer' => $inquiry->customer === null ? null : ['id' => $inquiry->customer->team_number, 'name' => $inquiry->customer->name],
                 'cards' => collect($inquiry->cards)->map(function (array $card, int $index) use ($inquiry, $catalog): array {
                     return [...$card,
                         'issueLabels' => array_map(fn (string $issue): string => CardIssue::tryFrom($issue)?->label() ?? $issue, $card['issues'] ?? []),
                         'imageUrl' => $catalog->get($card['catalog_card_id'] ?? null)?->imageUrl(),
                         'photos' => $inquiry->media->filter(fn (Media $media) => $media->inquiryCardIndex() === $index)
                             ->map(fn (Media $media) => [
-                                'id' => $media->id,
+                                'id' => $media->team_number,
                                 'url' => $this->cardPhotoUrl($media),
                                 'annotations' => $media->getCustomProperty('annotations', []),
                             ])->values(),
@@ -74,16 +74,16 @@ class InquiryController extends Controller
                 }),
             ],
             'waivers' => $inquiry->matchingSignedWaivers()
-                ->latest('signed_at')->get(['id', 'signer_name', 'signed_at', 'customer_id']),
+                ->latest('signed_at')->get(['team_number as id', 'signer_name', 'signed_at', 'customer_id']),
             'customers' => $current_team->customers()->whereRaw('LOWER(TRIM(email)) = ?', [$inquiry->email])
-                ->get(['id', 'name']),
+                ->get(['team_number as id', 'name']),
             'estimates' => $current_team->estimates()->where(function (Builder $query) use ($inquiry): void {
                 $query->where('inquiry_id', $inquiry->id);
                 if ($inquiry->waiver !== null) {
                     $query->orWhere('service_waiver_id', $inquiry->waiver->id);
                 }
-            })->select(['id', 'status'])
-                ->withAggregate(['inquiry as inquiry_id' => fn (Builder $query) => $query->whereBelongsTo($current_team)], 'id')
+            })->select(['team_number as id', 'status'])
+                ->withAggregate(['inquiry as inquiry_id' => fn (Builder $query) => $query->whereBelongsTo($current_team)], 'team_number')
                 ->latest('id')->get(),
         ]);
     }

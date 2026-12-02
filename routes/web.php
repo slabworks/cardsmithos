@@ -37,6 +37,7 @@ use App\Http\Controllers\WaiverController;
 use App\Http\Middleware\EnsureInquiriesEnabled;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\EnsureTodosEnabled;
+use App\Http\Middleware\ResolveShopFormNumbers;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -63,11 +64,11 @@ Route::prefix('c/{slug}/inquiry')->name('inquiry.')->middleware(EnsureInquiriesE
 });
 
 Route::middleware('signed:relative')->group(function () {
-    Route::get('waiver/{serviceWaiver}', [WaiverController::class, 'show'])->name('waiver.show');
-    Route::post('waiver/{serviceWaiver}/cards/search', [WaiverController::class, 'searchCards'])
+    Route::get('waiver/{serviceWaiver:id}', [WaiverController::class, 'show'])->name('waiver.show');
+    Route::post('waiver/{serviceWaiver:id}/cards/search', [WaiverController::class, 'searchCards'])
         ->middleware('throttle:60,1')
         ->name('waiver.cards.search');
-    Route::post('waiver/{serviceWaiver}/sign', [WaiverController::class, 'sign'])
+    Route::post('waiver/{serviceWaiver:id}/sign', [WaiverController::class, 'sign'])
         ->middleware('throttle:10,1')
         ->name('waiver.sign');
 });
@@ -101,7 +102,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 */
 
 Route::prefix('{current_team}')
-    ->middleware(['auth', 'verified', EnsureTeamMembership::class])
+    ->whereNumber(['inquiry', 'customer', 'serviceWaiver', 'submission', 'estimate', 'card', 'repairStep', 'treatment', 'media', 'mark', 'payment', 'shipment', 'expense', 'todo'])
+    ->middleware(['auth', 'verified', EnsureTeamMembership::class, ResolveShopFormNumbers::class])
     ->scopeBindings()
     ->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');

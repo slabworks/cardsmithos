@@ -124,7 +124,7 @@ class ExpenseController extends Controller
     private function expensePayload(Expense $expense): array
     {
         return [
-            'id' => $expense->id,
+            'id' => $expense->team_number,
             'description' => $expense->description,
             'amount' => $expense->amount,
             'category' => $expense->category->value,

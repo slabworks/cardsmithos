@@ -56,7 +56,7 @@
                 @if ($dueAt)
                     <div><span class="muted">Due</span> {{ $dueAt->format('M j, Y') }}</div>
                 @endif
-                <div><span class="muted">Submission</span> #{{ $submission->id }}</div>
+                <div><span class="muted">Submission</span> #{{ $submission->team_number }}</div>
             </td>
         </tr>
     </table>

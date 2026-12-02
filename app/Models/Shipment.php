@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use App\Enums\ShipmentCarrier;
 use App\Enums\ShipmentDirection;
 use Database\Factories\ShipmentFactory;
@@ -28,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Submission $submission
+ * @property int $team_id
+ * @property int $team_number
  */
 #[Fillable([
     'submission_id',
@@ -45,6 +48,13 @@ use Illuminate\Support\Carbon;
 ])]
 class Shipment extends Model
 {
+    use HasTeamNumber;
+
+    protected function numberingTeamId(): int
+    {
+        return $this->submission->team_id;
+    }
+
     /** @use HasFactory<ShipmentFactory> */
     use HasFactory;
 

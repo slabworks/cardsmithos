@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use App\Enums\CardCondition;
 use App\Enums\CardStatus;
 use App\Enums\CustomerCardStatus;
@@ -41,6 +42,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property-read EstimateItem|null $estimateItem
  * @property-read CatalogCard|null $catalogCard
  * @property-read CardCustomerUpdate $customerUpdate
+ * @property int $team_id
+ * @property int $team_number
  */
 #[Fillable([
     'submission_id',
@@ -61,6 +64,13 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 ])]
 class Card extends Model implements HasMedia
 {
+    use HasTeamNumber;
+
+    protected function numberingTeamId(): int
+    {
+        return $this->submission->team_id;
+    }
+
     /** @use HasFactory<CardFactory> */
     use HasFactory;
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\BindsToActiveShop;
+use App\Concerns\HasTeamNumber;
 use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Writer;
 use Database\Factories\ServiceWaiverFactory;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property int|null $customer_id
@@ -55,6 +57,8 @@ class ServiceWaiver extends Model
 
     /** @use HasFactory<ServiceWaiverFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     /**
      * @return BelongsTo<Team, $this>

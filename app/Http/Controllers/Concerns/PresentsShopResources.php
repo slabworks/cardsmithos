@@ -39,13 +39,13 @@ trait PresentsShopResources
     protected function submissionSummary(Submission $submission): array
     {
         return [
-            'id' => $submission->id,
+            'id' => $submission->team_number,
             'status' => $submission->status->value,
             'statusLabel' => $submission->status->label(),
             'statusColor' => $submission->status->color(),
             'notes' => $submission->notes,
             'customer' => $submission->relationLoaded('customer') ? [
-                'id' => $submission->customer->id,
+                'id' => $submission->customer->team_number,
                 'name' => $submission->customer->name,
                 'email' => $submission->customer->email,
                 'hasSignedWaiver' => $submission->customer->hasSignedWaiver(),
@@ -63,7 +63,7 @@ trait PresentsShopResources
     protected function customerSummary(Customer $customer): array
     {
         return [
-            'id' => $customer->id,
+            'id' => $customer->team_number,
             'name' => $customer->name,
             'email' => $customer->email,
             'phone' => $customer->phone,
@@ -83,7 +83,7 @@ trait PresentsShopResources
         }
 
         return [
-            'id' => $waiver->id,
+            'id' => $waiver->team_number,
             'status' => $waiver->status(),
             'statusLabel' => $waiver->statusLabel(),
             'statusColor' => $waiver->statusColor(),
@@ -98,7 +98,7 @@ trait PresentsShopResources
             'signingUrl' => $waiver->signingUrl(),
             'customer' => $waiver->relationLoaded('customer') && $waiver->customer
                 ? [
-                    'id' => $waiver->customer->id,
+                    'id' => $waiver->customer->team_number,
                     'name' => $waiver->customer->name,
                 ]
                 : null,
@@ -124,7 +124,7 @@ trait PresentsShopResources
     protected function cardPayload(Card $card): array
     {
         return [
-            'id' => $card->id,
+            'id' => $card->team_number,
             'catalog_card_id' => $card->catalog_card_id,
             'name' => $card->name,
             'tcg' => $card->tcg->value,
@@ -145,9 +145,9 @@ trait PresentsShopResources
             'declared_value' => $card->declared_value,
             'fee_is_manual' => $card->fee_is_manual,
             'imageUrl' => $card->catalogCard?->imageUrl(),
-            'repairSteps' => $card->repairSteps->map(fn ($step) => ['id' => $step->id, 'description' => $step->description, 'completedAt' => $step->completed_at?->toISOString()])->values(),
+            'repairSteps' => $card->repairSteps->map(fn ($step) => ['id' => $step->team_number, 'description' => $step->description, 'completedAt' => $step->completed_at?->toISOString()])->values(),
             'treatments' => $card->treatments->map(fn (CardTreatment $treatment) => [
-                'id' => $treatment->id,
+                'id' => $treatment->team_number,
                 'stage' => $treatment->stage->value,
                 'stageLabel' => $treatment->stage->label(),
                 'notes' => $treatment->notes,
@@ -170,7 +170,7 @@ trait PresentsShopResources
     protected function portalCardPayload(Card $card): array
     {
         return [
-            'id' => $card->id,
+            'id' => $card->team_number,
             'name' => $card->name,
             'tcgLabel' => $card->tcg->label(),
             'collector_number' => $card->collector_number,
@@ -214,7 +214,7 @@ trait PresentsShopResources
 
         return array_values($card->getMedia($collection)->map(function (Media $media) use ($includeKind, $includeMarks) {
             $payload = [
-                'id' => $media->id,
+                'id' => $media->team_number,
                 'name' => $media->name,
                 'url' => $this->cardPhotoUrl($media),
                 'thumbUrl' => $this->cardPhotoConversionUrl($media, 'thumb') ?? $this->cardPhotoUrl($media),
@@ -232,7 +232,7 @@ trait PresentsShopResources
             if ($includeMarks) {
                 $payload['marks'] = $media->marks
                     ->map(fn (CardPhotoMark $mark): array => [
-                        'id' => $mark->id,
+                        'id' => $mark->team_number,
                         'type' => $mark->type->value,
                         'label' => $mark->label,
                         'geometry' => $mark->geometry,
@@ -260,7 +260,7 @@ trait PresentsShopResources
         foreach ($details['photos'] as $reference) {
             $media = $mediaById->get($reference['id']);
             if ($media instanceof Media) {
-                $photos[] = ['id' => $media->id, 'url' => $this->cardPhotoUrl($media), 'annotations' => $reference['annotations']];
+                $photos[] = ['id' => $media->team_number, 'url' => $this->cardPhotoUrl($media), 'annotations' => $reference['annotations']];
             }
         }
 
@@ -291,7 +291,7 @@ trait PresentsShopResources
     protected function paymentPayload(Payment $payment): array
     {
         return [
-            'id' => $payment->id,
+            'id' => $payment->team_number,
             'amount' => $payment->amount,
             'paid_at' => $payment->paid_at->toDateString(),
             'method' => $payment->method->value,
@@ -306,7 +306,7 @@ trait PresentsShopResources
     protected function shipmentPayload(Shipment $shipment): array
     {
         return [
-            'id' => $shipment->id,
+            'id' => $shipment->team_number,
             'direction' => $shipment->direction->value,
             'directionLabel' => $shipment->direction->label(),
             'amount' => $shipment->amount,

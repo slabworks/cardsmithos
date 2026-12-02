@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasTeamNumber;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,9 +11,24 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
 /**
  * Card photos live on the private Cloud bucket named "s3".
  * Rows saved while that bucket's disk was named "public" still resolve to "s3".
+ *
+ * @property int $team_id
+ * @property int $team_number
  */
 class Media extends SpatieMedia
 {
+    use HasTeamNumber;
+
+    protected function numberingTeamId(): int
+    {
+        $owner = $this->model;
+        if ($owner instanceof Card || $owner instanceof Inquiry || $owner instanceof BusinessSettings) {
+            return $owner->team_id;
+        }
+
+        throw new \LogicException('Media must belong to a shop resource.');
+    }
+
     /**
      * Issue marks drawn on this photo.
      *

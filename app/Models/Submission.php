@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\BindsToActiveShop;
+use App\Concerns\HasTeamNumber;
 use App\Enums\Currency;
 use App\Enums\SubmissionStatus;
 use Database\Factories\SubmissionFactory;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
+ * @property int $team_number
  * @property int $id
  * @property int $team_id
  * @property int|null $user_id
@@ -42,6 +44,8 @@ class Submission extends Model
 
     /** @use HasFactory<SubmissionFactory> */
     use HasFactory;
+
+    use HasTeamNumber;
 
     /**
      * @var list<string>

@@ -160,7 +160,9 @@ test('intake issues a single waiver per customer across retries and submissions'
             ->where('waiver.id', $waiver->id)
             ->where('waiver.signingUrl', fn ($url) => is_string($url)));
 
-    $this->post(route('submissions.waiver.store', [$team, Submission::factory()->create()]))->assertNotFound();
+    $otherShop = User::factory()->create()->currentTeam;
+    $foreign = Submission::factory()->for($otherShop)->count(3)->create()->last();
+    $this->post(route('submissions.waiver.store', [$team, $foreign]))->assertNotFound();
 });
 
 test('staff can load customer transfer choices on demand for a manual submission', function () {

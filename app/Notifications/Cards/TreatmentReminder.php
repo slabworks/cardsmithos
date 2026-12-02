@@ -25,7 +25,7 @@ class TreatmentReminder extends Notification
 
         return ShopMail::message($submission->team)
             ->subject($this->treatment->stage->label().' timer finished — '.$card->name)
-            ->line($this->treatment->stage->label().' timer finished for '.$card->name.' (card #'.$card->id.') at '.$submission->team->name.'.')
+            ->line($this->treatment->stage->label().' timer finished for '.$card->name.' (card #'.$card->team_number.') at '.$submission->team->name.'.')
             ->line('Check the card, then finish treatment, start another stage, or set another reminder. The treatment is still active.')
             ->action('Open card treatment', route('submissions.cards.edit', [$submission->team, $submission, $card]).'#treatments');
     }

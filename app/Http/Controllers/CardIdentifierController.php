@@ -40,7 +40,7 @@ class CardIdentifierController extends Controller
             'qrDataUri' => $this->qrDataUri($submissionUrl),
         ])->setPaper('letter');
 
-        return $pdf->stream("submission-{$submission->id}-card-identifiers.pdf");
+        return $pdf->stream("submission-{$submission->team_number}-card-identifiers.pdf");
     }
 
     public function selected(Request $request, Team $current_team): Response
@@ -56,7 +56,7 @@ class CardIdentifierController extends Controller
 
         $cards = Card::query()
             ->whereIn('submission_id', $current_team->submissions()->select('id'))
-            ->whereIn('id', $cardIds)
+            ->whereIn('team_number', $cardIds)
             ->with('submission.customer')
             ->orderBy('submission_id')
             ->orderBy('id')
