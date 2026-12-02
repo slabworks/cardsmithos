@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * @property int $id
@@ -54,10 +57,39 @@ use Illuminate\Support\Carbon;
     'is_listed_in_directory',
     'sends_shipping_instructions_on_sign',
 ])]
-class BusinessSettings extends Model
+class BusinessSettings extends Model implements HasMedia
 {
     /** @use HasFactory<BusinessSettingsFactory> */
     use HasFactory;
+
+    /** @use InteractsWithMedia<Media> */
+    use InteractsWithMedia;
+
+    public const string LOGO_COLLECTION = 'shop-logo';
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::LOGO_COLLECTION)->singleFile()
+            ->useDisk(Media::diskName())->acceptsMimeTypes(['image/png', 'image/jpeg']);
+    }
+
+    public function invoiceLogoDataUri(): ?string
+    {
+        $logo = $this->getFirstMedia(self::LOGO_COLLECTION);
+        if ($logo === null) {
+            return null;
+        }
+        $contents = Storage::disk($logo->disk)->get($logo->getPathRelativeToRoot());
+
+        return $contents === null ? null : 'data:'.$logo->mime_type.';base64,'.base64_encode($contents);
+    }
+
+    public function logoUrl(): ?string
+    {
+        $logo = $this->getFirstMedia(self::LOGO_COLLECTION);
+
+        return $logo === null ? null : route('shop-logo', ['uuid' => $logo->uuid]);
+    }
 
     /**
      * Mirrors the database defaults so a freshly created row reads correctly before a refresh.

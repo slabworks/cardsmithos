@@ -30,7 +30,7 @@ class PublicInquiryController extends Controller
         $contact = $request->session()->get('inquiry_contact.'.$shop->id);
 
         return Inertia::render('inquiry/create', [
-            'shop' => ['name' => $shop->company_name, 'slug' => $shop->store_slug],
+            'shop' => ['logoUrl' => $shop->logoUrl(), 'name' => $shop->company_name ?? $shop->team->name, 'slug' => $shop->store_slug],
             'contact' => is_array($contact) ? Arr::only($contact, ['name', 'email']) : null,
             'tcgs' => Tcg::options(),
             'cardIssues' => CardIssue::options(),
@@ -113,7 +113,7 @@ class PublicInquiryController extends Controller
         abort_unless($request->session()->has('inquiry_receipt.'.$shop->id), 404);
 
         return Inertia::render('inquiry/received', [
-            'shop' => ['name' => $shop->company_name, 'slug' => $shop->store_slug],
+            'shop' => ['logoUrl' => $shop->logoUrl(), 'name' => $shop->company_name ?? $shop->team->name, 'slug' => $shop->store_slug],
         ]);
     }
 

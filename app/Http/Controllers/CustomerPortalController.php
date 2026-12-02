@@ -31,6 +31,7 @@ class CustomerPortalController extends Controller
 
         return Inertia::render('portal/show', [
             'shop' => [
+                'logoUrl' => $settings->logoUrl(),
                 'name' => $settings->company_name ?? $submission->team->name,
                 'contactEmail' => $settings->contact_email,
             ],

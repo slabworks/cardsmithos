@@ -16,12 +16,18 @@ import { edit, update } from '@/routes/shop';
 import type { Option, ShopSettings } from '@/types';
 
 type Props = {
+    logoUrl: string | null;
     settings: ShopSettings;
     publicUrl: string | null;
     currencies: Option[];
 };
 
-export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
+export default function ShopEdit({
+    settings,
+    logoUrl,
+    publicUrl,
+    currencies,
+}: Props) {
     const slug = useCurrentTeamSlug();
 
     return (
@@ -52,6 +58,39 @@ export default function ShopEdit({ settings, publicUrl, currencies }: Props) {
                                     title="Business"
                                     description="Shown on invoices and your public profile."
                                 />
+                                <FormField
+                                    id="logo"
+                                    label="Shop logo"
+                                    error={errors.logo}
+                                >
+                                    {logoUrl && (
+                                        <img
+                                            src={logoUrl}
+                                            alt="Current shop logo"
+                                            className="size-16 object-contain"
+                                        />
+                                    )}
+                                    <Input
+                                        type="file"
+                                        id="logo"
+                                        name="logo"
+                                        accept="image/png,image/jpeg"
+                                    />
+                                    <p className="text-muted-foreground text-sm">
+                                        PNG or JPEG, up to 2 MB and 2048 × 2048
+                                        pixels.
+                                    </p>
+                                    {logoUrl && (
+                                        <label className="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                name="remove_logo"
+                                                value="1"
+                                            />{' '}
+                                            Remove current logo
+                                        </label>
+                                    )}
+                                </FormField>
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <FormField
                                         id="company_name"

@@ -38,7 +38,12 @@ type Props = {
         handling: number;
         tax_rate: number;
     };
-    shop: { name: string; currency: string; contactEmail: string | null };
+    shop: {
+        logoUrl: string | null;
+        name: string;
+        currency: string;
+        contactEmail: string | null;
+    };
 };
 
 type Row = InvoiceItem & { key: number };
@@ -441,6 +446,13 @@ export default function InvoicesCreate({
                                     </p>
                                 ) : null}
                                 <p className="text-muted-foreground mt-3 text-xs">
+                                    {shop.logoUrl && (
+                                        <img
+                                            alt=""
+                                            src={shop.logoUrl}
+                                            className="mb-2 h-10 max-w-32 object-contain"
+                                        />
+                                    )}
                                     From {shop.name}
                                     {shop.contactEmail
                                         ? ` · ${shop.contactEmail}`

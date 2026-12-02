@@ -62,6 +62,7 @@ class InvoiceController extends Controller
                 'tax_rate' => $submission->billingTaxRate($settings),
             ],
             'shop' => [
+                'logoUrl' => $settings->logoUrl(),
                 'name' => $settings->company_name ?? $current_team->name,
                 'currency' => $submission->billingCurrency($settings)->value,
                 'contactEmail' => $settings->contact_email,

@@ -4,6 +4,7 @@ namespace App\Notifications\Waivers;
 
 use App\Models\ServiceWaiver;
 use App\Models\User;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -51,7 +52,7 @@ class WaiverSigned extends Notification implements ShouldQueue
         $shopName = $settings->company_name ?? $waiver->team->name;
         $signedAt = $waiver->signed_at?->timezone(config()->string('app.timezone'))->toDayDateTimeString();
 
-        $message = (new MailMessage)
+        $message = ShopMail::message($waiver->team)
             ->subject(__(':signer signed their waiver', ['signer' => $waiver->signer_name]))
             ->line(__(':signer (:email) signed a service waiver for :shop.', [
                 'signer' => $waiver->signer_name,

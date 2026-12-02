@@ -56,6 +56,7 @@ function renderInvoice(currency: string, taxRate: number) {
                         tax_rate: taxRate,
                     }}
                     shop={{
+                        logoUrl: '/shop-logos/repair-bench',
                         name: 'Repair Bench',
                         currency,
                         contactEmail: null,
@@ -107,4 +108,5 @@ test('the PDF download submits a protected HTML form scoped to the shop and subm
     expect(form).toContain('action="/repair-bench/submissions/42/invoice"');
     expect(html).toContain('type="hidden" name="_token" value="test-token"');
     expect(html).toContain('Download PDF');
+    expect(html).toContain('src="/shop-logos/repair-bench"');
 });

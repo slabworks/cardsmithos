@@ -3,6 +3,7 @@
 namespace App\Notifications\Cards;
 
 use App\Models\CardTreatment;
+use App\Support\ShopMail;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -22,7 +23,7 @@ class TreatmentReminder extends Notification
         $card = $this->treatment->card;
         $submission = $card->submission;
 
-        return (new MailMessage)
+        return ShopMail::message($submission->team)
             ->subject($this->treatment->stage->label().' timer finished — '.$card->name)
             ->line($this->treatment->stage->label().' timer finished for '.$card->name.' (card #'.$card->id.') at '.$submission->team->name.'.')
             ->line('Check the card, then finish treatment, start another stage, or set another reminder. The treatment is still active.')

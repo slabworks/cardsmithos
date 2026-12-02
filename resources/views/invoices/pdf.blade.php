@@ -35,6 +35,9 @@
     <table class="row header">
         <tr>
             <td>
+                @if ($logo = $shop->invoiceLogoDataUri())
+                    <img src="{{ $logo }}" style="max-width:120px; max-height:60px" alt="">
+                @endif
                 <h1>{{ $shopName }}</h1>
                 @if ($shop->location_name || $shop->country)
                     <div class="muted">{{ collect([$shop->location_name, $shop->country])->filter()->join(', ') }}</div>

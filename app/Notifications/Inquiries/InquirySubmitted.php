@@ -4,6 +4,7 @@ namespace App\Notifications\Inquiries;
 
 use App\Models\Inquiry;
 use App\Models\User;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -36,7 +37,7 @@ class InquirySubmitted extends Notification implements ShouldQueue
         $inquiry = $this->inquiry->loadMissing('team.businessSettings');
         $shopName = $inquiry->team->businessSettings->company_name ?? $inquiry->team->name;
 
-        return (new MailMessage)
+        return ShopMail::message($inquiry->team)
             ->subject(__('New inquiry from :name', ['name' => $inquiry->name]))
             ->line(__(':name (:email) submitted an inquiry to :shop.', [
                 'name' => $inquiry->name,

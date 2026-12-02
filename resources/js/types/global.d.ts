@@ -33,6 +33,7 @@ declare module '@inertiajs/core' {
             csrfToken: string;
             auth: Auth;
             sidebarOpen: boolean;
+            workspaceBrand?: { name: string; logoUrl: string | null } | null;
             currentTeam: Team | null;
             teams: Team[];
             seo: SeoMeta;

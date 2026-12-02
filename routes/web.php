@@ -42,6 +42,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::name('home')->group(fn () => Route::inertia('/', 'welcome'));
 
+Route::get('shop-logos/{uuid}', [BusinessSettingsController::class, 'logo'])->whereUuid('uuid')->name('shop-logo');
+
 Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 
 /*

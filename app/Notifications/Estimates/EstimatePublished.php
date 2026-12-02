@@ -4,6 +4,7 @@ namespace App\Notifications\Estimates;
 
 use App\Enums\EstimateStatus;
 use App\Models\Estimate;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -42,7 +43,7 @@ class EstimatePublished extends Notification implements ShouldQueue
         $estimate = $this->estimate->loadMissing('team.businessSettings');
         $shop = $estimate->team;
 
-        return (new MailMessage)
+        return ShopMail::message($shop)
             ->subject('Review your repair estimate — '.($shop->businessSettings->company_name ?? $shop->name))
             ->greeting('Hi '.$estimate->customer_name.',')
             ->line('Your estimate is ready. Review the fee for each card, then approve or decline it.')

@@ -23,6 +23,7 @@ class DirectoryController extends Controller
                 ->where('company_name', 'like', "%{$search}%")
                 ->orWhere('location_name', 'like', "%{$search}%")))
             ->when(strlen($country) === 2, fn ($query) => $query->where('country', $country))
+            ->with(['media', 'team'])
             ->orderBy('company_name')
             ->paginate(12)
             ->withQueryString()
@@ -66,7 +67,8 @@ class DirectoryController extends Controller
     {
         return [
             'slug' => $shop->store_slug,
-            'name' => $shop->company_name,
+            'name' => $shop->company_name ?? $shop->team->name,
+            'logoUrl' => $shop->logoUrl(),
             'bio' => $shop->bio,
             'country' => $shop->country,
             'locationName' => $shop->location_name,

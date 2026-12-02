@@ -3,6 +3,8 @@
 namespace App\Notifications\Customers;
 
 use App\Models\Submission;
+use App\Models\Team;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +24,7 @@ class CustomerCommunication extends Notification implements ShouldQueue
         public string $senderName,
         public string $senderEmail,
         public array $lines,
+        public ?int $teamId = null,
     ) {}
 
     /** @return list<string> */
@@ -38,13 +41,16 @@ class CustomerCommunication extends Notification implements ShouldQueue
             return false;
         }
 
-        return Submission::query()
+        $submission = Submission::query()
             ->where('portal_token', basename($portalPath))
             ->whereHas('team')
             ->whereHas('customer', fn (Builder $customers) => $customers
                 ->whereColumn('customers.team_id', 'submissions.team_id')
                 ->matchingEmail($email))
-            ->exists();
+            ->first(['team_id']);
+        $this->teamId = $submission?->team_id;
+
+        return $submission !== null;
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -57,9 +63,11 @@ class CustomerCommunication extends Notification implements ShouldQueue
             'invoice' => 'Your estimated invoice',
             default => throw new \InvalidArgumentException('Unsupported customer communication type.'),
         };
-        $message = (new MailMessage)->subject($subject)
-            ->greeting('Hi '.$this->customerName.',')
-            ->replyTo($this->senderEmail, $this->senderName);
+        $team = ($this->teamId ?? null) === null ? null : Team::find($this->teamId);
+        $message = $team === null
+            ? (new MailMessage)->replyTo($this->senderEmail, $this->senderName)
+            : ShopMail::message($team, $this->senderEmail, $this->senderName);
+        $message->subject($subject)->greeting('Hi '.$this->customerName.',');
 
         foreach ($this->lines as $line) {
             $message->line($line);

@@ -3,6 +3,7 @@
 namespace App\Notifications\Waivers;
 
 use App\Models\ServiceWaiver;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -63,7 +64,7 @@ class ShippingInstructions extends Notification implements ShouldQueue
             ->asInline()
             ->setContentId('package-qr@cardsmithos');
 
-        $message = (new MailMessage)
+        $message = ShopMail::message($waiver->team)
             ->subject(__('Ship your cards to :shop', ['shop' => $shopName]))
             ->greeting(__('Hi :name,', ['name' => $waiver->signer_name]))
             ->line(__('Thanks for signing the service waiver with :shop. Please ship the cards you agreed to send to:', [

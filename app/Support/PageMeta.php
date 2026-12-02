@@ -202,6 +202,10 @@ final class PageMeta
             'url' => $url,
         ];
 
+        if (($logoUrl = $shop->logoUrl()) !== null) {
+            $data['logo'] = $logoUrl;
+        }
+
         $address = array_filter([
             '@type' => 'PostalAddress',
             'addressLocality' => filled($shop->location_name) ? $shop->location_name : null,

@@ -71,6 +71,13 @@ export default function ShopProfileCard({ shop }: { shop: DirectoryShop }) {
     return (
         <CardPanel className="h-full">
             <CardHeader>
+                {shop.logoUrl && (
+                    <img
+                        src={shop.logoUrl}
+                        alt=""
+                        className="size-12 object-contain"
+                    />
+                )}
                 <CardTitle>
                     <h2 className="text-base leading-none font-semibold">
                         <Link

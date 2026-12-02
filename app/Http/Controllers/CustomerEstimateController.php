@@ -32,6 +32,7 @@ class CustomerEstimateController extends Controller
 
         return Inertia::render('portal/estimate', [
             'shop' => [
+                'logoUrl' => $settings->logoUrl(),
                 'name' => $settings->company_name ?? $estimate->team->name,
                 'contactEmail' => $settings->contact_email,
             ],
