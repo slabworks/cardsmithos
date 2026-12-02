@@ -69,10 +69,10 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
-            "npm run check",
-            "npm run types:check",
-            "npm test",
-            "@test"
+            "npm run check @no_additional_args",
+            "npm run types:check @no_additional_args",
+            "npm test @no_additional_args",
+            "@test @no_additional_args"
         ],
         "types:check": [
             "phpstan analyse"
