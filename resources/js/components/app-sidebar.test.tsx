@@ -35,6 +35,10 @@ test.each([
                         errors: {},
                         currentTeam: team,
                         teams: [team],
+                        workspaceBrand: {
+                            name: 'Oak Cards',
+                            logoUrl: '/shop-logos/oak',
+                        },
                         inquiriesEnabled: inquiries,
                         todosEnabled: todos,
                         discordInviteUrl: 'https://example.test/community',
@@ -58,6 +62,8 @@ test.each([
             />,
         );
 
+        expect(html).toContain('src="/shop-logos/oak"');
+        expect(html).toContain('Oak Cards');
         expect(html.includes('href="/repair-bench/inquiries"')).toBe(inquiries);
         expect(html.includes('href="/repair-bench/todos"')).toBe(todos);
         expect(html).toContain('href="/repair-bench/submissions"');

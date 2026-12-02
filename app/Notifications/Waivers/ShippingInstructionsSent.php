@@ -4,6 +4,7 @@ namespace App\Notifications\Waivers;
 
 use App\Models\ServiceWaiver;
 use App\Models\User;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -42,7 +43,7 @@ class ShippingInstructionsSent extends Notification implements ShouldQueue
     {
         $waiver = $this->waiver->loadMissing('team');
 
-        $message = (new MailMessage)
+        $message = ShopMail::message($waiver->team)
             ->subject(__(':signer has received their shipping instructions', [
                 'signer' => $waiver->signer_name,
             ]))

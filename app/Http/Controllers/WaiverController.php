@@ -68,6 +68,7 @@ class WaiverController extends Controller
                 'agreementText' => $serviceWaiver->agreementText(),
             ],
             'shop' => [
+                'logoUrl' => $settings?->logoUrl(),
                 'name' => $settings->company_name ?? $serviceWaiver->team->name,
                 'contactEmail' => $settings?->contact_email,
             ],

@@ -3,14 +3,18 @@ import { usePage } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
 
 export default function AppLogo() {
-    const { name } = usePage().props;
+    const { name, workspaceBrand } = usePage().props;
 
     return (
         <>
-            <AppLogoIcon className="size-8" alt="Cardsmith OS" />
+            <AppLogoIcon
+                src={workspaceBrand?.logoUrl ?? '/logo.png'}
+                className="size-8 object-contain"
+                alt=""
+            />
             <div className="ml-1 grid flex-1 text-left text-sm">
                 <span className="mb-0.5 truncate leading-tight font-semibold">
-                    {name}
+                    {workspaceBrand?.name ?? name}
                 </span>
             </div>
         </>

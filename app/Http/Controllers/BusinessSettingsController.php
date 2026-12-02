@@ -6,12 +6,17 @@ use App\Enums\Currency;
 use App\Http\Requests\UpdateBusinessSettingsRequest;
 use App\Http\Requests\UpdateMailingAddressRequest;
 use App\Http\Requests\UpdateShopWaiverRequest;
+use App\Models\BusinessSettings;
+use App\Models\Media;
 use App\Models\ServiceWaiver;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BusinessSettingsController extends Controller
 {
@@ -41,6 +46,7 @@ class BusinessSettingsController extends Controller
                 'is_listed_in_directory',
                 'sends_shipping_instructions_on_sign',
             ]),
+            'logoUrl' => $settings->logoUrl(),
             'publicUrl' => $settings->store_slug ? route('directory.show', $settings->store_slug) : null,
             'currencies' => Currency::options(),
         ]);
@@ -55,11 +61,29 @@ class BusinessSettingsController extends Controller
 
         Gate::authorize('update', $settings);
 
-        $settings->update($request->validated());
+        DB::transaction(function () use ($request, $settings): void {
+            $settings = BusinessSettings::query()->lockForUpdate()->findOrFail($settings->id);
+            $attributes = $request->validated();
+            unset($attributes['logo'], $attributes['remove_logo']);
+            $settings->update($attributes);
+            if ($request->hasFile('logo')) {
+                $settings->addMediaFromRequest('logo')->toMediaCollection(BusinessSettings::LOGO_COLLECTION);
+            } elseif ($request->boolean('remove_logo')) {
+                $settings->clearMediaCollection(BusinessSettings::LOGO_COLLECTION);
+            }
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Shop settings saved.')]);
 
         return to_route('shop.edit', ['current_team' => $current_team->slug]);
+    }
+
+    public function logo(Request $request, string $uuid): StreamedResponse
+    {
+        $media = Media::query()->where('uuid', $uuid)->where('collection_name', BusinessSettings::LOGO_COLLECTION)
+            ->whereHasMorph('model', BusinessSettings::class, fn ($query) => $query->has('team'))->firstOrFail();
+
+        return $media->toInlineResponse($request);
     }
 
     public function editWaiver(Team $current_team): Response

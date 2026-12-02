@@ -4,6 +4,7 @@ namespace App\Notifications\Waivers;
 
 use App\Models\Estimate;
 use App\Models\ServiceWaiver;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -51,9 +52,7 @@ class WaiverSigningLink extends Notification implements ShouldQueue
         $from = Config::string('mail.from.address');
         $replyTo = $shop->businessSettings->contact_email ?? $shop->owner()->email ?? $from;
 
-        return (new MailMessage)
-            ->from($from, $shopName)
-            ->replyTo($replyTo, $shopName)
+        return ShopMail::message($shop, $replyTo)
             ->subject('Please sign your service waiver for '.$shopName)
             ->greeting('Hi '.($this->estimate->signer_name ?: $this->estimate->customer_name).',')
             ->line('You approved repairs on estimate #'.$this->estimate->id.'. Please review and sign the service waiver so '.$shopName.' can start your submission.')

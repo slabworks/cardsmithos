@@ -5,6 +5,7 @@ namespace App\Notifications\Estimates;
 use App\Enums\EstimateDecision;
 use App\Models\Estimate;
 use App\Models\User;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -37,7 +38,7 @@ class EstimateResponded extends Notification implements ShouldQueue
         $approved = $estimate->items->where('decision', EstimateDecision::Approved)->count();
         $declined = $estimate->items->count() - $approved;
 
-        return (new MailMessage)
+        return ShopMail::message($estimate->team)
             ->subject($estimate->signer_name.' responded to their repair estimate')
             ->line($approved.' card(s) approved and '.$declined.' declined.')
             ->action('Review decisions', route('estimates.show', [$estimate->team, $estimate]));

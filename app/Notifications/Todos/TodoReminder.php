@@ -4,6 +4,7 @@ namespace App\Notifications\Todos;
 
 use App\Models\Todo;
 use App\Models\User;
+use App\Support\ShopMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -42,7 +43,7 @@ class TodoReminder extends Notification implements ShouldQueue
         $todo = $this->todo->loadMissing('team');
         $shopName = $todo->team->name;
 
-        $message = (new MailMessage)
+        $message = ShopMail::message($todo->team)
             ->subject(__('Reminder: :task', ['task' => Str::limit($todo->body, 80)]))
             ->greeting(__('Hi :name,', ['name' => $notifiable instanceof User ? $notifiable->name : __('there')]))
             ->line(__('This to-do is still open for :shop.', ['shop' => $shopName]))

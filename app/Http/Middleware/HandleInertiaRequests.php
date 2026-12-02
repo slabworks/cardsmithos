@@ -77,6 +77,15 @@ class HandleInertiaRequests extends Middleware
                 'user' => fn () => $user?->only(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at']),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'workspaceBrand' => function () use ($user): ?array {
+                $team = $user?->currentTeam;
+                if ($team === null) {
+                    return null;
+                }
+                $settings = $team->businessSettings;
+
+                return ['name' => $settings->company_name ?? $team->name, 'logoUrl' => $settings?->logoUrl()];
+            },
             'currentTeam' => fn () => $user?->currentTeam ? $user->toUserTeam($user->currentTeam) : null,
             'teams' => fn () => $user?->toUserTeams(includeCurrent: true) ?? [],
         ];

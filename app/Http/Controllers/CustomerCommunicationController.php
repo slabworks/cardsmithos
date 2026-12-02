@@ -61,6 +61,7 @@ class CustomerCommunicationController extends Controller
             $user->name,
             $user->email,
             $lines,
+            $customer->team_id,
         ));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Email queued for :email.', ['email' => $customer->email])]);

@@ -23,6 +23,8 @@ class UpdateBusinessSettingsRequest extends FormRequest
         $team = $this->route('current_team');
 
         return [
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048', 'dimensions:max_width=2048,max_height=2048'],
+            'remove_logo' => ['sometimes', 'boolean'],
             'company_name' => ['nullable', 'string', 'max:255'],
             'store_slug' => [
                 'nullable',

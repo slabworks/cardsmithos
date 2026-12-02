@@ -310,6 +310,7 @@ export type Expense = {
 };
 
 export type DirectoryShop = {
+    logoUrl: string | null;
     slug: string;
     name: string;
     bio: string | null;
