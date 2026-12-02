@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TeamRole;
 use App\Models\Todo;
 use App\Models\User;
 use App\Notifications\Todos\TodoReminder;
@@ -38,6 +39,22 @@ test('the reminder email names the task, the due date, and the to-do list', func
         ->toContain('Due Sep 30, 2026.')
         ->toContain(route('todos.index', $user->currentTeam))
         ->not->toContain('<Sam>');
+});
+
+test('a queued to-do reminder is skipped when the recipient leaves the shop before delivery', function () {
+    config(['cardsmithos.todos.enabled' => true]);
+    Event::fake([NotificationSkipped::class]);
+    $owner = User::factory()->create();
+    $author = User::factory()->create();
+    $team = $owner->currentTeam;
+    $team->members()->attach($author, ['role' => TeamRole::Member->value]);
+    $todo = Todo::factory()->for($team)->for($author, 'creator')->create(['remind_on' => today()]);
+    $notification = new TodoReminder($todo);
+    $team->members()->detach($author);
+
+    Notification::sendNow($author, $notification, ['mail']);
+
+    Event::assertDispatched(NotificationSkipped::class);
 });
 
 test('a finished to-do has no reminder channels', function () {

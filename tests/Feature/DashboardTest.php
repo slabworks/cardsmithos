@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\CardStatus;
 use App\Enums\TeamRole;
 use App\Models\BusinessSettings;
 use App\Models\Card;
@@ -294,6 +295,34 @@ test('revenue this month removes only the shipping share of a partial payment', 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('stats.revenueThisMonth', '50.00'));
+});
+
+test('dashboard counts and billing use only customers and estimates belonging to the selected shop', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $other = Team::factory()->create();
+    $other->members()->attach($user, ['role' => TeamRole::Member->value]);
+    $otherSubmission = Submission::factory()->for($other)->withWaiver()->create();
+    $foreignQuote = Estimate::factory()->for($other)->create(['currency' => 'USD', 'tax_basis_points' => 10000]);
+
+    $submission = Submission::factory()->for($team)->withWaiver()->create(['estimate_id' => $foreignQuote->id]);
+    Card::factory()->for($submission)->manualFee(100)->create(['status' => CardStatus::InProgress]);
+    Shipment::factory()->for($submission)->create(['amount' => '50.00']);
+    Payment::factory()->for($submission)->create(['amount' => '75.00', 'paid_at' => today()]);
+
+    $mismatched = Submission::factory()->for($team)->for($otherSubmission->customer)->create();
+    Card::factory()->for($mismatched)->create(['status' => CardStatus::InProgress]);
+    Payment::factory()->for($mismatched)->create(['amount' => '400.00', 'paid_at' => today()]);
+
+    $this->actingAs($user)->get(route('dashboard', $team))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.customers', 1)
+            ->where('stats.openSubmissions', 1)
+            ->where('stats.cardsInProgress', 1)
+            ->where('stats.unsignedWaivers', 1)
+            ->where('stats.revenueThisMonth', '50.00')
+            ->has('submissionProfit.submissions', 1)
+            ->where('submissionProfit.submissions.0.customerName', $submission->customer->name));
 });
 
 test('revenue this month splits a shipping deduction across months a submission was paid', function () {

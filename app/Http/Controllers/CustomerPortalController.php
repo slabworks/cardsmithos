@@ -25,6 +25,8 @@ class CustomerPortalController extends Controller
             'cards' => fn ($query) => $query->with(['media.marks', 'customerUpdate'])->orderBy('id'),
         ]);
 
+        abort_unless($submission->customer->team_id === $submission->team_id, 404);
+
         $settings = $submission->team->settings();
 
         return Inertia::render('portal/show', [

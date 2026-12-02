@@ -42,7 +42,11 @@ class InquiryController extends Controller
     public function show(Team $current_team, Inquiry $inquiry): Response
     {
         Gate::authorize('view', $inquiry);
-        $inquiry->load(['media', 'customer', 'waiver']);
+        $inquiry->load([
+            'media',
+            'customer' => fn ($query) => $query->whereBelongsTo($current_team),
+            'waiver' => fn ($query) => $query->whereBelongsTo($current_team),
+        ]);
         $catalog = CatalogCard::query()->whereIn('id', array_filter(array_column($inquiry->cards, 'catalog_card_id')))
             ->get()->keyBy('id');
 
@@ -52,7 +56,7 @@ class InquiryController extends Controller
                 'name' => $inquiry->name,
                 'email' => $inquiry->email,
                 'confirmed' => $inquiry->confirmed_at !== null,
-                'waiverId' => $inquiry->service_waiver_id,
+                'waiverId' => $inquiry->waiver?->id,
                 'waiverSigningUrl' => $inquiry->waiver?->signingUrl(),
                 'waiverLinkExpired' => $inquiry->waiver?->isExpired() ?? false,
                 'customer' => $inquiry->customer?->only(['id', 'name']),
@@ -75,10 +79,12 @@ class InquiryController extends Controller
                 ->get(['id', 'name']),
             'estimates' => $current_team->estimates()->where(function (Builder $query) use ($inquiry): void {
                 $query->where('inquiry_id', $inquiry->id);
-                if ($inquiry->service_waiver_id !== null) {
-                    $query->orWhere('service_waiver_id', $inquiry->service_waiver_id);
+                if ($inquiry->waiver !== null) {
+                    $query->orWhere('service_waiver_id', $inquiry->waiver->id);
                 }
-            })->latest('id')->get(['id', 'status', 'inquiry_id']),
+            })->select(['id', 'status'])
+                ->withAggregate(['inquiry as inquiry_id' => fn (Builder $query) => $query->whereBelongsTo($current_team)], 'id')
+                ->latest('id')->get(),
         ]);
     }
 

@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Waivers\AssignServiceWaiver;
+use App\Actions\Waivers\IssueServiceWaiver;
 use App\Enums\TeamRole;
 use App\Models\CatalogCard;
 use App\Models\Customer;
@@ -1060,3 +1062,31 @@ test('the waiver signed email omits the roster when no cards were added', functi
     expect((string) $mail->render())->not->toContain('Cards the customer added')
         ->toContain('View waiver');
 })->with(['older waiver' => [null], 'empty roster' => [[]]]);
+
+test('a waiver never presents an assigned customer from another shop', function () {
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+    $other = Customer::factory()->create(['name' => 'Private Customer', 'email' => 'private@example.org']);
+    $waiver = ServiceWaiver::factory()->for($team)->for($other)->create();
+
+    $this->get($waiver->signingUrl())->assertInertia(fn (Assert $page) => $page->where('customer', null));
+    $this->actingAs($owner)->get(route('waivers.show', [$team, $waiver]))->assertInertia(fn (Assert $page) => $page->where('waiver.customer', null));
+    $this->get(route('waivers.index', $team))->assertInertia(fn (Assert $page) => $page->where('waivers.data.0.customer', null));
+    $this->get(route('waivers.index', [$team, 'search' => $other->name]))->assertInertia(fn (Assert $page) => $page->where('waivers.data', []));
+
+    $message = (new WaiverSigned($waiver))->toMail($owner);
+    expect(implode(' ', $message->introLines))->not->toContain($other->name, $other->email);
+});
+
+test('waiver actions cannot persist a customer association across shops', function () {
+    $waiver = ServiceWaiver::factory()->create();
+    $customer = Customer::factory()->create();
+
+    expect(fn () => app(IssueServiceWaiver::class)->handle($waiver->team, $customer))
+        ->toThrow(LogicException::class, 'The waiver and customer must belong to the same shop.');
+    expect(fn () => app(AssignServiceWaiver::class)->handle($waiver, $customer))
+        ->toThrow(LogicException::class, 'The waiver and customer must belong to the same shop.');
+
+    $this->assertDatabaseCount('service_waivers', 1);
+    expect($waiver->fresh()->customer_id)->toBeNull();
+});

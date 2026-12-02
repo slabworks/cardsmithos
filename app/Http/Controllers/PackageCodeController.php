@@ -39,6 +39,7 @@ class PackageCodeController extends Controller
     private function waiverForCode(string $code): ServiceWaiver
     {
         return ServiceWaiver::query()
+            ->has('team')
             ->where('package_code', ServiceWaiver::normalizePackageCode($code))
             ->firstOrFail();
     }

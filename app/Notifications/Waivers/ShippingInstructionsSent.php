@@ -3,6 +3,7 @@
 namespace App\Notifications\Waivers;
 
 use App\Models\ServiceWaiver;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -26,6 +27,12 @@ class ShippingInstructionsSent extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $notifiable instanceof User
+            && $notifiable->ownedTeams()->whereKey($this->waiver->team_id)->exists();
     }
 
     /**

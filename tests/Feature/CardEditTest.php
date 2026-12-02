@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the card edit page includes details photos treatments and form options', function () {
-    Storage::fake('public');
+    Storage::fake('local');
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withSignedWaiver()->create();
     $card = Card::factory()->for($submission)->create(['status' => CardStatus::InProgress]);
@@ -83,7 +83,7 @@ test('card edit pages require authentication and the correct shop and submission
 
 test('staff see the original damage report for the exact quoted card without publishing it to the submission portal', function () {
     config(['cardsmithos.inquiries.enabled' => true]);
-    Storage::fake('public');
+    Storage::fake('local');
     $user = User::factory()->create();
     $team = $user->currentTeam;
     $inquiry = Inquiry::factory()->for($team)->create();

@@ -124,7 +124,7 @@ class Team extends Model
      */
     public function submissions(): HasMany
     {
-        return $this->hasMany(Submission::class);
+        return $this->hasMany(Submission::class)->withShopCustomer();
     }
 
     /**
@@ -132,7 +132,7 @@ class Team extends Model
      */
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class);
+        return $this->hasMany(Payment::class)->withShopSubmission();
     }
 
     /**
@@ -197,5 +197,11 @@ class Team extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /** Resolve the {user} in team settings through this team's membership. */
+    protected function childRouteBindingRelationshipName(mixed $childType): string
+    {
+        return $childType === 'user' ? 'members' : parent::childRouteBindingRelationshipName($childType);
     }
 }

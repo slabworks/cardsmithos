@@ -5,6 +5,7 @@ use App\Models\BusinessSettings;
 use App\Models\Card;
 use App\Models\Customer;
 use App\Models\Estimate;
+use App\Models\Payment;
 use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
@@ -31,6 +32,31 @@ test('a teammate sees only their shop submissions and can filter by status', fun
             ->has('submissions.data', 1)
             ->where('submissions.data.0.status', 'complete')
             ->where('filters.status', 'complete'));
+});
+
+test('a submission linked to another shop customer is excluded from staff records and printouts', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->for(Customer::factory())->create();
+    $card = Card::factory()->for($submission)->create();
+
+    $this->actingAs($user);
+    $this->get(route('submissions.index', $team))->assertInertia(fn (Assert $page) => $page->has('submissions.data', 0));
+    $this->get(route('cards.index', $team))->assertInertia(fn (Assert $page) => $page->has('cards.data', 0));
+    $this->get(route('submissions.show', [$team, $submission]))->assertNotFound();
+    $this->get(route('submissions.invoice.create', [$team, $submission]))->assertNotFound();
+    $this->post(route('cards.identifiers', $team), ['card_ids' => [$card->id]])->assertNotFound();
+});
+
+test('deleting a submission preserves a payment with a different shop owner', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->create();
+    $payment = Payment::factory()->for(User::factory()->create()->currentTeam)->for($submission)->create();
+
+    $this->actingAs($user)->delete(route('submissions.destroy', [$user->currentTeam, $submission]))->assertConflict();
+
+    $this->assertModelExists($submission);
+    $this->assertModelExists($payment);
 });
 
 test('the open work queue finds submission numbers, customers, cards and packages within the shop', function () {

@@ -126,7 +126,7 @@ class Customer extends Model
      */
     public function submissions(): HasMany
     {
-        return $this->hasMany(Submission::class);
+        return $this->hasMany(Submission::class)->withShopCustomer();
     }
 
     /**
@@ -134,7 +134,8 @@ class Customer extends Model
      */
     public function serviceWaivers(): HasMany
     {
-        return $this->hasMany(ServiceWaiver::class);
+        return $this->hasMany(ServiceWaiver::class)
+            ->where('service_waivers.team_id', self::waiverCustomerTeam());
     }
 
     /**
@@ -146,8 +147,16 @@ class Customer extends Model
     {
         return $this->hasOne(ServiceWaiver::class)->ofMany(
             ['signed_at' => 'max'],
-            fn (Builder $query) => $query->whereNotNull('signed_at'),
+            fn (Builder $query) => $query->whereNotNull('signed_at')
+                ->where('service_waivers.team_id', self::waiverCustomerTeam()),
         );
+    }
+
+    /** @return Builder<Customer> */
+    private static function waiverCustomerTeam(): Builder
+    {
+        return self::query()->select('customers.team_id')
+            ->whereColumn('customers.id', 'service_waivers.customer_id');
     }
 
     public function hasSignedWaiver(): bool

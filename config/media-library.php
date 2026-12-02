@@ -27,13 +27,16 @@ use Spatie\MediaLibrary\Support\PathGenerator\DefaultPathGenerator;
 use Spatie\MediaLibrary\Support\UrlGenerator\DefaultUrlGenerator;
 use Spatie\MediaLibraryPro\Models\TemporaryUpload;
 
+$disk = env('MEDIA_DISK', 'local');
+$conversionsDisk = env('MEDIA_CONVERSIONS_DISK');
+
 return [
 
     /*
      * The disk on which to store added files and derived images by default. Choose
      * one or more of the disks you've configured in config/filesystems.php.
      */
-    'disk_name' => env('MEDIA_DISK', 'local'),
+    'disk_name' => $disk === 'public' ? 'local' : $disk,
 
     /*
      * The disk on which to store conversions (thumbnails, etc.) and responsive images
@@ -44,7 +47,7 @@ return [
      * This is useful when the originals live on a remote disk (e.g. S3) but the
      * generated derivatives should stay local for faster access and lower egress.
      */
-    'conversions_disk_name' => env('MEDIA_CONVERSIONS_DISK', null),
+    'conversions_disk_name' => $conversionsDisk === 'public' ? null : $conversionsDisk,
 
     /*
      * The maximum file size of an item in bytes.

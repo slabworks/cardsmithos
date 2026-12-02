@@ -35,11 +35,11 @@ class ServiceWaiverController extends Controller
         $packageCode = ServiceWaiver::normalizePackageCode($search);
 
         $waivers = $current_team->serviceWaivers()
-            ->with('customer')
-            ->when($search !== '', function ($query) use ($search, $packageCode) {
-                $query->where(function ($query) use ($search, $packageCode) {
+            ->with(['customer' => fn ($query) => $query->whereBelongsTo($current_team)])
+            ->when($search !== '', function ($query) use ($search, $packageCode, $current_team) {
+                $query->where(function ($query) use ($search, $packageCode, $current_team) {
                     $query->where('signer_name', 'like', '%'.$search.'%')
-                        ->orWhereHas('customer', fn ($query) => $query->where('name', 'like', '%'.$search.'%'));
+                        ->orWhereHas('customer', fn ($query) => $query->whereBelongsTo($current_team)->where('name', 'like', '%'.$search.'%'));
 
                     if ($packageCode !== '') {
                         $query->orWhere('package_code', 'like', '%'.$packageCode.'%');
@@ -105,7 +105,7 @@ class ServiceWaiverController extends Controller
     {
         Gate::authorize('view', $serviceWaiver);
 
-        $serviceWaiver->load('customer');
+        $serviceWaiver->load(['customer' => fn ($query) => $query->whereBelongsTo($current_team)]);
         $inquiries = Inquiry::enabled() ? $current_team->inquiries()->where('service_waiver_id', $serviceWaiver->id)
             ->latest('id')->get(['id', 'name', 'confirmed_at']) : collect();
         $contact = ! Inquiry::enabled() && $serviceWaiver->customer_id === null ? $serviceWaiver->pendingInquiryEmail() : null;
@@ -175,7 +175,7 @@ class ServiceWaiverController extends Controller
         Gate::authorize('update', $serviceWaiver);
         Gate::authorize('create', Customer::class);
 
-        if (Inquiry::enabled() && $serviceWaiver->inquiries()->whereNull('confirmed_at')->exists()) {
+        if (Inquiry::enabled() && $serviceWaiver->inquiries()->whereBelongsTo($current_team)->whereNull('confirmed_at')->exists()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Confirm the customer on the linked repair inquiry.')]);
 
             return back();

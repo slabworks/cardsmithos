@@ -175,3 +175,49 @@ test('empty inquiries and absent waiver rosters return useful errors', function 
 
     expect($estimate->items()->count())->toBe(1);
 });
+
+test('staff and customer estimates hide a source inquiry owned by another shop', function () {
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+    $otherInquiry = Inquiry::factory()->create();
+    $otherWaiver = ServiceWaiver::factory()->for($otherInquiry->team)->create();
+    $estimate = Estimate::factory()->for($team)->for($otherInquiry)->for($otherWaiver, 'waiver')->sent()->create();
+    $estimate->items()->create([
+        'position' => 1, 'name' => 'Pikachu', 'tcg' => 'pokemon', 'fee_cents' => 1000,
+        'inquiry_details' => ['issues' => ['dents'], 'notes' => 'Private intake notes.', 'photos' => []],
+    ]);
+
+    $this->get($estimate->customerUrl())->assertInertia(fn (Assert $page) => $page
+        ->where('estimate.inquiryId', null)->where('estimate.items.0.inquiryDetails', null)
+        ->where('waiverSigningUrl', null));
+    $this->actingAs($owner)->get(route('estimates.show', [$team, $estimate]))->assertInertia(fn (Assert $page) => $page
+        ->where('estimate.inquiryId', null)->where('estimate.items.0.inquiryDetails', null)->where('waiver', null));
+    $this->get(route('estimates.index', $team))->assertInertia(fn (Assert $page) => $page
+        ->where('estimates.data.0.inquiryId', null)->where('estimates.data.0.waiverId', null));
+});
+
+test('creating a quote and confirming an inquiry leave a foreign shop draft alone', function () {
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+    $inquiry = Inquiry::factory()->for($team)->create();
+    $other = User::factory()->create();
+    $foreignDraft = Estimate::factory()->for($other->currentTeam)->for($inquiry)->create(['service_waiver_id' => null]);
+    $waiver = ServiceWaiver::factory()->for($team)->signed()->create(['signer_email' => $inquiry->email]);
+
+    $response = $this->actingAs($owner)->post(route('inquiries.estimates.store', [$team, $inquiry]));
+    $draft = $team->estimates()->sole();
+    $response->assertRedirect(route('estimates.show', [$team, $draft]));
+    $this->post(route('inquiries.confirm', [$team, $inquiry]), ['service_waiver_id' => $waiver->id])->assertSessionHasNoErrors();
+
+    expect($draft->fresh()->service_waiver_id)->toBe($waiver->id)
+        ->and($foreignDraft->fresh()->service_waiver_id)->toBeNull();
+});
+
+test('a quote from a previously confirmed inquiry never copies a foreign shop waiver', function () {
+    $owner = User::factory()->create();
+    $waiver = ServiceWaiver::factory()->signed()->create();
+    $inquiry = Inquiry::factory()->for($owner->currentTeam)->for($waiver, 'waiver')->create(['confirmed_at' => now()]);
+
+    $this->actingAs($owner)->post(route('inquiries.estimates.store', [$owner->currentTeam, $inquiry]))->assertSessionHasNoErrors();
+    expect($owner->currentTeam->estimates()->sole()->service_waiver_id)->toBeNull();
+});

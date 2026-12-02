@@ -11,6 +11,7 @@ use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -144,7 +145,14 @@ class CustomerController extends Controller
     {
         Gate::authorize('delete', $customer);
 
-        $customer->delete();
+        DB::transaction(function () use ($current_team, $customer): void {
+            $customer = $current_team->customers()->lockForUpdate()->findOrFail($customer->id);
+            $submissions = Submission::query()->whereBelongsTo($customer);
+            (clone $submissions)->orderBy('id')->lockForUpdate()->pluck('id');
+            abort_if($submissions->withForeignOwnership($current_team)->exists(), 409);
+
+            $customer->delete();
+        }, attempts: 3);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Customer deleted.')]);
 

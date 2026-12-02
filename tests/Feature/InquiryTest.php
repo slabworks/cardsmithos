@@ -4,6 +4,7 @@ use App\Enums\TeamRole;
 use App\Models\BusinessSettings;
 use App\Models\CatalogCard;
 use App\Models\Customer;
+use App\Models\Estimate;
 use App\Models\Inquiry;
 use App\Models\ServiceWaiver;
 use App\Models\User;
@@ -421,4 +422,30 @@ test('issue selections and other descriptions are available to the shop reviewin
     $this->actingAs($owner)->get(route('inquiries.show', [$owner->currentTeam, $inquiry]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('inquiry.cards.0.issueLabels', ['Edge lifts', 'Warping / curling', 'Other issue']));
+});
+
+test('review omits stored links to another shop customer or unsigned waiver', function () {
+    $owner = User::factory()->create();
+    $otherCustomer = Customer::factory()->create();
+    $otherWaiver = ServiceWaiver::factory()->forCustomer($otherCustomer)->create();
+    $inquiry = Inquiry::factory()->for($owner->currentTeam)->for($otherCustomer)->for($otherWaiver, 'waiver')->create();
+    ServiceWaiver::factory()->for($owner->currentTeam)->for($otherCustomer)->signed()->create(['signer_email' => $inquiry->email]);
+
+    $this->actingAs($owner)->get(route('inquiries.show', [$owner->currentTeam, $inquiry]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('inquiry.waiverId', null)->where('inquiry.waiverSigningUrl', null)
+            ->where('inquiry.customer', null)->where('waivers', []));
+});
+
+test('estimates listed through a shared waiver never point to a foreign source inquiry', function () {
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+    $waiver = ServiceWaiver::factory()->for($team)->signed()->create();
+    $inquiry = Inquiry::factory()->for($team)->for($waiver, 'waiver')->create();
+    $otherInquiry = Inquiry::factory()->create();
+    $estimate = Estimate::factory()->for($team)->for($waiver, 'waiver')->for($otherInquiry)->create();
+
+    $this->actingAs($owner)->get(route('inquiries.show', [$team, $inquiry]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('estimates.0.id', $estimate->id)->where('estimates.0.inquiry_id', null));
 });

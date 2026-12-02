@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BindsToActiveShop;
 use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Writer;
 use Database\Factories\ServiceWaiverFactory;
@@ -50,6 +51,8 @@ use Illuminate\Support\Facades\URL;
 ])]
 class ServiceWaiver extends Model
 {
+    use BindsToActiveShop;
+
     /** @use HasFactory<ServiceWaiverFactory> */
     use HasFactory;
 

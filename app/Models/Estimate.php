@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BindsToActiveShop;
 use App\Enums\Currency;
 use App\Enums\EstimateDecision;
 use App\Enums\EstimateStatus;
@@ -71,6 +72,8 @@ use Illuminate\Support\Str;
 ])]
 class Estimate extends Model
 {
+    use BindsToActiveShop;
+
     /** @use HasFactory<EstimateFactory> */
     use HasFactory;
 

@@ -112,11 +112,9 @@ class TeamController extends Controller
     {
         $user = $this->authenticatedUser($request);
 
-        abort_unless($user->belongsToTeam($team), 403);
+        abort_unless($user->switchTeam($team), 403);
 
-        $user->switchTeam($team);
-
-        return back();
+        return to_route('dashboard', ['current_team' => $team]);
     }
 
     /**

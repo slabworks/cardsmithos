@@ -6,6 +6,7 @@ use App\Enums\EstimateStatus;
 use App\Models\Estimate;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -21,18 +22,24 @@ class EstimatePublished extends Notification implements ShouldQueue
         return ['mail'];
     }
 
-    public function shouldSend(object $notifiable, string $channel): bool
+    public function shouldSend(AnonymousNotifiable $notifiable, string $channel): bool
     {
-        $estimate = $this->estimate->fresh();
+        $recipient = $notifiable->routeNotificationFor($channel);
+        $estimate = Estimate::query()->whereHas('team')->find($this->estimate->id);
 
-        return $estimate !== null
-            && $estimate->status === EstimateStatus::Sent
-            && ! $estimate->isExpired();
+        if (! is_string($recipient) || $estimate === null || $estimate->status !== EstimateStatus::Sent
+            || $estimate->isExpired() || strcasecmp($recipient, (string) $estimate->customer_email) !== 0) {
+            return false;
+        }
+
+        $this->estimate = $estimate;
+
+        return true;
     }
 
     public function toMail(object $notifiable): MailMessage
     {
-        $estimate = $this->estimate->fresh(['team.businessSettings']) ?? $this->estimate;
+        $estimate = $this->estimate->loadMissing('team.businessSettings');
         $shop = $estimate->team;
 
         return (new MailMessage)

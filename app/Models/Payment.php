@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 
 /**
@@ -57,6 +58,17 @@ class Payment extends Model
     }
 
     /**
+     * @param  Builder<Payment>  $query
+     * @return Builder<Payment>
+     */
+    public function scopeWithShopSubmission(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $payments) => $payments->whereNull('payments.submission_id')
+            ->orWhereHas('submission', fn (Builder $submissions) => $submissions
+                ->whereColumn('submissions.team_id', 'payments.team_id')->withShopCustomer()));
+    }
+
+    /**
      * One-off payments and manual submissions use the shop currency. Quoted submissions use the approved currency.
      *
      * @param  Builder<Payment>  $query
@@ -66,9 +78,10 @@ class Payment extends Model
     {
         $shopCurrency = $team->businessSettings->currency ?? Currency::Usd;
         $submissions = $team->submissions()->select('submissions.id')
-            ->leftJoin('estimates', 'estimates.id', '=', 'submissions.estimate_id')
+            ->leftJoin('estimates', fn (JoinClause $join) => $join->on('estimates.id', '=', 'submissions.estimate_id')
+                ->on('estimates.team_id', '=', 'submissions.team_id'))
             ->where(fn ($match) => $match->where('estimates.currency', $currency)
-                ->when($currency === $shopCurrency, fn ($defaults) => $defaults->orWhereNull('submissions.estimate_id')));
+                ->when($currency === $shopCurrency, fn ($defaults) => $defaults->orWhereNull('estimates.id')));
 
         return $query->where(fn ($match) => $match->whereIn('payments.submission_id', $submissions)
             ->when($currency === $shopCurrency, fn ($defaults) => $defaults->orWhereNull('payments.submission_id')));

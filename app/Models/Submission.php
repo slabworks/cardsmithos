@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Concerns\BindsToActiveShop;
 use App\Enums\Currency;
 use App\Enums\SubmissionStatus;
 use Database\Factories\SubmissionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +38,8 @@ use Illuminate\Support\Str;
 #[Fillable(['team_id', 'user_id', 'customer_id', 'status', 'notes'])]
 class Submission extends Model
 {
+    use BindsToActiveShop;
+
     /** @use HasFactory<SubmissionFactory> */
     use HasFactory;
 
@@ -109,6 +113,29 @@ class Submission extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /**
+     * @param  Builder<Submission>  $query
+     * @return Builder<Submission>
+     */
+    public function scopeWithShopCustomer(Builder $query): Builder
+    {
+        return $query->whereHas('customer', fn (Builder $customers) => $customers
+            ->whereColumn('customers.team_id', 'submissions.team_id'));
+    }
+
+    /**
+     * Check every row affected by the database's cascading delete, including links hidden from shop views.
+     *
+     * @param  Builder<Submission>  $query
+     * @return Builder<Submission>
+     */
+    public function scopeWithForeignOwnership(Builder $query, Team $shop): Builder
+    {
+        return $query->where(fn (Builder $submissions) => $submissions->where('submissions.team_id', '!=', $shop->id)
+            ->orWhereExists(Payment::query()->select('id')->whereColumn('payments.submission_id', 'submissions.id')
+                ->where('payments.team_id', '!=', $shop->id)->toBase()));
+    }
+
     /** @return BelongsTo<Estimate, $this> */
     public function estimate(): BelongsTo
     {
@@ -128,7 +155,7 @@ class Submission extends Model
      */
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class);
+        return $this->hasMany(Payment::class)->withShopSubmission();
     }
 
     /**
@@ -139,9 +166,16 @@ class Submission extends Model
         return $this->hasMany(Shipment::class);
     }
 
+    public function sourceEstimate(): ?Estimate
+    {
+        $estimate = $this->estimate;
+
+        return $estimate?->team_id === $this->team_id ? $estimate : null;
+    }
+
     public function billingCurrency(?BusinessSettings $settings): Currency
     {
-        return $this->estimate->currency ?? $settings->currency ?? Currency::Usd;
+        return $this->sourceEstimate()->currency ?? $settings->currency ?? Currency::Usd;
     }
 
     public function cardRateSettings(?BusinessSettings $settings): ?BusinessSettings
@@ -151,9 +185,9 @@ class Submission extends Model
 
     public function billingTaxRate(?BusinessSettings $settings): float
     {
-        return $this->estimate === null
-            ? (float) ($settings->tax_rate ?? 0)
-            : $this->estimate->tax_basis_points / 100;
+        $estimate = $this->sourceEstimate();
+
+        return $estimate === null ? (float) ($settings->tax_rate ?? 0) : $estimate->tax_basis_points / 100;
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Notifications\Waivers;
 
 use App\Models\ServiceWaiver;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -31,12 +32,21 @@ class WaiverSigned extends Notification implements ShouldQueue
         return ['mail'];
     }
 
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $notifiable instanceof User
+            && $notifiable->ownedTeams()->whereKey($this->waiver->team_id)->exists();
+    }
+
     /**
      * Get the mail representation of the notification.
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $waiver = $this->waiver->loadMissing(['team.businessSettings', 'customer']);
+        $waiver = $this->waiver->load([
+            'team.businessSettings',
+            'customer' => fn ($query) => $query->where('team_id', $this->waiver->team_id),
+        ]);
         $settings = $waiver->team->businessSettings;
         $shopName = $settings->company_name ?? $waiver->team->name;
         $signedAt = $waiver->signed_at?->timezone(config()->string('app.timezone'))->toDayDateTimeString();

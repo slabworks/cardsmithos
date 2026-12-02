@@ -41,8 +41,9 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/storage',
-            'visibility' => 'public',
+            'url' => '/legacy-shop-media',
+            'visibility' => 'private',
+            'serve' => true,
             'throw' => false,
             'report' => false,
         ],
@@ -73,8 +74,6 @@ return [
     |
     */
 
-    'links' => [
-        public_path('storage') => storage_path('app/public'),
-    ],
+    'links' => [],
 
 ];

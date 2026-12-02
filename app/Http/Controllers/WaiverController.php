@@ -30,7 +30,10 @@ class WaiverController extends Controller
 {
     public function show(ServiceWaiver $serviceWaiver): Response
     {
-        $serviceWaiver->load(['customer', 'team.businessSettings']);
+        $serviceWaiver->load([
+            'customer' => fn ($query) => $query->where('team_id', $serviceWaiver->team_id),
+            'team.businessSettings',
+        ]);
 
         $settings = $serviceWaiver->team->businessSettings;
         $inquiry = ! Inquiry::enabled() || $serviceWaiver->isSigned() || $serviceWaiver->customer_id !== null ? null
