@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TeamRole;
 use App\Models\Todo;
 use App\Models\User;
 use App\Notifications\Todos\TodoReminder;
@@ -95,6 +96,34 @@ test('a finished to-do does not send a reminder', function () {
     $this->artisan('todos:send-reminders')->assertSuccessful();
 
     Notification::assertNothingSent();
+});
+
+test('the shop owner receives the reminder when its author has left the shop', function () {
+    Notification::fake();
+    $owner = User::factory()->create();
+    $author = User::factory()->create();
+    $team = $owner->currentTeam;
+    $team->members()->attach($author, ['role' => TeamRole::Member->value]);
+    $todo = Todo::factory()->for($team)->for($author, 'creator')->create(['remind_on' => today()]);
+    $team->members()->detach($author);
+
+    $this->artisan('todos:send-reminders')->assertSuccessful();
+
+    Notification::assertNotSentTo($author, TodoReminder::class);
+    Notification::assertSentTo($owner, TodoReminder::class, fn (TodoReminder $reminder) => $reminder->todo->is($todo));
+});
+
+test('deleting a shop leaves its to-do reminders unsent', function () {
+    Notification::fake();
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+    $todo = Todo::factory()->for($team)->for($owner, 'creator')->create(['remind_on' => today()]);
+    $team->delete();
+
+    $this->artisan('todos:send-reminders')->assertSuccessful();
+
+    Notification::assertNothingSent();
+    expect($todo->fresh()->reminder_sent_at)->toBeNull();
 });
 
 test('a reminder is emailed only once', function () {

@@ -387,9 +387,10 @@ test('users can switch teams', function () {
 
     $response = $this
         ->actingAs($user)
+        ->from(route('customers.index', ['current_team' => $user->currentTeam, 'search' => 'Private customer']))
         ->post(route('teams.switch', $team));
 
-    $response->assertRedirect();
+    $response->assertRedirect(route('dashboard', $team));
 
     expect($user->fresh()->current_team_id)->toEqual($team->id);
 });

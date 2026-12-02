@@ -52,7 +52,8 @@ class PaymentController extends Controller
 
         $filters = $this->filters($request);
         $shopCurrency = $current_team->businessSettings->currency ?? Currency::Usd;
-        $currencies = $current_team->estimates()->whereHas('submission.payments')
+        $currencies = $current_team->estimates()->whereHas('submission', fn (Builder $submissions) => $submissions
+            ->where('team_id', $current_team->id)->has('payments'))
             ->where('currency', '!=', $shopCurrency)->distinct()->orderBy('currency')->toBase()->pluck('currency')->prepend($shopCurrency->value);
         $requestedCurrency = $request->query('currency');
         $currency = is_string($requestedCurrency) && $currencies->containsStrict($requestedCurrency)

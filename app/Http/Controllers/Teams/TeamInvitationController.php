@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class TeamInvitationController extends Controller
@@ -44,8 +45,6 @@ class TeamInvitationController extends Controller
      */
     public function destroy(Team $team, TeamInvitation $invitation): RedirectResponse
     {
-        abort_unless($invitation->team_id === $team->id, 404);
-
         Gate::authorize('cancelInvitation', $team);
 
         $invitation->delete();
@@ -63,6 +62,11 @@ class TeamInvitationController extends Controller
         $user = $this->authenticatedUser($request);
 
         DB::transaction(function () use ($user, $invitation) {
+            $invitation = TeamInvitation::query()->lockForUpdate()->findOrFail($invitation->id);
+            abort_unless($invitation->isPending(), 409);
+            if ($invitation->role === TeamRole::Owner) {
+                throw ValidationException::withMessages(['invitation' => __('Shop ownership cannot be granted by invitation.')]);
+            }
             $team = $invitation->team;
 
             $team->memberships()->firstOrCreate(
@@ -85,7 +89,7 @@ class TeamInvitationController extends Controller
      */
     public function decline(RespondToTeamInvitationRequest $request, TeamInvitation $invitation): RedirectResponse
     {
-        $invitation->delete();
+        abort_unless(TeamInvitation::whereKey($invitation->id)->whereNull('accepted_at')->delete() === 1, 409);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation declined.')]);
 

@@ -43,6 +43,7 @@ class CardController extends Controller
             ->join('submissions', 'submissions.id', '=', 'cards.submission_id')
             ->join('customers', 'customers.id', '=', 'submissions.customer_id')
             ->where('submissions.team_id', $current_team->id)
+            ->whereColumn('customers.team_id', 'submissions.team_id')
             ->when($filters['name'] !== '', fn ($query) => $query->where('cards.name', 'like', '%'.$filters['name'].'%'))
             ->when($filters['customer'] !== '', fn ($query) => $query->where('customers.name', 'like', '%'.$filters['customer'].'%'))
             ->when($filters['status'] !== '', fn ($query) => $query->where('cards.status', $filters['status']))

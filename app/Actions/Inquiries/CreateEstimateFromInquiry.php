@@ -16,7 +16,7 @@ class CreateEstimateFromInquiry
     {
         return DB::transaction(function () use ($inquiry, $user): Estimate {
             $inquiry = Inquiry::query()->lockForUpdate()->findOrFail($inquiry->id);
-            $draft = $inquiry->estimates()->where('status', EstimateStatus::Draft)->latest('id')->first();
+            $draft = $inquiry->estimates()->where('team_id', $inquiry->team_id)->where('status', EstimateStatus::Draft)->latest('id')->first();
             if ($draft !== null) {
                 return $draft;
             }
@@ -26,7 +26,7 @@ class CreateEstimateFromInquiry
             $settings = $inquiry->team->settings();
             $estimate = $inquiry->team->estimates()->create([
                 'inquiry_id' => $inquiry->id,
-                'service_waiver_id' => $inquiry->confirmed_at === null ? null : $inquiry->service_waiver_id,
+                'service_waiver_id' => $inquiry->confirmed_at === null ? null : $inquiry->waiver()->where('team_id', $inquiry->team_id)->value('id'),
                 'user_id' => $user->id,
                 'status' => EstimateStatus::Draft,
                 'currency' => $settings->currency,

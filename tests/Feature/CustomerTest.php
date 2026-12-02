@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\Customer;
+use App\Models\Payment;
+use App\Models\ServiceWaiver;
+use App\Models\Submission;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
@@ -317,16 +320,61 @@ test('a teammate can update a customer', function () {
     expect($customer->fresh()->name)->toBe('Renamed Customer');
 });
 
+test('customer history and invoice previews exclude mismatched shop records', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $other = Team::factory()->create();
+    $submission = Submission::factory()->for($team)->withWaiver()->create();
+    $customer = $submission->customer;
+    Submission::factory()->for($other)->for($customer)->create();
+    ServiceWaiver::factory()->for($other)->for($customer)->signed()->create();
+
+    $this->actingAs($user)->get(route('customers.index', $team))
+        ->assertInertia(fn (Assert $page) => $page->where('customers.data.0.submissionsCount', 1));
+    $this->get(route('customers.show', [$team, $customer]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('submissions.data', 1)
+            ->where('submissions.data.0.id', $submission->id)
+            ->has('waivers', 1)
+            ->where('waivers.0.isSigned', false)
+            ->where('customer.hasSignedWaiver', false));
+    $this->get(route('customers.communications.index', [$team, $customer]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('submissions', 1)
+            ->where('submissions.0.id', $submission->id));
+});
+
 test('a teammate can delete a customer', function () {
     $user = User::factory()->create();
     $customer = Customer::factory()->for($user->currentTeam)->create();
+    $submission = Submission::factory()->for($user->currentTeam)->for($customer)->create();
+    $payment = Payment::factory()->for($submission)->create();
 
     $this->actingAs($user)
         ->delete(route('customers.destroy', [$user->currentTeam, $customer]))
         ->assertRedirect(route('customers.index', $user->currentTeam));
 
     $this->assertModelMissing($customer);
+    $this->assertModelMissing($submission);
+    $this->assertModelMissing($payment);
 });
+
+test('deleting a customer preserves linked records owned by another shop', function (bool $foreignSubmission) {
+    $user = User::factory()->create();
+    $shop = $user->currentTeam;
+    $otherShop = Team::factory()->create();
+    $customer = Customer::factory()->for($shop)->create();
+    $submission = Submission::factory()->for($foreignSubmission ? $otherShop : $shop)->for($customer)->create();
+    $payment = $foreignSubmission ? null : Payment::factory()->for($otherShop)->for($submission)->create();
+
+    $this->actingAs($user)->delete(route('customers.destroy', [$shop, $customer]))->assertConflict();
+
+    $this->assertModelExists($customer);
+    $this->assertModelExists($submission);
+    if ($payment !== null) {
+        $this->assertModelExists($payment);
+    }
+})->with(['foreign submission' => true, 'local submission with a foreign payment' => false]);
 
 test('a customer from another shop is not found through this shop', function () {
     $user = User::factory()->create();

@@ -3,6 +3,7 @@
 namespace App\Notifications\Inquiries;
 
 use App\Models\Inquiry;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -25,7 +26,9 @@ class InquirySubmitted extends Notification implements ShouldQueue
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        return Inquiry::enabled();
+        return Inquiry::enabled()
+            && $notifiable instanceof User
+            && $notifiable->ownedTeams()->whereKey($this->inquiry->team_id)->exists();
     }
 
     public function toMail(object $notifiable): MailMessage

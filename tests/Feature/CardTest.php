@@ -73,6 +73,28 @@ test('a typed fee overrides the computed one', function () {
         ->and($card->fee_is_manual)->toBeTrue();
 });
 
+test('card pricing and invoices ignore a quote from another shop', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    BusinessSettings::factory()->for($team)->flat(25)->create(['currency' => 'USD', 'tax_rate' => 5]);
+    $foreignQuote = Estimate::factory()->create(['currency' => 'CAD', 'tax_basis_points' => 1300]);
+    $item = EstimateItem::factory()->for($foreignQuote)->create(['fee_cents' => 3250]);
+    $submission = Submission::factory()->for($team)->for($foreignQuote)->create();
+    $card = Card::factory()->for($submission)->for($item, 'estimateItem')->create();
+
+    $this->actingAs($user)->get(route('submissions.show', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page->where('sourceEstimateId', null));
+    $this->get(route('submissions.cards.edit', [$team, $submission, $card]))
+        ->assertInertia(fn (Assert $page) => $page->where('card.quotedFee', null));
+    $this->get(route('submissions.invoice.create', [$team, $submission]))
+        ->assertInertia(fn (Assert $page) => $page->where('shop.currency', 'USD')->where('defaults.tax_rate', 5));
+    $this->patch(route('submissions.cards.update', [$team, $submission, $card]), [
+        'name' => $card->name, 'tcg' => $card->tcg->value, 'rate_type' => 'flat', 'estimated_fee' => null,
+    ])->assertSessionHasNoErrors();
+
+    expect($card->fresh()->estimated_fee)->toBe('25.00');
+});
+
 test('card pricing and invoices on a quote use fees in its currency after the shop changes currency', function () {
     $user = User::factory()->create();
     $team = $user->currentTeam;

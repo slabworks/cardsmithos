@@ -40,10 +40,14 @@ class EstimateController extends Controller
         $search = $request->string('search')->trim()->toString();
         $awaitingIntake = $request->query('view') === 'intake';
         $estimates = $current_team->estimates()
+            ->with(['waiver' => fn ($query) => $query->whereBelongsTo($current_team)->select('id')])
+            ->when(Inquiry::enabled(), fn ($query) => $query->with([
+                'inquiry' => fn ($inquiries) => $inquiries->whereBelongsTo($current_team)->select('id'),
+            ]))
             ->when($awaitingIntake, fn ($query) => $query
                 ->where('status', EstimateStatus::Responded)
                 ->whereHas('items', fn ($items) => $items->where('decision', EstimateDecision::Approved))
-                ->whereDoesntHave('submission'))
+                ->whereDoesntHave('submission', fn ($query) => $query->whereBelongsTo($current_team)))
             ->when($search !== '', fn ($query) => $query->where(function (Builder $match) use ($search): void {
                 if (preg_match('/^#?([0-9]+)$/D', $search, $number)) {
                     $match->whereKey((int) $number[1]);
@@ -63,8 +67,8 @@ class EstimateController extends Controller
                 'statusLabel' => $estimate->isExpired() ? 'Expired' : $estimate->status->label(),
                 'customerName' => $estimate->customer_name,
                 'customerEmail' => $estimate->customer_email,
-                'waiverId' => $estimate->service_waiver_id,
-                'inquiryId' => Inquiry::enabled() ? $estimate->inquiry_id : null,
+                'waiverId' => $estimate->waiver?->id,
+                'inquiryId' => Inquiry::enabled() ? $estimate->inquiry?->id : null,
                 'cardsCount' => $estimate->items_count,
                 'totalCents' => $estimate->status === EstimateStatus::Responded
                     ? $estimate->approved_total_cents
@@ -149,7 +153,9 @@ class EstimateController extends Controller
         Gate::authorize('view', $estimate);
         $estimate->load([
             'items.catalogCard',
-            'waiver' => fn ($query) => $query->where('team_id', $current_team->id),
+            'waiver' => fn ($query) => $query->whereBelongsTo($current_team)->with([
+                'customer' => fn ($customers) => $customers->whereBelongsTo($current_team)->select('id'),
+            ]),
         ]);
         $canPrepareWaiver = $estimate->inquiry_id === null && $estimate->needsIntakeWaiver()
             && $estimate->items->contains('decision', EstimateDecision::Approved);
@@ -169,7 +175,7 @@ class EstimateController extends Controller
                 ? $current_team->customers()->matchingEmail((string) $estimate->customer_email)->orderBy('name')->get(['id', 'name']) : [],
             'waiver' => $estimate->waiver === null ? null : [
                 'id' => $estimate->waiver->id,
-                'customerId' => $estimate->waiver->customer_id,
+                'customerId' => $estimate->waiver->customer?->id,
                 'isSigned' => $estimate->waiver->isSigned(),
                 'isExpired' => $estimate->waiver->isExpired(),
                 'signingUrl' => $estimate->waiver->signingUrl(),

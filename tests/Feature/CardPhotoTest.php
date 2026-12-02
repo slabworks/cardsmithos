@@ -13,24 +13,31 @@ beforeEach(function () {
     Storage::fake('public');
 });
 
-test('card photos still render when the disk cannot create temporary urls', function () {
-    Storage::set('public', Storage::createLocalDriver([
-        'root' => storage_path('framework/testing/disks/public-plain'),
-        'url' => 'http://localhost/storage',
-        'visibility' => 'public',
-    ]));
-
+test('local card originals and thumbnails require a valid unexpired link', function (string $disk) {
+    $root = Storage::fake($disk)->path('');
+    config(["filesystems.disks.{$disk}.root" => $root, 'media-library.disk_name' => $disk]);
+    Storage::forgetDisk($disk);
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
     $card = Card::factory()->for($submission)->create();
-    $card->addMedia(UploadedFile::fake()->image('front.jpg'))->toMediaCollection(Card::PHOTOS_COLLECTION);
+    $media = $card->addMedia(UploadedFile::fake()->image('front.jpg'))->toMediaCollection(Card::PHOTOS_COLLECTION);
 
-    $this->actingAs($user)
-        ->get(route('submissions.show', [$user->currentTeam, $submission]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('cards.0.photos.0.url', fn (string $url) => str_contains($url, '/storage/') && ! str_contains($url, 'expiration=')));
-});
+    $page = $this->actingAs($user)->get(route('submissions.show', [$user->currentTeam, $submission]))->assertOk();
+    $urls = [$page->inertiaProps('cards.0.photos.0.url'), $page->inertiaProps('cards.0.photos.0.thumbUrl')];
+    expect($media->hasGeneratedConversion('thumb'))->toBeTrue()
+        ->and($urls[0])->not->toBe($urls[1]);
+
+    auth()->logout();
+    foreach ($urls as $url) {
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get(strtok($url, '?'))->assertForbidden();
+    }
+
+    $this->travel(61)->minutes();
+    foreach ($urls as $url) {
+        $this->get($url)->assertForbidden();
+    }
+})->with(['private local files' => 'local', 'legacy local files' => 'public']);
 
 test('private s3 photos are served with signed urls', function () {
     config()->set('media-library.disk_name', 's3');

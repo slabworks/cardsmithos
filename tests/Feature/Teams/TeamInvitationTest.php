@@ -311,3 +311,53 @@ test('expired invitations cannot be accepted', function () {
 
     expect($invitedUser->fresh()->belongsToTeam($team))->toBeFalse();
 });
+
+test('an invitation requires a verified recipient before it can be accepted or declined', function (string $method, string $route) {
+    $recipient = User::factory()->unverified()->create();
+    $invitation = TeamInvitation::factory()->create(['email' => $recipient->email]);
+
+    $this->actingAs($recipient)->call($method, route($route, $invitation))
+        ->assertRedirect(route('verification.notice'));
+
+    expect($invitation->fresh()->isPending())->toBeTrue()
+        ->and($recipient->belongsToTeam($invitation->team))->toBeFalse();
+})->with([
+    'accept' => ['POST', 'invitations.accept'],
+    'decline' => ['DELETE', 'invitations.decline'],
+]);
+
+test('a team invitation cannot grant ownership', function () {
+    Notification::fake();
+    $admin = User::factory()->create();
+    $shop = Team::factory()->create();
+    $shop->members()->attach($admin, ['role' => TeamRole::Admin]);
+    $recipient = User::factory()->create();
+
+    $this->actingAs($admin)->post(route('teams.invitations.store', $shop), [
+        'email' => $recipient->email,
+        'role' => TeamRole::Owner->value,
+    ])->assertSessionHasErrors('role');
+
+    $this->assertDatabaseMissing('team_invitations', ['team_id' => $shop->id, 'email' => $recipient->email]);
+    Notification::assertNothingSent();
+});
+
+test('an outstanding owner invitation cannot be redeemed', function () {
+    $recipient = User::factory()->create();
+    $invitation = TeamInvitation::factory()->create(['email' => $recipient->email, 'role' => TeamRole::Owner]);
+
+    $this->actingAs($recipient)->post(route('invitations.accept', $invitation))->assertSessionHasErrors('invitation');
+
+    expect($recipient->belongsToTeam($invitation->team))->toBeFalse();
+});
+
+test('an owner cannot cancel another shop invitation from their own shop', function () {
+    $owner = User::factory()->create();
+    $invitation = TeamInvitation::factory()->create();
+
+    $this->actingAs($owner)
+        ->delete(route('teams.invitations.destroy', [$owner->currentTeam, $invitation]))
+        ->assertNotFound();
+
+    $this->assertModelExists($invitation);
+});

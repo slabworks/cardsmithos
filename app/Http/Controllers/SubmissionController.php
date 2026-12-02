@@ -136,7 +136,7 @@ class SubmissionController extends Controller
         return Inertia::render('submissions/show', [
             'submission' => $this->submissionSummary($submission),
             'customer' => $this->customerSummary($submission->customer),
-            'sourceEstimateId' => $submission->estimate_id,
+            'sourceEstimateId' => $submission->sourceEstimate()?->id,
             'waiver' => fn () => $this->waiverPayload($submission->customer->currentWaiver
                 ?? $current_team->serviceWaivers()->where('customer_id', $submission->customer_id)->orderByDesc('expires_at')->orderByDesc('id')->first()),
             'cards' => $submission->cards->map(fn (Card $card) => $this->cardPayload($card))->values(),
@@ -151,7 +151,7 @@ class SubmissionController extends Controller
                 'balance' => number_format($feesTotal + $shippingTotal + $tax - $paidTotal, 2, '.', ''),
             ],
             'shop' => $this->submissionCardRates($submission, $settings),
-            'customers' => Inertia::optional(fn () => $submission->estimate_id === null ? $this->customerOptions($current_team) : []),
+            'customers' => Inertia::optional(fn () => $submission->sourceEstimate() === null ? $this->customerOptions($current_team) : []),
             ...$this->workflowOptions(),
         ]);
     }
@@ -179,7 +179,12 @@ class SubmissionController extends Controller
     {
         Gate::authorize('delete', $submission);
 
-        $submission->delete();
+        DB::transaction(function () use ($current_team, $submission): void {
+            $submission = $current_team->submissions()->lockForUpdate()->findOrFail($submission->id);
+            abort_if(Submission::query()->whereKey($submission->id)->withForeignOwnership($current_team)->exists(), 409);
+
+            $submission->delete();
+        }, attempts: 3);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Submission deleted.')]);
 

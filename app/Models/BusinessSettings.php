@@ -86,7 +86,7 @@ class BusinessSettings extends Model
      */
     public function scopeListed(Builder $query): Builder
     {
-        return $query->where('is_listed_in_directory', true)->whereNotNull('store_slug');
+        return $query->where('is_listed_in_directory', true)->whereNotNull('store_slug')->has('team');
     }
 
     public function billsHourly(): bool

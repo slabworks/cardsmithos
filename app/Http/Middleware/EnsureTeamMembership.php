@@ -7,6 +7,7 @@ use App\Models\Team;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureTeamMembership
@@ -18,14 +19,21 @@ class EnsureTeamMembership
      */
     public function handle(Request $request, Closure $next, ?string $minimumRole = null): Response
     {
-        [$user, $team] = [$request->user(), $this->team($request)];
+        $user = $request->user();
+        $route = $request->route();
+        abort_if(! $user || ! $route, 403);
 
-        abort_if(! $user || ! $team || ! $user->belongsToTeam($team), 403);
+        $parameter = $route->hasParameter('current_team') ? 'current_team' : 'team';
+        $team = $user->teams()->where('teams.slug', $route->parameter($parameter))->first();
+        abort_if($team === null, 403);
 
         $this->ensureTeamMemberHasRequiredRole($user, $team, $minimumRole);
 
-        if ($request->route('current_team') && ! $user->isCurrentTeam($team)) {
-            $user->switchTeam($team);
+        $route->setParameter($parameter, $team);
+
+        if ($parameter === 'current_team' && ! $user->isCurrentTeam($team)) {
+            abort_unless($user->switchTeam($team), 403);
+            Inertia::clearHistory();
         }
 
         return $next($request);
@@ -50,19 +58,5 @@ class EnsureTeamMembership
             ! $role->isAtLeast($requiredRole),
             403,
         );
-    }
-
-    /**
-     * Get the team associated with the request.
-     */
-    protected function team(Request $request): ?Team
-    {
-        $team = $request->route('current_team') ?? $request->route('team');
-
-        if (is_string($team)) {
-            $team = Team::where('slug', $team)->first();
-        }
-
-        return $team;
     }
 }

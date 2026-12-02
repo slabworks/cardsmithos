@@ -67,6 +67,8 @@ class Inquiry extends Model implements HasMedia
     public function matchingSignedWaivers(): Builder
     {
         return ServiceWaiver::query()->where('team_id', $this->team_id)->whereNotNull('signed_at')
+            ->where(fn (Builder $query) => $query->whereNull('customer_id')->orWhereHas('customer',
+                fn (Builder $customers) => $customers->where('team_id', $this->team_id)))
             ->whereRaw('LOWER(TRIM(signer_email)) = ?', [$this->email]);
     }
 

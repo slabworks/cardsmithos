@@ -20,6 +20,8 @@ class TeamMemberController extends Controller
     {
         Gate::authorize('updateMember', $team);
 
+        abort_if($user->ownsTeam($team), 403, __('The team owner cannot be demoted.'));
+
         $newRole = TeamRole::from($request->string('role')->toString());
 
         $team->memberships()
@@ -39,7 +41,7 @@ class TeamMemberController extends Controller
     {
         Gate::authorize('removeMember', $team);
 
-        abort_if($team->owner()?->is($user) === true, 403, __('The team owner cannot be removed.'));
+        abort_if($user->ownsTeam($team), 403, __('The team owner cannot be removed.'));
 
         $team->memberships()
             ->where('user_id', $user->id)

@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import DocumentMeta from '@/components/document-meta';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -9,6 +9,16 @@ import PublicLayout from '@/layouts/public-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'CardsmithOS';
+
+if (typeof window !== 'undefined') {
+    router.on('beforeUpdate', ({ detail: { page } }) => {
+        if (page.clearHistory) {
+            // Inertia clears encrypted history separately from pending and cached visits.
+            router.cancelAll({ sync: false });
+            router.flushAll();
+        }
+    });
+}
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

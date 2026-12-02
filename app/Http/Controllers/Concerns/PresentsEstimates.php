@@ -13,15 +13,15 @@ trait PresentsEstimates
     /** @return array<string, mixed> */
     protected function estimatePayload(Estimate $estimate): array
     {
-        $inquiryId = Inquiry::enabled() ? $estimate->inquiry_id : null;
-        if ($inquiryId !== null) {
-            $estimate->loadMissing('inquiry.media');
+        $inquiry = Inquiry::enabled() ? $estimate->inquiry : null;
+        if ($inquiry?->team_id !== $estimate->team_id) {
+            $inquiry = null;
         }
-        $photos = $inquiryId !== null ? $estimate->inquiry?->getMedia(Inquiry::PHOTOS_COLLECTION)->keyBy('id') : null;
+        $photos = $inquiry?->getMedia(Inquiry::PHOTOS_COLLECTION)->keyBy('id');
 
         return [
             'id' => $estimate->id,
-            'inquiryId' => $inquiryId,
+            'inquiryId' => $inquiry?->id,
             'status' => $estimate->status->value,
             'statusLabel' => $estimate->status->label(),
             'currency' => $estimate->currency->value,

@@ -6,7 +6,11 @@ use App\Models\Customer;
 use App\Models\Submission;
 use App\Models\User;
 use App\Notifications\Customers\CustomerCommunication;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the communication portal lists only the customer submissions', function () {
@@ -88,6 +92,28 @@ test('estimated invoices account for fees shipping tax and payments', function (
         return true;
     });
 });
+
+test('queued customer mail is withheld when its recipient or portal becomes stale', function (string $change) {
+    Queue::fake();
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $submission = Submission::factory()->for($team)->create();
+    $customer = $submission->customer;
+
+    $this->actingAs($user)->post(route('customers.communications.store', [$team, $customer]), [
+        'type' => 'invoice',
+        'submission_id' => $submission->id,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    match ($change) {
+        'corrected email' => $customer->update(['email' => 'corrected@example.com']),
+        'revoked portal' => $submission->regeneratePortalToken(),
+        'deleted shop' => $team->delete(),
+    };
+    Queue::pushed(SendQueuedNotifications::class)->sole()->handle(app(ChannelManager::class));
+
+    expect(Mail::mailer('array')->getSymfonyTransport()->messages())->toBeEmpty();
+})->with(['corrected email', 'revoked portal', 'deleted shop']);
 
 test('communications reject invalid input without sending', function () {
     $user = User::factory()->create();

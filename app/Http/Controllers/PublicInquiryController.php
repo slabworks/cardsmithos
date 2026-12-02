@@ -120,6 +120,6 @@ class PublicInquiryController extends Controller
     private function shop(string $slug): BusinessSettings
     {
         return BusinessSettings::query()->listed()->where('store_slug', $slug)
-            ->whereHas('team')->with('team')->firstOrFail();
+            ->with('team')->firstOrFail();
     }
 }

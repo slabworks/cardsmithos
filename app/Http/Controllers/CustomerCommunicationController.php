@@ -25,7 +25,7 @@ class CustomerCommunicationController extends Controller
 
         return Inertia::render('customers/communications', [
             'customer' => $customer->only(['id', 'name', 'email']),
-            'submissions' => $customer->submissions()->with(['cards', 'shipments', 'payments', 'estimate:id,currency,tax_basis_points'])->latest()->get()->map(fn (Submission $submission) => [
+            'submissions' => $customer->submissions()->with(['cards', 'shipments', 'payments', 'estimate:id,team_id,currency,tax_basis_points'])->latest()->get()->map(fn (Submission $submission) => [
                 'id' => $submission->id,
                 'status' => $submission->status->label(),
                 'invoice' => $this->invoiceTotals($submission, $current_team),

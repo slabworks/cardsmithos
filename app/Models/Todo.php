@@ -52,19 +52,18 @@ class Todo extends Model
     }
 
     /**
-     * Who should receive the email: whoever added it, or the shop owner.
+     * Send to the author while they belong to the shop, then fall back to its owner.
      */
     public function reminderRecipient(): ?User
     {
-        $this->loadMissing('creator');
-
-        if ($this->creator !== null) {
-            return $this->creator;
+        $team = $this->team()->first();
+        if ($team === null) {
+            return null;
         }
 
-        $this->loadMissing('team');
+        $author = $this->user_id === null ? null : $team->members()->find($this->user_id);
 
-        return $this->team->owner();
+        return $author ?? $team->owner();
     }
 
     /**

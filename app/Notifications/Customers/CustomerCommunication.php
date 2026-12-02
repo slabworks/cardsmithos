@@ -2,8 +2,11 @@
 
 namespace App\Notifications\Customers;
 
+use App\Models\Submission;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -25,6 +28,23 @@ class CustomerCommunication extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    public function shouldSend(AnonymousNotifiable $notifiable, string $channel): bool
+    {
+        $email = $notifiable->routeNotificationFor($channel);
+        $portalPath = parse_url($this->portalUrl, PHP_URL_PATH);
+        if (! is_string($email) || ! is_string($portalPath)) {
+            return false;
+        }
+
+        return Submission::query()
+            ->where('portal_token', basename($portalPath))
+            ->whereHas('team')
+            ->whereHas('customer', fn (Builder $customers) => $customers
+                ->whereColumn('customers.team_id', 'submissions.team_id')
+                ->matchingEmail($email))
+            ->exists();
     }
 
     public function toMail(object $notifiable): MailMessage

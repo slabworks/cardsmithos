@@ -55,7 +55,7 @@ class CardIdentifierController extends Controller
         $cardIds = $request->array('card_ids');
 
         $cards = Card::query()
-            ->whereHas('submission', fn ($query) => $query->where('team_id', $current_team->id))
+            ->whereIn('submission_id', $current_team->submissions()->select('id'))
             ->whereIn('id', $cardIds)
             ->with('submission.customer')
             ->orderBy('submission_id')

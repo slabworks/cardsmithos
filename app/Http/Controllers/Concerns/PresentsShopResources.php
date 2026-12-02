@@ -27,7 +27,6 @@ use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Shared Inertia payload shapes for the submission workflow.
@@ -274,16 +273,7 @@ trait PresentsShopResources
 
     protected function cardPhotoUrl(Media $media, string $conversion = ''): string
     {
-        $disk = Storage::disk($media->disk);
-
-        if ($disk->providesTemporaryUrls()) {
-            return $media->getTemporaryUrl(
-                Media::temporaryUrlExpiresAt(),
-                $conversion,
-            );
-        }
-
-        return $media->getUrl($conversion);
+        return $media->getTemporaryUrl(Media::temporaryUrlExpiresAt(), $conversion);
     }
 
     protected function cardPhotoConversionUrl(Media $media, string $conversion): ?string

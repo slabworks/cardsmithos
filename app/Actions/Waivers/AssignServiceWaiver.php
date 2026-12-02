@@ -13,6 +13,10 @@ class AssignServiceWaiver
      */
     public function handle(ServiceWaiver $waiver, Customer $customer): ServiceWaiver
     {
+        if ($customer->team_id !== $waiver->team_id) {
+            throw new LogicException('The waiver and customer must belong to the same shop.');
+        }
+
         if ($waiver->customer_id !== null) {
             throw new LogicException('This waiver is already assigned to a customer.');
         }

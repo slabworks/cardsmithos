@@ -147,9 +147,11 @@ class Card extends Model implements HasMedia
 
     public function quotedFee(): ?string
     {
-        $cents = $this->estimateItem->fee_cents ?? null;
+        $item = $this->estimateItem;
 
-        return $cents === null ? null : number_format($cents / 100, 2, '.', '');
+        return $item !== null && $item->estimate_id === $this->submission->sourceEstimate()?->id
+            ? number_format($item->fee_cents / 100, 2, '.', '')
+            : null;
     }
 
     /**

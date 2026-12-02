@@ -2,12 +2,10 @@
 
 namespace App\Providers;
 
-use App\Models\Team;
 use App\Support\PageMeta;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -29,7 +27,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        $this->configureRouteBindings();
         $this->configureSeo();
     }
 
@@ -53,14 +50,6 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
-    }
-
-    /**
-     * Bind {current_team} to a Team so nested tenant bindings can be scoped to it.
-     */
-    protected function configureRouteBindings(): void
-    {
-        Route::model('current_team', Team::class);
     }
 
     /**

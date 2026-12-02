@@ -5,8 +5,11 @@ namespace App\Http\Middleware;
 use App\Models\Inquiry;
 use App\Models\Todo;
 use App\Support\PageMeta;
+use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -18,6 +21,28 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    /**
+     * Rotate the browser history key after a session or shop transition.
+     *
+     * @param  Closure(Request): Response  $next
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        $sessionId = $request->session()->getId();
+        $teamId = $request->user()?->current_team_id;
+        if ($request->routeIs('login')) {
+            Inertia::clearHistory();
+        }
+        $response = parent::handle($request, $next);
+
+        if ($sessionId !== $request->session()->getId()
+            || (! $request->isMethodSafe() && $teamId !== $request->user()?->current_team_id)) {
+            Inertia::clearHistory();
+        }
+
+        return $response;
+    }
 
     /**
      * Determines the current asset version.
@@ -49,7 +74,7 @@ class HandleInertiaRequests extends Middleware
             'seo' => fn (): array => PageMeta::for($request)->toArray(),
             'csrfToken' => csrf_token(),
             'auth' => [
-                'user' => $user,
+                'user' => fn () => $user?->only(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at']),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'currentTeam' => fn () => $user?->currentTeam ? $user->toUserTeam($user->currentTeam) : null,

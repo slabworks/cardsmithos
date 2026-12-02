@@ -127,3 +127,27 @@ test('removed member current team is set to personal team', function () {
 
     expect($member->fresh()->current_team_id)->toEqual($personalTeam->id);
 });
+
+test('membership changes only resolve members of the requested shop', function (string $method, string $route) {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+
+    $this->actingAs($owner)->call($method, route($route, ['team' => $owner->currentTeam, 'user' => $other]), ['role' => TeamRole::Admin->value])
+        ->assertNotFound();
+
+    expect($other->fresh()->ownsTeam($other->currentTeam))->toBeTrue();
+})->with([
+    'change role' => ['PATCH', 'teams.members.update'],
+    'remove' => ['DELETE', 'teams.members.destroy'],
+]);
+
+test('an owner cannot be demoted through member management', function () {
+    $owner = User::factory()->create();
+    $team = $owner->currentTeam;
+
+    $this->actingAs($owner)->patch(route('teams.members.update', [$team, $owner]), [
+        'role' => TeamRole::Member->value,
+    ])->assertForbidden();
+
+    expect($owner->fresh()->ownsTeam($team))->toBeTrue();
+});

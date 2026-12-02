@@ -11,6 +11,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 test('a teammate can record a payment', function () {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->withWaiver()->create();
+    $otherSubmission = Submission::factory()->create();
 
     $this->actingAs($user)
         ->post(route('submissions.payments.store', [$user->currentTeam, $submission]), [
@@ -18,6 +19,8 @@ test('a teammate can record a payment', function () {
             'paid_at' => '2026-09-01',
             'method' => 'e_transfer',
             'reference' => 'ET-123',
+            'team_id' => $otherSubmission->team_id,
+            'submission_id' => $otherSubmission->id,
         ])
         ->assertSessionHasNoErrors()
         ->assertRedirect();
@@ -27,6 +30,7 @@ test('a teammate can record a payment', function () {
     expect($payment->amount)->toBe('45.50')
         ->and($payment->method->value)->toBe('e_transfer')
         ->and($payment->paid_at->toDateString())->toBe('2026-09-01')
+        ->and($payment->submission_id)->toBe($submission->id)
         ->and($payment->team_id)->toBe($user->currentTeam->id);
 });
 
@@ -75,6 +79,32 @@ test('a payment from another shop is not found', function () {
         ->assertNotFound();
 
     $this->assertModelExists($payment);
+});
+
+test('payments and currency choices cannot cross shops through inconsistent submission links', function () {
+    $user = User::factory()->create();
+    $shop = $user->currentTeam;
+    $otherShop = Team::factory()->create();
+    $otherShop->members()->attach($user, ['role' => 'member']);
+    $localQuote = Estimate::factory()->for($shop)->create(['currency' => 'EUR']);
+    $otherQuote = Estimate::factory()->for($otherShop)->create(['currency' => 'CAD']);
+    $localSubmission = Submission::factory()->for($shop)->for($otherQuote)->create();
+    $otherSubmission = Submission::factory()->for($otherShop)->for($localQuote)->create();
+    $payment = Payment::factory()->for($localSubmission)->create(['amount' => 20, 'paid_at' => today()]);
+    Payment::factory()->for($otherSubmission)->create(['paid_at' => today()]);
+    $mismatched = Payment::factory()->for($otherShop)->for($localSubmission)->create(['paid_at' => today()]);
+
+    $this->actingAs($user)->get(route('payments.index', $shop))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('currencies', ['USD'])
+            ->where('summary.total', '20.00')
+            ->has('payments.data', 1)
+            ->where('payments.data.0.id', $payment->id));
+    $this->get(route('submissions.show', [$shop, $localSubmission]))
+        ->assertInertia(fn (Assert $page) => $page->has('payments', 1)->where('payments.0.id', $payment->id));
+    $this->delete(route('submissions.payments.destroy', [$shop, $localSubmission, $mismatched]))->assertNotFound();
+    $this->delete(route('payments.destroy', [$otherShop, $mismatched]))->assertNotFound();
+    $this->assertModelExists($mismatched);
 });
 
 test('a teammate can record a one-off payment that is not tied to a submission', function () {

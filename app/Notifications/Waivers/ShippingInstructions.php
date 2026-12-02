@@ -5,6 +5,7 @@ namespace App\Notifications\Waivers;
 use App\Models\ServiceWaiver;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\HtmlString;
@@ -32,6 +33,21 @@ class ShippingInstructions extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    public function shouldSend(AnonymousNotifiable $notifiable, string $channel): bool
+    {
+        $recipient = $notifiable->routeNotificationFor($channel);
+        $waiver = ServiceWaiver::query()->whereHas('team')->find($this->waiver->id);
+
+        if (! is_string($recipient) || $waiver === null || ! $waiver->isSigned()
+            || strcasecmp($recipient, (string) $waiver->signer_email) !== 0) {
+            return false;
+        }
+
+        $this->waiver = $waiver;
+
+        return true;
     }
 
     /**

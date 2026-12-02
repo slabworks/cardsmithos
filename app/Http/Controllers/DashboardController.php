@@ -11,6 +11,7 @@ use App\Models\Shipment;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -205,7 +206,8 @@ class DashboardController extends Controller
         $feesBySubmission = Card::query()
             ->whereIntegerInRaw('cards.submission_id', $submissionIds)
             ->join('submissions', 'submissions.id', '=', 'cards.submission_id')
-            ->leftJoin('estimates', 'estimates.id', '=', 'submissions.estimate_id')
+            ->leftJoin('estimates', fn (JoinClause $join) => $join->on('estimates.id', '=', 'submissions.estimate_id')
+                ->on('estimates.team_id', '=', 'submissions.team_id'))
             ->toBase()
             ->selectRaw('cards.submission_id, SUM(cards.estimated_fee) as total, MAX(estimates.tax_basis_points) as quoted_tax')
             ->groupBy('cards.submission_id')

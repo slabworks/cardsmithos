@@ -67,6 +67,28 @@ trait HasTeams
     }
 
     /**
+     * Resolve the saved shop selection against live memberships for unscoped pages and redirects.
+     */
+    public function resolveCurrentTeam(): ?Team
+    {
+        $current = $this->teams()->whereKey($this->current_team_id)->first();
+        if ($current !== null) {
+            $this->setRelation('currentTeam', $current);
+
+            return $current;
+        }
+
+        $fallback = $this->fallbackTeam();
+        if ($fallback !== null && $this->switchTeam($fallback)) {
+            return $fallback;
+        }
+
+        $this->setRelation('currentTeam', null);
+
+        return null;
+    }
+
+    /**
      * Get the user's personal team.
      */
     public function personalTeam(): ?Team
