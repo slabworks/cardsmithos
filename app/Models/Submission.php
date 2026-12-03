@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int $team_id
  * @property int|null $user_id
+ * @property int|null $service_waiver_id
  * @property int|null $estimate_id
  * @property-read Estimate|null $estimate
  * @property int $customer_id
@@ -35,7 +36,7 @@ use Illuminate\Support\Str;
  * @property-read Collection<int, Payment> $payments
  * @property-read Collection<int, Shipment> $shipments
  */
-#[Fillable(['team_id', 'user_id', 'customer_id', 'status', 'notes'])]
+#[Fillable(['team_id', 'user_id', 'customer_id', 'service_waiver_id', 'status', 'notes'])]
 class Submission extends Model
 {
     use BindsToActiveShop;
@@ -63,6 +64,7 @@ class Submission extends Model
         static::updating(function (Submission $submission): void {
             if ($submission->isDirty('customer_id')) {
                 $submission->portal_token = static::generatePortalToken();
+                $submission->service_waiver_id = null;
             }
         });
     }

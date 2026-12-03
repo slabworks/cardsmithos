@@ -11,6 +11,7 @@ import { useState } from 'react';
 import FormField from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { useDebouncedVisit } from '@/hooks/use-debounced-visit';
@@ -21,6 +22,8 @@ import type { CustomerOption } from '@/types';
 
 type IntakeCustomer = CustomerOption & { email: string | null };
 type Props = {
+    waivers: { id: number; signedDate: string; cardCount: number }[];
+    selectedWaiverId: number | null;
     customers: IntakeCustomer[];
     selectedCustomer: IntakeCustomer | null;
     search: string;
@@ -28,14 +31,22 @@ type Props = {
 
 export default function SubmissionsCreate({
     customers,
-    selectedCustomer,
+    selectedCustomer: selected,
+    waivers,
+    selectedWaiverId,
     search,
 }: Props) {
     const slug = useCurrentTeamSlug();
-    const [selected, setSelected] = useState(selectedCustomer);
     const [term, setTerm] = useState(search);
     const [notes, setNotes] = useState('');
-    const { schedule } = useDebouncedVisit();
+    const { schedule, flush } = useDebouncedVisit();
+    function selectCustomer(customer?: IntakeCustomer) {
+        flush(
+            create.url(slug, {
+                query: { customer: customer?.id, search: term || undefined },
+            }),
+        );
+    }
     const step = selected ? 2 : 1;
 
     return (
@@ -64,7 +75,7 @@ export default function SubmissionsCreate({
                         <li aria-current={step === 1 ? 'step' : undefined}>
                             <button
                                 type="button"
-                                onClick={() => setSelected(null)}
+                                onClick={() => selectCustomer()}
                                 className="font-medium"
                             >
                                 Customer
@@ -143,7 +154,7 @@ export default function SubmissionsCreate({
                                                 type="button"
                                                 className="hover:bg-muted/50 flex w-full items-center justify-between gap-3 p-3 text-left"
                                                 onClick={() =>
-                                                    setSelected(customer)
+                                                    selectCustomer(customer)
                                                 }
                                             >
                                                 <span className="min-w-0">
@@ -195,7 +206,7 @@ export default function SubmissionsCreate({
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setSelected(null)}
+                                            onClick={() => selectCustomer()}
                                         >
                                             Change customer
                                         </Button>
@@ -222,11 +233,45 @@ export default function SubmissionsCreate({
                                             </p>
                                             <p className="text-muted-foreground">
                                                 {selected.hasSignedWaiver
-                                                    ? 'Continue to the submission to add cards and photos.'
+                                                    ? 'You can review the cards and add photos after creating the submission.'
                                                     : 'You can record the arrival now and collect the signature from the submission.'}
                                             </p>
                                         </div>
                                     </div>
+                                    {waivers.length > 0 && (
+                                        <FormField
+                                            id="waiver_id"
+                                            label="Import cards from waiver"
+                                            error={errors.waiver_id}
+                                        >
+                                            <NativeSelect
+                                                key={selected.id}
+                                                id="waiver_id"
+                                                name="waiver_id"
+                                                defaultValue={
+                                                    selectedWaiverId ?? ''
+                                                }
+                                            >
+                                                <option value="">
+                                                    Start without importing
+                                                    cards
+                                                </option>
+                                                {waivers.map((waiver) => (
+                                                    <option
+                                                        key={waiver.id}
+                                                        value={waiver.id}
+                                                    >
+                                                        Waiver #{waiver.id} ·{' '}
+                                                        {waiver.signedDate} ·{' '}
+                                                        {waiver.cardCount}{' '}
+                                                        {waiver.cardCount === 1
+                                                            ? 'card'
+                                                            : 'cards'}
+                                                    </option>
+                                                ))}
+                                            </NativeSelect>
+                                        </FormField>
+                                    )}
                                     <FormField
                                         id="notes"
                                         label="Intake notes (optional)"

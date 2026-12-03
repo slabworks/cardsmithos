@@ -404,3 +404,36 @@ test('a submission from another shop is not found through this shop', function (
 
     $this->assertModelExists($foreign);
 });
+
+test('intake uses the chosen signed waiver and imports every roster entry including duplicate cards', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $customer = Customer::factory()->for($team)->create();
+    $waiver = ServiceWaiver::factory()->forCustomer($customer)->signed()->create([
+        'card_roster' => array_fill(0, 20, ['name' => 'Oddish', 'tcg' => 'pokemon', 'collector_number' => '58']),
+    ]);
+    ServiceWaiver::factory()->forCustomer($customer)->signed()->create();
+
+    $this->actingAs($user)->get(route('submissions.create', [$team, 'customer' => $customer->id, 'waiver' => $waiver->id]))
+        ->assertInertia(fn (Assert $page) => $page->has('waivers', 2)->where('selectedWaiverId', $waiver->id));
+
+    $this->post(route('submissions.store', $team), ['customer_id' => $customer->id, 'waiver_id' => $waiver->id])
+        ->assertSessionHasNoErrors();
+
+    $submission = $team->submissions()->sole();
+    expect($submission->service_waiver_id)->toBe($waiver->id)
+        ->and($submission->cards()->where('name', 'Oddish')->where('tcg', 'pokemon')->where('collector_number', '58')->count())->toBe(20);
+});
+
+test('intake rejects unsigned waivers and waivers signed by a different customer', function () {
+    $user = User::factory()->create();
+    $team = $user->currentTeam;
+    $customer = Customer::factory()->for($team)->create();
+    $other = Customer::factory()->for($team)->create();
+    $this->actingAs($user);
+    foreach ([ServiceWaiver::factory()->forCustomer($other)->signed()->create(), ServiceWaiver::factory()->forCustomer($customer)->create()] as $waiver) {
+        $this->post(route('submissions.store', $team), ['customer_id' => $customer->id, 'waiver_id' => $waiver->id])
+            ->assertSessionHasErrors('waiver_id');
+    }
+    expect($team->submissions()->count())->toBe(0);
+});
