@@ -16,6 +16,7 @@ class StoreInquiryRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
+            'in_person_drop_off' => ['sometimes', 'boolean'],
             'cards' => ['required', 'array', 'list', 'min:1', 'max:20'],
             'cards.*' => ['array:catalog_card_id,card_name,tcg,collector_number,set_name,notes,issues,photos,photo_annotations'],
             'cards.*.catalog_card_id' => ['nullable', 'integer', 'exists:catalog_cards,id'],

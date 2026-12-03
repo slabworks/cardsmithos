@@ -18,6 +18,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int $id
  * @property int $team_id
  * @property string $name
+ * @property bool $in_person_drop_off
  * @property string $email
  * @property list<array{catalog_card_id?: int|null, name: string, tcg: string, collector_number?: string|null, set_name?: string|null, notes?: string|null, issues?: list<string>}> $cards
  * @property int|null $service_waiver_id
@@ -29,7 +30,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property-read ServiceWaiver|null $waiver
  * @property-read Customer|null $customer
  */
-#[Fillable(['name', 'email', 'cards'])]
+#[Fillable(['name', 'email', 'in_person_drop_off', 'cards'])]
 class Inquiry extends Model implements HasMedia
 {
     /** @use HasFactory<InquiryFactory> */
@@ -88,6 +89,6 @@ class Inquiry extends Model implements HasMedia
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['cards' => 'array', 'confirmed_at' => 'immutable_datetime'];
+        return ['in_person_drop_off' => 'boolean', 'cards' => 'array', 'confirmed_at' => 'immutable_datetime'];
     }
 }

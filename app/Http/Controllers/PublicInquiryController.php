@@ -81,7 +81,11 @@ class PublicInquiryController extends Controller
         }, $rows);
 
         $inquiry = DB::transaction(function () use ($shop, $contact, $cards, $request): Inquiry {
-            $inquiry = $shop->team->inquiries()->create([...$contact, 'cards' => $cards]);
+            $inquiry = $shop->team->inquiries()->create([
+                ...$contact,
+                'in_person_drop_off' => $request->boolean('in_person_drop_off'),
+                'cards' => $cards,
+            ]);
             try {
                 foreach ($cards as $index => $card) {
                     foreach ($request->file("cards.{$index}.photos", []) as $photoIndex => $photo) {

@@ -30,6 +30,7 @@ export default function CreateInquiry({
     shippingPrices,
 }: Props) {
     const [cardsReady, setCardsReady] = useState(false);
+    const [inPersonDropOff, setInPersonDropOff] = useState(false);
     const [step, setStep] = useState(0);
     const [name, setName] = useState(contact?.name ?? '');
     const [email, setEmail] = useState(contact?.email ?? '');
@@ -223,18 +224,35 @@ export default function CreateInquiry({
                                 >
                                     Edit cards
                                 </Button>
-                                <details className="rounded-xl border p-4">
-                                    <summary className="cursor-pointer py-2 text-sm font-medium">
-                                        Shipping estimate
-                                    </summary>
-                                    <div className="pt-4">
-                                        <InquiryShippingEstimator
-                                            prices={shippingPrices}
-                                        />
-                                    </div>
-                                </details>
+                                <label className="flex items-center gap-2 text-sm font-medium">
+                                    <input
+                                        type="checkbox"
+                                        name="in_person_drop_off"
+                                        value="1"
+                                        checked={inPersonDropOff}
+                                        onChange={(event) =>
+                                            setInPersonDropOff(
+                                                event.target.checked,
+                                            )
+                                        }
+                                    />
+                                    In-person drop-off
+                                </label>
+                                {!inPersonDropOff && (
+                                    <details className="rounded-xl border p-4">
+                                        <summary className="cursor-pointer py-2 text-sm font-medium">
+                                            Shipping estimate
+                                        </summary>
+                                        <div className="pt-4">
+                                            <InquiryShippingEstimator
+                                                prices={shippingPrices}
+                                            />
+                                        </div>
+                                    </details>
+                                )}
                                 <p className="text-muted-foreground text-sm">
-                                    We’ll email you next steps. Don’t ship yet.
+                                    We’ll email you next steps.
+                                    {!inPersonDropOff && ' Don’t ship yet.'}
                                 </p>
                                 <details className="text-muted-foreground text-xs">
                                     <summary className="flex min-h-11 cursor-pointer items-center underline underline-offset-4">

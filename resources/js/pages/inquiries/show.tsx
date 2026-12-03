@@ -22,6 +22,7 @@ type Props = {
         id: number;
         name: string;
         email: string;
+        inPersonDropOff: boolean;
         confirmed: boolean;
         waiverId: number | null;
         waiverSigningUrl: string | null;
@@ -86,6 +87,11 @@ export default function InquiryShow({
                     <p className="text-muted-foreground text-sm">
                         {inquiry.email}
                     </p>
+                    {inquiry.inPersonDropOff && (
+                        <p className="text-sm font-medium">
+                            In-person drop-off
+                        </p>
+                    )}
                     <Button
                         type="button"
                         variant="outline"

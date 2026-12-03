@@ -10,6 +10,7 @@ type Inquiry = {
     id: number;
     name: string;
     email: string;
+    inPersonDropOff: boolean;
     cardCount: number;
     confirmed: boolean;
     createdAt: string;
@@ -52,6 +53,8 @@ export default function InquiriesIndex({
                                         ? 'Linked'
                                         : 'Needs review'}{' '}
                                     · {formatDate(inquiry.createdAt)}
+                                    {inquiry.inPersonDropOff &&
+                                        ' · In-person drop-off'}
                                 </p>
                             </Link>
                         ))}
