@@ -60,6 +60,22 @@ test('a guest can submit catalog cards and separate damage photos without creati
         ->missing('contact.instagram_handle'));
 });
 
+test('the shop sees the drop-off preference submitted with an inquiry', function (array $choice, bool $expected) {
+    $owner = User::factory()->create();
+    $shop = BusinessSettings::factory()->listed()->for($owner->currentTeam)->create();
+
+    $this->post(route('inquiry.store', $shop->store_slug), [...inquiryInput(), ...$choice])->assertSessionHasNoErrors();
+    $inquiry = $shop->team->inquiries()->sole();
+    expect($inquiry->in_person_drop_off)->toBe($expected);
+    $this->actingAs($owner)->get(route('inquiries.index', $shop->team))
+        ->assertInertia(fn (Assert $page) => $page->where('inquiries.data.0.inPersonDropOff', $expected));
+    $this->get(route('inquiries.show', [$shop->team, $inquiry]))
+        ->assertInertia(fn (Assert $page) => $page->where('inquiry.inPersonDropOff', $expected));
+})->with([
+    'checked' => [['in_person_drop_off' => '1'], true],
+    'unchecked' => [[], false],
+]);
+
 test('inquiry contact details and receipt are isolated by shop and session', function () {
     $first = BusinessSettings::factory()->listed()->create();
     $second = BusinessSettings::factory()->listed()->create();
@@ -85,6 +101,7 @@ test('invalid inquiry data is rejected without saving records', function (array 
     'required contact and cards' => [['name' => '', 'email' => '', 'cards' => []], ['name', 'email', 'cards']],
     'missing card name' => [['cards' => [['tcg' => 'pokemon', 'issues' => ['dents']]]], ['cards.0.card_name' => 'Enter a card name.']],
     'long card name' => [['cards' => [['card_name' => str_repeat('x', 256), 'tcg' => 'pokemon', 'issues' => ['dents']]]], ['cards.0.card_name']],
+    'invalid drop-off choice' => [['in_person_drop_off' => 'invalid'], ['in_person_drop_off']],
     'invalid email' => [['email' => 'not-an-email'], ['email']],
     'missing catalog card' => [['cards' => [['card_name' => 'Card', 'tcg' => 'pokemon', 'catalog_card_id' => 99999]]], ['cards.0.catalog_card_id']],
     'invalid game' => [['cards' => [['card_name' => 'Card', 'tcg' => 'invalid']]], ['cards.0.tcg']],
