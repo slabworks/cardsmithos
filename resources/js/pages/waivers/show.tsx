@@ -204,6 +204,7 @@ export default function WaiversShow({
                                         href={startSubmission.url(slug, {
                                             query: {
                                                 customer: waiver.customer.id,
+                                                waiver: waiver.id,
                                             },
                                         })}
                                     >

@@ -11,6 +11,7 @@ use App\Models\Card;
 use App\Models\CardTreatment;
 use App\Models\Customer;
 use App\Models\Payment;
+use App\Models\ServiceWaiver;
 use App\Models\Shipment;
 use App\Models\Submission;
 use App\Models\Team;
@@ -88,11 +89,24 @@ class SubmissionController extends Controller
         $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
             'customer' => ['nullable', 'integer'],
+            'waiver' => ['nullable', 'integer'],
         ]);
         $search = $request->string('search')->trim()->toString();
         $selectedId = $request->integer('customer');
 
+        $waivers = $current_team->serviceWaivers()->where('customer_id', $selectedId)
+            ->whereNotNull('signed_at')->orderByDesc('signed_at')->orderByDesc('id')
+            ->get(['id', 'signed_at', 'card_roster'])->map(fn (ServiceWaiver $waiver) => [
+                'id' => $waiver->id,
+                'signedDate' => $waiver->signed_at?->toDateString(),
+                'cardCount' => count($waiver->card_roster ?? []),
+            ]);
+
         return Inertia::render('submissions/create', [
+            'waivers' => $waivers,
+            'selectedWaiverId' => $request->filled('waiver')
+                ? $waivers->firstWhere('id', $request->integer('waiver'))['id'] ?? null
+                : ($waivers->count() === 1 ? $waivers->sole()['id'] : null),
             'customers' => fn () => $this->customerOptions($current_team, search: $search),
             'selectedCustomer' => $selectedId ? ($this->customerOptions($current_team, customerId: $selectedId)[0] ?? null) : null,
             'search' => $search,
@@ -108,6 +122,7 @@ class SubmissionController extends Controller
             $this->authenticatedUser($request),
             $request->integer('customer_id'),
             $request->filled('notes') ? $request->string('notes')->toString() : null,
+            $request->filled('waiver_id') ? $request->integer('waiver_id') : null,
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Submission created.')]);
@@ -137,7 +152,8 @@ class SubmissionController extends Controller
             'submission' => $this->submissionSummary($submission),
             'customer' => $this->customerSummary($submission->customer),
             'sourceEstimateId' => $submission->sourceEstimate()?->id,
-            'waiver' => fn () => $this->waiverPayload($submission->customer->currentWaiver
+            'waiver' => fn () => $this->waiverPayload(($submission->service_waiver_id ? $current_team->serviceWaivers()->where('customer_id', $submission->customer_id)->find($submission->service_waiver_id) : null)
+                ?? $submission->customer->currentWaiver
                 ?? $current_team->serviceWaivers()->where('customer_id', $submission->customer_id)->orderByDesc('expires_at')->orderByDesc('id')->first()),
             'cards' => $submission->cards->map(fn (Card $card) => $this->cardPayload($card))->values(),
             'payments' => $submission->payments->map(fn (Payment $payment) => $this->paymentPayload($payment))->values(),

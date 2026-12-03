@@ -25,6 +25,11 @@ class StoreSubmissionRequest extends FormRequest
                 'integer',
                 Rule::exists('customers', 'id')->where('team_id', $team->id),
             ],
+            'waiver_id' => [
+                'nullable', 'integer',
+                Rule::exists('service_waivers', 'id')->where('team_id', $team->id)
+                    ->where('customer_id', $this->integer('customer_id'))->whereNotNull('signed_at'),
+            ],
             'notes' => ['nullable', 'string', 'max:10000'],
         ];
     }
