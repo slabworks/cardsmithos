@@ -43,6 +43,7 @@ class DatabaseSeeder extends Seeder
         $this->directoryShops($owner);
         $this->shopWork($team, $owner, $settings);
         $this->expenses($team, $owner);
+        $this->call(RepairBibleSeeder::class);
     }
 
     private function demoOwner(): User

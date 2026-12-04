@@ -22,7 +22,7 @@ class SyncCatalog
 
     private int $setsSkipped = 0;
 
-    public function __construct(private ScrydexClient $client) {}
+    public function __construct(private ScrydexClient $client, private SetArtwork $artwork) {}
 
     /**
      * Pokémon is synced first. A limit stops the run before later games start.
@@ -92,11 +92,7 @@ class SyncCatalog
             return;
         }
 
-        $completedTotals = CatalogSet::query()
-            ->where('game', $game)
-            ->whereNotNull('synced_at')
-            ->toBase()
-            ->pluck('remote_total', 'external_id');
+        $sets = CatalogSet::query()->where('game', $game)->get()->keyBy('external_id');
 
         foreach ([...$english, ...$japanese] as $expansion) {
             if ($this->limitReached($limit)) {
@@ -104,19 +100,9 @@ class SyncCatalog
             }
 
             $externalId = $expansion['id'];
-            $completedTotal = $completedTotals->get($externalId);
-
-            if (is_numeric($completedTotal) && (int) $completedTotal === $expansion['total']) {
-                $this->setsSkipped++;
-
-                continue;
-            }
-
-            $set = CatalogSet::query()->firstOrNew([
-                'game' => $game,
-                'external_id' => $externalId,
-            ]);
-            $completedTotals->forget($set->external_id);
+            $set = $sets->get($externalId) ?? new CatalogSet(['game' => $game, 'external_id' => $externalId]);
+            $this->artwork->fill($set, $expansion);
+            $sets->put($externalId, $set);
             $this->syncExpansion($set, $prefix, $expansion, $limit);
         }
     }
@@ -129,6 +115,9 @@ class SyncCatalog
         $remoteTotal = $expansion['total'];
 
         if ($set->exists && $set->synced_at !== null && (int) $set->remote_total === $remoteTotal) {
+            if ($set->isDirty()) {
+                $set->save();
+            }
             $this->setsSkipped++;
 
             return;

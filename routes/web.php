@@ -25,6 +25,8 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PackageCodeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PublicInquiryController;
+use App\Http\Controllers\RepairAttemptDiscussionController;
+use App\Http\Controllers\RepairBibleController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SitemapController;
@@ -51,6 +53,18 @@ Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 | Public
 |--------------------------------------------------------------------------
 */
+
+Route::prefix('repair-bible')->name('repair-bible.')->controller(RepairBibleController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('cards/search', 'searchCards')->middleware('throttle:120,1')->name('searchCards');
+    Route::get('cards/{card}', 'card')->name('card');
+    Route::get('sets/{set}', 'set')->name('set');
+    Route::get('attempts/{attempt}', 'show')->name('show');
+    Route::put('attempts/{attempt}/vote', [RepairAttemptDiscussionController::class, 'vote'])->middleware(['auth', 'throttle:60,1'])->name('vote');
+    Route::post('attempts/{attempt}/comments', [RepairAttemptDiscussionController::class, 'comment'])->middleware(['auth', 'throttle:10,1'])->name('comment');
+    Route::post('sets/{set}/attempts', 'storeForSet')->middleware(['auth', 'throttle:10,1'])->name('publish');
+    Route::post('cards/{card}/attempts', 'store')->middleware(['auth', 'throttle:10,1'])->name('store');
+});
 
 Route::get('directory', [DirectoryController::class, 'index'])->name('directory.index');
 Route::get('c/{slug}', [DirectoryController::class, 'show'])->name('directory.show');

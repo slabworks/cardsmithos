@@ -17,6 +17,8 @@ enum CardIssue: string
     case SurfaceScratches = 'surface_scratches';
     case Delamination = 'delamination';
     case Staining = 'staining';
+    case Dirt = 'dirt';
+    case WaterDamage = 'water_damage';
     case Other = 'other';
 
     public function label(): string
@@ -31,6 +33,8 @@ enum CardIssue: string
             self::SurfaceScratches => 'Surface scratches / scuffs',
             self::Delamination => 'Delamination / peeling layers',
             self::Staining => 'Staining / residue',
+            self::Dirt => 'Dirt',
+            self::WaterDamage => 'Water damage',
             self::Other => 'Other issue',
         };
     }

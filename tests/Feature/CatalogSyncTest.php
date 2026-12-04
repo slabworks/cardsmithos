@@ -584,3 +584,20 @@ function catalogCard(string $id, string $name, string $language = 'EN'): array
         ]],
     ];
 }
+
+test('catalog imports and the artwork backfill refresh existing set art independently of card totals', function () {
+    $expansion = catalogExpansion('base1', 'Base', 'EN', 1);
+    $expansion['logo'] = 'https://images.scrydex.com/pokemon/base1-logo/logo';
+    $expansion['symbol'] = 'https://images.scrydex.com/pokemon/base1-symbol/symbol';
+    $catalog = ['pokemon' => ['sets' => [$expansion], 'cards' => ['base1' => [catalogCard('base1-4', 'Charizard')]]]];
+    $log = fakeCatalogSync($catalog);
+    $this->artisan('catalog:sync')->assertSuccessful();
+    $set = CatalogSet::sole();
+    expect($set->logo_url)->toBe($expansion['logo'])->and($set->symbol_url)->toBe($expansion['symbol']);
+    $set->update(['logo_url' => null]);
+    $this->artisan('catalog:sync')->assertSuccessful();
+    expect($set->refresh()->logo_url)->toBe($expansion['logo']);
+    $set->update(['symbol_url' => null]);
+    $this->artisan('sets:sync-logos')->assertSuccessful();
+    expect($set->refresh()->symbol_url)->toBe($expansion['symbol'])->and(catalogUrlCount($log, '/expansions/base1/cards'))->toBe(1);
+});

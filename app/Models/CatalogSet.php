@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property Tcg $game
  * @property string $external_id
  * @property string $name
+ * @property string|null $logo_url
+ * @property string|null $symbol_url
  * @property string|null $code
  * @property string|null $series
  * @property string $language_code
@@ -24,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $synced_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read int $repair_attempts_count
  * @property-read Collection<int, CatalogCard> $cards
  */
 #[Fillable([
@@ -32,6 +35,8 @@ use Illuminate\Support\Carbon;
     'name',
     'code',
     'series',
+    'logo_url',
+    'symbol_url',
     'language_code',
     'released_on',
     'remote_total',
@@ -48,6 +53,12 @@ class CatalogSet extends Model
     public function cards(): HasMany
     {
         return $this->hasMany(CatalogCard::class);
+    }
+
+    /** @return HasMany<RepairAttempt, $this> */
+    public function repairAttempts(): HasMany
+    {
+        return $this->hasMany(RepairAttempt::class);
     }
 
     /**

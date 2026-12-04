@@ -141,3 +141,43 @@
         @apply bg-background text-foreground;
     }
 }
+
+@layer components {
+    .repair-markdown {
+        @apply mt-2 space-y-3 overflow-x-auto leading-relaxed;
+        & :is(h1, h2, h3, h4, h5, h6) {
+            @apply mt-4 font-semibold;
+        }
+        & h1 {
+            @apply text-2xl;
+        }
+        & h2 {
+            @apply text-xl;
+        }
+        & h3 {
+            @apply text-lg;
+        }
+        & ul {
+            @apply list-disc pl-6;
+        }
+        & ol {
+            @apply list-decimal pl-6;
+        }
+        & a {
+            @apply underline underline-offset-2;
+        }
+        & blockquote {
+            @apply border-l-2 pl-4 italic;
+        }
+        & code {
+            @apply bg-muted rounded px-1 text-sm;
+        }
+        & pre {
+            @apply bg-muted overflow-x-auto rounded-md p-3;
+        }
+        & th,
+        & td {
+            @apply border px-3 py-1 text-left;
+        }
+    }
+}

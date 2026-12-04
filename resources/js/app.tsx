@@ -28,6 +28,7 @@ void createInertiaApp({
                 return DocumentMeta;
             case name.startsWith('auth/'):
                 return [DocumentMeta, AuthLayout];
+            case name.startsWith('repair-bible/'):
             case name.startsWith('directory/'):
             case name.startsWith('waiver/'):
             case name.startsWith('inquiry/'):

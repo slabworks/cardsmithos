@@ -22,7 +22,7 @@ class ScrydexClient
     {
         $pages = $this->pages(
             $prefix.'/v1/expansions',
-            'id,name,code,series,total,language_code,release_date,is_online_only',
+            'id,name,code,series,total,language_code,release_date,is_online_only,logo,symbol',
         );
 
         foreach ($pages as $rows) {

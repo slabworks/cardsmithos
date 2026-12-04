@@ -1,3 +1,4 @@
+import { index as repairBible } from '@/routes/repair-bible';
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Camera,
@@ -304,6 +305,12 @@ export default function Welcome() {
                             >
                                 Discord
                             </a>
+                            <Link
+                                href={repairBible()}
+                                className="hover:underline"
+                            >
+                                Repair bible
+                            </Link>
                             <Link href="/directory" className="hover:underline">
                                 Find a repairer
                             </Link>

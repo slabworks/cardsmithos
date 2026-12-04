@@ -1,3 +1,4 @@
+import { index as repairBible } from '@/routes/repair-bible';
 import { Link, usePage } from '@inertiajs/react';
 import {
     Banknote,
@@ -47,6 +48,7 @@ export function AppSidebar() {
     const dashboardUrl = slug ? dashboard(slug) : '/';
 
     const footerNavItems: NavItem[] = [
+        { title: 'Repair bible', href: repairBible(), icon: Layers },
         {
             title: 'Discord',
             href: page.props.discordInviteUrl,
