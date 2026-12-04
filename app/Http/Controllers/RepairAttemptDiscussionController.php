@@ -13,7 +13,7 @@ class RepairAttemptDiscussionController extends Controller
     public function vote(Request $request, RepairAttempt $attempt): RedirectResponse
     {
         $request->validate(['reaction' => 'required|in:like,dislike,none']);
-        $identity = ['repair_attempt_id' => $attempt->id, 'user_id' => $request->user()?->id ?? abort(401)];
+        $identity = ['repair_attempt_id' => $attempt->id, 'user_id' => $request->user()->id ?? abort(401)];
         $reaction = $request->string('reaction')->toString();
         if ($reaction === 'none') {
             DB::table('repair_attempt_votes')->where($identity)->delete();
@@ -34,9 +34,9 @@ class RepairAttemptDiscussionController extends Controller
             ->where('repair_attempt_id', $attempt->id)->where('id', $request->integer('parent_id'))->firstOrFail() : null;
         $id = DB::table('repair_attempt_comments')->insertGetId([
             'parent_id' => $parent?->id,
-            'thread_id' => $parent?->thread_id ?? $parent?->id,
+            'thread_id' => $parent->thread_id ?? $parent?->id,
             'repair_attempt_id' => $attempt->id,
-            'user_id' => $request->user()?->id ?? abort(401),
+            'user_id' => $request->user()->id ?? abort(401),
             'body' => $request->string('body')->toString(),
         ]);
 

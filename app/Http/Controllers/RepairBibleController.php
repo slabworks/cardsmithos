@@ -30,7 +30,8 @@ class RepairBibleController extends Controller
         return Inertia::render('repair-bible/index', [
             'q' => $term,
             'selectedSetId' => $request->integer('set_id') ?: null,
-            'setOptions' => CatalogSet::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'game', 'language_code', 'series', 'released_on', 'code'])->map(fn (CatalogSet $set): array => [...$this->setInfo($set), 'code' => $set->code]),
+            'damageOptions' => CardIssue::options(),
+            'setOptions' => $this->setOptions(),
 
             'sets' => CatalogSet::query()->withCount('repairAttempts')
                 ->when($request->filled('set_id'), fn ($query) => $query->whereKey($request->integer('set_id')))
@@ -38,6 +39,12 @@ class RepairBibleController extends Controller
                     ->orWhereIn('id', $search->matching($term)->select('catalog_set_id'))))
                 ->orderBy('name')->orderBy('id')->paginate(24)->withQueryString()->through(fn (CatalogSet $set): array => [...$this->setInfo($set), 'entryCount' => $set->repair_attempts_count, 'logoUrl' => $set->logo_url, 'symbolUrl' => $set->symbol_url]),
         ]);
+    }
+
+    /** @return list<array{id:int,name:string,context:string,code:?string}> */
+    private function setOptions(): array
+    {
+        return array_values(CatalogSet::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'game', 'language_code', 'series', 'released_on', 'code'])->map(fn (CatalogSet $set): array => [...$this->setInfo($set), 'code' => $set->code])->all());
     }
 
     public function searchCards(Request $request, SearchCatalogCards $search): JsonResponse
@@ -68,7 +75,8 @@ class RepairBibleController extends Controller
         $allDamageCount = 0;
         $groups = (clone $query)->select('damage_tags')->selectRaw('count(*) as entries')->groupBy('damage_tags')->get();
         foreach ($groups as $group) {
-            $entries = (int) $group->getAttribute('entries');
+            $total = $group->getAttribute('entries');
+            $entries = is_numeric($total) ? (int) $total : 0;
             $allDamageCount += $entries;
             foreach ($group->damage_tags ?? [] as $tag) {
                 $damageCounts[$tag] += $entries;
@@ -80,6 +88,7 @@ class RepairBibleController extends Controller
         return Inertia::render('repair-bible/listing', [
             'set' => $this->setInfo($set),
             'status' => $status,
+            'setOptions' => fn () => $request->user() ? $this->setOptions() : [],
             'damageCounts' => $damageCounts,
             'allDamageCount' => $allDamageCount,
             'damage' => $damage, 'sort' => $sort, 'damageOptions' => CardIssue::options(),
@@ -94,7 +103,7 @@ class RepairBibleController extends Controller
     public function show(Request $request, RepairAttempt $attempt): Response
     {
         $votes = DB::table('repair_attempt_votes')->where('repair_attempt_id', $attempt->id);
-        $counts = (clone $votes)->selectRaw('reaction, count(*) as total')->groupBy('reaction')->pluck('total', 'reaction');
+        $counts = (clone $votes)->selectRaw('reaction, count(*) as total')->groupBy('reaction')->pluck('total', 'reaction')->map(fn (mixed $total): int => is_numeric($total) ? (int) $total : 0);
 
         $discussion = DB::table('repair_attempt_comments as comments')->join('users', 'users.id', '=', 'comments.user_id')
             ->where('comments.repair_attempt_id', $attempt->id)
@@ -149,7 +158,7 @@ class RepairBibleController extends Controller
     private function publish(StoreRepairAttemptRequest $request, CatalogSet $set, ?CatalogCard $card): RedirectResponse
     {
         $attempt = DB::transaction(function () use ($request, $set, $card): RepairAttempt {
-            $tags = $request->array('damage_tags');
+            $tags = array_filter($request->array('damage_tags'), is_string(...));
             sort($tags, SORT_STRING);
             $attempt = RepairAttempt::create([
                 'damage_tags' => $tags ?: null,

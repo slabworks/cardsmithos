@@ -21,7 +21,7 @@ class RepairAttemptFactory extends Factory
     {
         return [
             'catalog_card_id' => CatalogCard::factory(),
-            'catalog_set_id' => fn (array $attributes) => CatalogCard::findOrFail($attributes['catalog_card_id'])->catalog_set_id,
+            'catalog_set_id' => fn (array $attributes) => CatalogCard::whereKey($attributes['catalog_card_id'])->firstOrFail()->catalog_set_id,
             'user_id' => User::factory(),
             'title' => fake()->sentence(),
             'body' => fake()->paragraph(),

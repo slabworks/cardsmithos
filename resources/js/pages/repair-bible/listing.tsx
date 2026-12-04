@@ -1,24 +1,15 @@
+import { Deferred, Head, Link } from '@inertiajs/react';
 import { RepairBadges } from '@/components/repair-badges';
-import { Deferred, Form, Head, Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
-import { RepairCardSearch } from '@/components/repair-card-search';
 import {
-    Dialog,
-    DialogTrigger,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-} from '@/components/ui/dialog';
+    PublishAttempt,
+    type DamageOption,
+} from '@/components/publish-repair-attempt';
+import type { SetOption } from '@/components/repair-set-picker';
 import { Pagination } from '@/components/pagination';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { login } from '@/routes';
 import * as bible from '@/routes/repair-bible';
 import type { Paginated } from '@/types';
-import type { BibleSet, BibleCard } from './index';
-
+import type { BibleSet } from './index';
 type Attempt = {
     id: number;
     title: string;
@@ -29,174 +20,6 @@ type Attempt = {
     number: string | null;
 };
 
-type DamageOption = { value: string; label: string };
-function PublishAttempt({
-    set,
-    damageOptions,
-}: {
-    set: BibleSet;
-    damageOptions: DamageOption[];
-}) {
-    const [query, setQuery] = useState('');
-    const [selected, setSelected] = useState<BibleCard | null>(null);
-    return (
-        <Dialog
-            onOpenChange={() => {
-                setSelected(null);
-                setQuery('');
-            }}
-        >
-            <DialogTrigger asChild>
-                <Button>Share a repair attempt</Button>
-            </DialogTrigger>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>Share a repair attempt</DialogTitle>
-                    <DialogDescription>
-                        Publish for {selected?.set.name ?? set.name}. Select a
-                        card to record a specific printing.
-                    </DialogDescription>
-                </DialogHeader>
-                <Form
-                    {...(selected
-                        ? bible.store.form(selected.id)
-                        : bible.publish.form(set.id))}
-                    className="mt-4 grid max-w-2xl gap-4"
-                >
-                    {({ errors, processing, progress }) => (
-                        <>
-                            {selected ? (
-                                <div>
-                                    <strong>
-                                        {selected.name} {selected.number}
-                                    </strong>
-                                    <p>
-                                        {selected.set.name} ·{' '}
-                                        {selected.set.context}
-                                    </p>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => setSelected(null)}
-                                    >
-                                        Change card
-                                    </Button>
-                                </div>
-                            ) : (
-                                <RepairCardSearch
-                                    label="Card (optional)"
-                                    query={query}
-                                    onQuery={setQuery}
-                                    onSelect={(card) => {
-                                        setSelected(card);
-                                        setQuery('');
-                                    }}
-                                />
-                            )}
-                            <label>
-                                Title
-                                <Input name="title" required maxLength={180} />
-                            </label>
-                            <fieldset>
-                                <legend>Damage badges</legend>
-                                <div className="mt-1 flex flex-wrap gap-2">
-                                    {damageOptions.map((option) => (
-                                        <label
-                                            key={option.value}
-                                            className="has-checked:bg-accent cursor-pointer rounded-md border px-2 py-1 text-sm"
-                                        >
-                                            <input
-                                                className="mr-1"
-                                                type="checkbox"
-                                                name="damage_tags[]"
-                                                value={option.value}
-                                            />
-                                            {option.label}
-                                        </label>
-                                    ))}
-                                </div>
-                            </fieldset>
-                            <label>
-                                Observed damage
-                                <Textarea
-                                    name="observed_damage"
-                                    maxLength={3000}
-                                    placeholder="Describe the damage before repair"
-                                />
-                            </label>
-                            <label>
-                                Tools, materials, and settings
-                                <Textarea name="materials" maxLength={3000} />
-                            </label>
-                            <label>
-                                What did you try? (Markdown supported)
-                                <Textarea
-                                    name="body"
-                                    rows={7}
-                                    required
-                                    maxLength={30000}
-                                />
-                            </label>
-                            <label>
-                                Result
-                                <select
-                                    name="status"
-                                    defaultValue=""
-                                    className="bg-background block w-full rounded-md border p-2"
-                                >
-                                    <option value="">Unreported</option>
-                                    <option value="success">Success</option>
-                                    <option value="failure">Failure</option>
-                                </select>
-                            </label>
-                            <label>
-                                Outcome notes
-                                <Textarea name="outcome" maxLength={3000} />
-                            </label>
-                            <label>
-                                Photos and videos
-                                <Input
-                                    type="file"
-                                    multiple
-                                    name="attachments[]"
-                                    accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-                                />
-                                <span className="text-muted-foreground text-sm">
-                                    Up to 6 files, 10 MB each.
-                                </span>
-                            </label>
-                            {Object.entries(errors).map(([key, message]) => (
-                                <p
-                                    key={key}
-                                    role="alert"
-                                    className="text-destructive"
-                                >
-                                    {message}
-                                </p>
-                            ))}
-                            {progress && (
-                                <progress
-                                    aria-label="Uploading attachments"
-                                    max={100}
-                                    value={progress.percentage}
-                                />
-                            )}
-                            <Button
-                                className="justify-self-start"
-                                disabled={
-                                    processing || (!selected && !!query.trim())
-                                }
-                            >
-                                Publish public attempt
-                            </Button>
-                        </>
-                    )}
-                </Form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 export default function Listing({
     summary,
     damage,
@@ -204,6 +27,7 @@ export default function Listing({
     damageCounts,
     allDamageCount,
     damageOptions,
+    setOptions,
     status,
     set,
     attempts,
@@ -214,11 +38,11 @@ export default function Listing({
     damageCounts: Record<string, number>;
     allDamageCount: number;
     damageOptions: DamageOption[];
+    setOptions: SetOption[];
     summary?: { label: string; text: string } | null;
     set: BibleSet;
     attempts: Paginated<Attempt>;
 }) {
-    const { auth } = usePage().props;
     const title = set.name;
     return (
         <div className="space-y-6">
@@ -230,13 +54,11 @@ export default function Listing({
                 <h1 className="text-3xl font-semibold">{title}</h1>
                 <p className="text-muted-foreground">{set.context}</p>
             </header>
-            {auth.user ? (
-                <PublishAttempt damageOptions={damageOptions} set={set} />
-            ) : (
-                <Link className="underline" href={login()}>
-                    Log in to share a repair attempt
-                </Link>
-            )}
+            <PublishAttempt
+                setOptions={setOptions}
+                initialSetId={set.id}
+                damageOptions={damageOptions}
+            />
             {!status && !damage && attempts.total > 0 && (
                 <Deferred
                     data="summary"

@@ -1,8 +1,15 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Pagination } from '@/components/pagination';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { RepairCardSearch } from '@/components/repair-card-search';
-import { Input } from '@/components/ui/input';
+import {
+    RepairSetPicker,
+    type SetOption,
+} from '@/components/repair-set-picker';
+import {
+    PublishAttempt,
+    type DamageOption,
+} from '@/components/publish-repair-attempt';
 import { Button } from '@/components/ui/button';
 import * as bible from '@/routes/repair-bible';
 import type { Paginated } from '@/types';
@@ -20,9 +27,11 @@ export default function Index({
     sets,
     setOptions,
     selectedSetId,
+    damageOptions,
 }: {
     q: string;
-    setOptions: (BibleSet & { code: string | null })[];
+    setOptions: SetOption[];
+    damageOptions: DamageOption[];
     selectedSetId: number | null;
     sets: Paginated<
         BibleSet & {
@@ -34,20 +43,6 @@ export default function Index({
 }) {
     const [query, setCardQuery] = useState(q);
     const [setId, setSetId] = useState(selectedSetId);
-    const dropdown = useRef<HTMLDetailsElement>(null);
-    const [setQuery, setSetQuery] = useState('');
-    const selected = setOptions.find((option) => option.id === setId);
-    const options = setOptions.filter((option) =>
-        [option.name, option.code, option.context]
-            .join(' ')
-            .toLowerCase()
-            .includes(setQuery.trim().toLowerCase()),
-    );
-    function selectSet(id: number | null) {
-        setSetId(id);
-        if (dropdown.current) dropdown.current.open = false;
-        setSetQuery('');
-    }
     return (
         <div className="space-y-8">
             <Head title="Repair bible" />
@@ -57,6 +52,10 @@ export default function Index({
                     Browse repair attempts by set. Search for a card or
                     collector number to find its set.
                 </p>
+                <PublishAttempt
+                    setOptions={setOptions}
+                    damageOptions={damageOptions}
+                />
             </header>
             <form
                 action={bible.index.url()}
@@ -72,80 +71,13 @@ export default function Index({
                     onSelect={(card) => router.visit(bible.set(card.set.id))}
                 />
                 <div className="sm:w-64">
-                    <span id="set-filter-label">Set</span>
-                    <input type="hidden" name="set_id" value={setId ?? ''} />
-                    <details
-                        ref={dropdown}
-                        className="relative"
-                        onToggle={(event) => {
-                            if (!event.currentTarget.open) setSetQuery('');
-                        }}
-                    >
-                        <summary
-                            aria-labelledby="set-filter-label set-filter-value"
-                            className="flex h-9 w-full cursor-pointer items-center justify-between rounded-md border px-3 text-sm"
-                        >
-                            <span id="set-filter-value" className="truncate">
-                                {selected?.name ?? 'All sets'}
-                            </span>
-                            <span aria-hidden="true">▾</span>
-                        </summary>
-                        <div
-                            className="bg-popover absolute z-10 mt-1 w-full space-y-2 rounded-md border p-2 shadow-md"
-                            onKeyDown={(event) => {
-                                if (
-                                    event.key === 'Escape' &&
-                                    dropdown.current
-                                ) {
-                                    dropdown.current.open = false;
-                                    dropdown.current
-                                        .querySelector('summary')
-                                        ?.focus();
-                                }
-                                if (
-                                    event.key === 'Enter' &&
-                                    event.target instanceof HTMLInputElement
-                                )
-                                    event.preventDefault();
-                            }}
-                        >
-                            <Input
-                                aria-label="Search sets"
-                                placeholder="Search sets by name or code"
-                                value={setQuery}
-                                onChange={(e) => setSetQuery(e.target.value)}
-                            />
-                            <div className="max-h-64 overflow-y-auto">
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    className="w-full justify-start"
-                                    onClick={() => selectSet(null)}
-                                >
-                                    All sets
-                                </Button>
-                                {options.map((option) => (
-                                    <button
-                                        type="button"
-                                        key={option.id}
-                                        aria-pressed={option.id === setId}
-                                        className="hover:bg-muted focus:bg-muted block w-full rounded-md px-3 py-2 text-left text-sm"
-                                        onClick={() => selectSet(option.id)}
-                                    >
-                                        <strong>{option.name}</strong>
-                                        <span className="text-muted-foreground block text-xs">
-                                            {option.context}
-                                        </span>
-                                    </button>
-                                ))}
-                                {!options.length && (
-                                    <p className="p-2 text-sm">
-                                        No matching sets.
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    </details>
+                    <RepairSetPicker
+                        allowAll
+                        name="set_id"
+                        setOptions={setOptions}
+                        setId={setId}
+                        onSelect={setSetId}
+                    />
                 </div>
                 <Button className="sm:mt-6">Search</Button>
             </form>
