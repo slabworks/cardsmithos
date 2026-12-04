@@ -27,12 +27,14 @@ export default function Index({
     sets,
     setOptions,
     selectedSetId,
+    hasEntries,
     damageOptions,
 }: {
     q: string;
     setOptions: SetOption[];
     damageOptions: DamageOption[];
     selectedSetId: number | null;
+    hasEntries: boolean;
     sets: Paginated<
         BibleSet & {
             entryCount: number;
@@ -65,6 +67,7 @@ export default function Index({
                     label="Card name or collector number"
                     placeholder="e.g. Mew or 123"
                     setId={setId}
+                    hasEntries={hasEntries}
                     name="q"
                     query={query}
                     onQuery={setCardQuery}
@@ -79,6 +82,18 @@ export default function Index({
                         onSelect={setSetId}
                     />
                 </div>
+                <label className="flex h-9 shrink-0 items-center gap-2 text-sm sm:mt-6">
+                    <input
+                        type="checkbox"
+                        name="has_entries"
+                        value="1"
+                        defaultChecked={hasEntries}
+                        onChange={(event) =>
+                            event.currentTarget.form?.requestSubmit()
+                        }
+                    />
+                    Has Entries
+                </label>
                 <Button className="sm:mt-6">Search</Button>
             </form>
             <section>

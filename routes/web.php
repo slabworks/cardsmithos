@@ -30,6 +30,7 @@ use App\Http\Controllers\RepairBibleController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\SocialPreviewController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPortalLinkController;
 use App\Http\Controllers\SubmissionWaiverController;
@@ -45,6 +46,8 @@ use Illuminate\Support\Facades\Route;
 Route::name('home')->group(fn () => Route::inertia('/', 'welcome'));
 
 Route::get('shop-logos/{uuid}', [BusinessSettingsController::class, 'logo'])->whereUuid('uuid')->name('shop-logo');
+
+Route::get('social-preview.png', SocialPreviewController::class)->middleware('signed:relative')->name('social-preview');
 
 Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 

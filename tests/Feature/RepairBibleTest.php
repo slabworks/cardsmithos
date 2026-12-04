@@ -184,3 +184,13 @@ test('repairs uses the short public URL', function () {
     expect(route('repair-bible.index', absolute: false))->toBe('/repairs');
     $this->get('/repairs')->assertOk();
 });
+
+test('Has Entries filters sets and card suggestions using set-wide attempts', function () {
+    $card = CatalogCard::factory()->create(['name' => 'Mew']);
+    $empty = CatalogCard::factory()->create(['name' => 'Mew']);
+    RepairAttempt::factory()->create(['catalog_set_id' => $card->catalog_set_id, 'catalog_card_id' => null]);
+    $filters = ['has_entries' => 1, 'q' => 'Mew'];
+    $this->get(route('repair-bible.index', $filters))->assertInertia(fn (Assert $page) => $page->where('hasEntries', true)->has('sets.data', 1)->where('sets.data.0.id', $card->catalog_set_id));
+    $this->get(route('repair-bible.index', $filters + ['set_id' => $empty->catalog_set_id]))->assertInertia(fn (Assert $page) => $page->has('sets.data', 0));
+    $this->getJson(route('repair-bible.searchCards', $filters))->assertJsonCount(1, 'cards')->assertJsonPath('cards.0.id', $card->id);
+});

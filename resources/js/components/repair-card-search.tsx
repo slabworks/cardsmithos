@@ -10,6 +10,7 @@ export function RepairCardSearch({
     label,
     name,
     setId,
+    hasEntries = false,
     placeholder = 'Name, set, or collector number',
 }: {
     query: string;
@@ -18,6 +19,7 @@ export function RepairCardSearch({
     label: string;
     name?: string;
     setId?: number | null;
+    hasEntries?: boolean;
     placeholder?: string;
 }) {
     const [results, setResults] = useState<BibleCard[]>([]);
@@ -32,7 +34,11 @@ export function RepairCardSearch({
             try {
                 const response = await fetch(
                     searchCards.url({
-                        query: { q: query.trim(), set_id: setId ?? undefined },
+                        query: {
+                            q: query.trim(),
+                            set_id: setId ?? undefined,
+                            has_entries: hasEntries ? 1 : undefined,
+                        },
                     }),
                     {
                         headers: { Accept: 'application/json' },
@@ -53,7 +59,7 @@ export function RepairCardSearch({
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [query, setId]);
+    }, [query, setId, hasEntries]);
     return (
         <div className="min-w-0 flex-1">
             <label>

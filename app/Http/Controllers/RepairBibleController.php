@@ -23,17 +23,19 @@ class RepairBibleController extends Controller
 {
     public function index(Request $request, SearchCatalogCards $search): Response
     {
-        $request->validate(['q' => 'nullable|string|max:120', 'set_id' => 'nullable|integer|exists:catalog_sets,id']);
+        $request->validate(['q' => 'nullable|string|max:120', 'set_id' => 'nullable|integer|exists:catalog_sets,id', 'has_entries' => 'sometimes|boolean']);
         $term = trim($request->string('q')->toString());
         $like = '%'.addcslashes($term, '%_\\').'%';
 
         return Inertia::render('repair-bible/index', [
             'q' => $term,
+            'hasEntries' => $request->boolean('has_entries'),
             'selectedSetId' => $request->integer('set_id') ?: null,
             'damageOptions' => CardIssue::options(),
             'setOptions' => $this->setOptions(),
 
             'sets' => CatalogSet::query()->withCount('repairAttempts')
+                ->when($request->boolean('has_entries'), fn ($query) => $query->has('repairAttempts'))
                 ->when($request->filled('set_id'), fn ($query) => $query->whereKey($request->integer('set_id')))
                 ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query->where('name', 'like', $like)->orWhere('code', 'like', $like)
                     ->orWhereIn('id', $search->matching($term)->select('catalog_set_id'))))
@@ -49,8 +51,9 @@ class RepairBibleController extends Controller
 
     public function searchCards(Request $request, SearchCatalogCards $search): JsonResponse
     {
-        $request->validate(['q' => 'required|string|max:120', 'set_id' => 'nullable|integer|exists:catalog_sets,id']);
+        $request->validate(['q' => 'required|string|max:120', 'set_id' => 'nullable|integer|exists:catalog_sets,id', 'has_entries' => 'sometimes|boolean']);
         $cards = $search->matching($request->string('q')->trim()->toString())
+            ->when($request->boolean('has_entries'), fn ($query) => $query->has('catalogSet.repairAttempts'))
             ->when($request->filled('set_id'), fn ($query) => $query->where('catalog_set_id', $request->integer('set_id')))
             ->with('catalogSet')->orderBy('name')->orderBy('catalog_set_id')->orderBy('id')->limit(20)->get();
 

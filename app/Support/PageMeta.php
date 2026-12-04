@@ -3,7 +3,10 @@
 namespace App\Support;
 
 use App\Models\BusinessSettings;
+use App\Models\CatalogSet;
+use App\Models\RepairAttempt;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -85,10 +88,63 @@ final class PageMeta
     {
         return match ($request->route()?->getName()) {
             'home' => self::home(),
+            'repair-bible.index' => self::publicPreview($request, 'Repairs', 'Compare card repair attempts by set, damage type, and result.', 'Repair library', route('repair-bible.index')),
+            'repair-bible.set' => self::repairSet($request),
+            'repair-bible.show' => self::repairAttempt($request),
+            'inquiry.create','inquiry.received' => self::inquiry($request),
+            'login','register','password.request' => self::accountPage($request),
             'directory.index' => self::directoryIndex($request),
             'directory.show' => self::directoryShow($request),
             default => self::privatePage(),
         };
+    }
+
+    private static function repairSet(Request $request): self
+    {
+        $set = $request->route('set');
+        if (! $set instanceof CatalogSet) {
+            return self::privatePage();
+        }
+
+        return self::publicPreview($request, $set->name, 'Repair attempts for '.$set->name.' · '.$set->game->label().' · '.$set->language_code, 'Set repairs', route('repair-bible.set', $set));
+    }
+
+    private static function repairAttempt(Request $request): self
+    {
+        $attempt = $request->route('attempt');
+        if (! $attempt instanceof RepairAttempt) {
+            return self::privatePage();
+        }
+        $detail = implode(' · ', array_filter([$attempt->set->name, $attempt->card?->name, $attempt->status ? ucfirst($attempt->status) : null]));
+
+        return self::publicPreview($request, $attempt->title, $detail, 'Repair attempt', route('repair-bible.show', $attempt), 'article');
+    }
+
+    private static function inquiry(Request $request): self
+    {
+        $shop = BusinessSettings::query()->listed()->where('store_slug', $request->route('slug'))->first();
+        if ($shop === null) {
+            return self::privatePage();
+        }
+        $title = $request->routeIs('inquiry.create') ? 'Repair inquiry' : 'Inquiry received';
+
+        return self::publicPreview($request, $title, $shop->company_name ?? $shop->team->name, 'Shop inquiries', url()->current(), indexable: false);
+    }
+
+    private static function accountPage(Request $request): self
+    {
+        $title = match ($request->route()?->getName()) {
+            'login' => 'Log in','register' => 'Create an account',default => 'Reset your password',
+        };
+
+        return self::publicPreview($request, $title, config()->string('app.name'), 'Account', url()->current(), indexable: false);
+    }
+
+    private static function publicPreview(Request $request, string $title, string $description, string $section, string $url, string $type = 'website', bool $indexable = true): self
+    {
+        $robots = $indexable ? ($request->query() ? 'noindex, follow' : 'index, follow') : 'noindex, nofollow';
+
+        return self::make(self::documentTitle($title), $description, $url, $robots, $type, null, null, previewSection: $section);
     }
 
     private static function home(): self
@@ -163,6 +219,7 @@ final class PageMeta
             robots: $filtered ? 'noindex, follow' : 'index, follow',
             ogType: 'website',
             keywords: 'trading card repair shop, card restoration, find a card repairer',
+            previewSection: 'Repair directory',
             structuredData: $filtered ? null : [
                 '@context' => 'https://schema.org',
                 '@type' => 'CollectionPage',
@@ -241,6 +298,7 @@ final class PageMeta
             ogType: 'profile',
             keywords: null,
             structuredData: $data,
+            previewSection: 'Shop profile',
         );
     }
 
@@ -268,6 +326,7 @@ final class PageMeta
         string $ogType,
         ?string $keywords,
         ?array $structuredData,
+        ?string $previewSection = null,
     ): self {
         $jsonLd = null;
 
@@ -278,6 +337,12 @@ final class PageMeta
             );
         }
 
+        $previewTitle = Str::beforeLast($title, ' - '.config()->string('app.name'));
+        $preview = $previewSection === null ? null : URL::signedRoute('social-preview', [
+            'section' => $previewSection, 'title' => Str::limit($previewTitle, 200), 'detail' => Str::limit($description, 160),
+            'page' => parse_url($canonical, PHP_URL_PATH),
+        ], absolute: false);
+
         return new self(
             title: $title,
             siteName: config()->string('app.name', 'CardsmithOS'),
@@ -285,11 +350,11 @@ final class PageMeta
             canonical: $canonical,
             robots: $robots,
             ogType: $ogType,
-            image: url('/og.webp'),
-            imageType: 'image/webp',
+            image: url($preview ?? '/og.webp'),
+            imageType: $preview ? 'image/png' : 'image/webp',
             imageWidth: 1200,
             imageHeight: 630,
-            imageAlt: 'CardsmithOS, the operating system for trading card repair shops',
+            imageAlt: $preview ? $previewSection.' · '.$previewTitle : 'CardsmithOS, the operating system for trading card repair shops',
             keywords: $keywords,
             jsonLd: $jsonLd,
         );

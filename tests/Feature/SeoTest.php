@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\BusinessSettings;
+use App\Models\RepairAttempt;
 use App\Models\Submission;
 
 test('the home page includes default seo tags and branding assets', function () {
@@ -138,4 +139,22 @@ test('the sitemap lists public pages and listed shops as xml', function () {
 test('robots.txt points crawlers at the sitemap', function () {
     expect(file_get_contents(public_path('robots.txt')))
         ->toContain('Sitemap: https://cardsmithos.com/sitemap.xml');
+});
+
+test('public repairs and directory pages serve distinct crawler-readable social images', function () {
+    $attempt = RepairAttempt::factory()->create();
+    $shop = BusinessSettings::factory()->listed()->create(['store_slug' => 'preview-shop']);
+    $images = [];
+    foreach ([route('repair-bible.index'), route('repair-bible.set', $attempt->set), route('repair-bible.show', $attempt), route('directory.index'), route('directory.show', $shop->store_slug)] as $url) {
+        $page = $this->get($url)->assertOk();
+        preg_match('/property="og:image" content="([^"]+)"/', $page->getContent(), $match);
+        $image = html_entity_decode($match[1]);
+        $page->assertSee('name="twitter:image" content="'.e($image).'"', false);
+        $response = $this->get($image)->assertOk()->assertHeader('content-type', 'image/png');
+        $dimensions = getimagesizefromstring($response->getContent());
+        expect([$dimensions[0], $dimensions[1]])->toBe([1200, 630]);
+        $images[] = hash('sha256', $response->getContent());
+    }
+    expect(array_unique($images))->toHaveCount(5);
+    $this->get('/social-preview.png?title=test')->assertForbidden();
 });
