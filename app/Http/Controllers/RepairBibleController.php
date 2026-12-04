@@ -57,7 +57,7 @@ class RepairBibleController extends Controller
             ->when($request->filled('set_id'), fn ($query) => $query->where('catalog_set_id', $request->integer('set_id')))
             ->with('catalogSet')->orderBy('name')->orderBy('catalog_set_id')->orderBy('id')->limit(20)->get();
 
-        return response()->json(['cards' => $cards->map($this->cardInfo(...))]);
+        return response()->json(['cards' => $cards->map(fn (CatalogCard $card): array => [...$this->cardInfo($card), 'imageUrl' => $card->imageUrl()])]);
     }
 
     public function card(CatalogCard $card): RedirectResponse

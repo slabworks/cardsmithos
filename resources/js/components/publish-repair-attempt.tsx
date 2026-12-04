@@ -1,6 +1,10 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { RepairCardSearch } from '@/components/repair-card-search';
+import {
+    RepairCardSearch,
+    CardMatchPhoto,
+    type RepairCardMatch,
+} from '@/components/repair-card-search';
 import {
     Dialog,
     DialogTrigger,
@@ -14,7 +18,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { login } from '@/routes';
 import * as bible from '@/routes/repair-bible';
-import type { BibleCard } from '@/pages/repair-bible/index';
 import {
     RepairSetPicker,
     type SetOption,
@@ -33,7 +36,7 @@ export function PublishAttempt({
     const { auth } = usePage().props;
     const [setId, setSetId] = useState<number | null>(initialSetId);
     const [query, setQuery] = useState('');
-    const [selected, setSelected] = useState<BibleCard | null>(null);
+    const [selected, setSelected] = useState<RepairCardMatch | null>(null);
     if (!auth.user)
         return (
             <Link className="underline" href={login()}>
@@ -84,21 +87,27 @@ export function PublishAttempt({
                                     value={selected?.id ?? ''}
                                 />
                                 {selected ? (
-                                    <div>
-                                        <strong>
-                                            {selected.name} {selected.number}
-                                        </strong>
-                                        <p>
-                                            {selected.set.name} ·{' '}
-                                            {selected.set.context}
-                                        </p>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onClick={() => setSelected(null)}
-                                        >
-                                            Change card
-                                        </Button>
+                                    <div className="flex items-center gap-3">
+                                        <CardMatchPhoto card={selected} />
+                                        <div>
+                                            <strong>
+                                                {selected.name}{' '}
+                                                {selected.number}
+                                            </strong>
+                                            <p>
+                                                {selected.set.name} ·{' '}
+                                                {selected.set.context}
+                                            </p>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    setSelected(null)
+                                                }
+                                            >
+                                                Change card
+                                            </Button>
+                                        </div>
                                     </div>
                                 ) : (
                                     <RepairCardSearch

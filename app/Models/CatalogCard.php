@@ -63,8 +63,14 @@ class CatalogCard extends Model
      */
     public function imageUrl(): ?string
     {
-        if ($this->image_path === null || ! config('services.scrydex.images')) {
+        if (! config('services.scrydex.images')) {
             return null;
+        }
+
+        if ($this->image_path === null) {
+            $preview = 'set-artwork/cards/'.$this->external_id.'.webp';
+
+            return preg_match('/^demo-[a-z0-9-]+$/D', $this->external_id) && is_file(public_path($preview)) ? asset($preview) : null;
         }
 
         $disk = Storage::disk('s3');

@@ -194,3 +194,19 @@ test('Has Entries filters sets and card suggestions using set-wide attempts', fu
     $this->get(route('repair-bible.index', $filters + ['set_id' => $empty->catalog_set_id]))->assertInertia(fn (Assert $page) => $page->has('sets.data', 0));
     $this->getJson(route('repair-bible.searchCards', $filters))->assertJsonCount(1, 'cards')->assertJsonPath('cards.0.id', $card->id);
 });
+
+test('repair search returns the matching front image for imported and demo printings', function () {
+    Storage::fake('s3');
+    config(['services.scrydex.images' => true]);
+    $set = CatalogSet::factory()->create();
+    foreach ([
+        ['external_id' => 'base1-4', 'image_path' => 'catalog/pokemon/base1-4'],
+        ['external_id' => 'demo-base-set-4'],
+        ['external_id' => 'no-art'],
+    ] as $attributes) {
+        CatalogCard::factory()->for($set)->create(['name' => 'Charizard', ...$attributes]);
+    }
+    $response = $this->getJson(route('repair-bible.searchCards', ['q' => 'char', 'set_id' => $set->id]))->assertOk();
+    expect($response->json('cards.0.imageUrl'))->toContain('catalog/pokemon/base1-4');
+    $response->assertJsonPath('cards.1.imageUrl', asset('set-artwork/cards/demo-base-set-4.webp'))->assertJsonPath('cards.2.imageUrl', null);
+});

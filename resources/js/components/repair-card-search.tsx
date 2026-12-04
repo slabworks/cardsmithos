@@ -3,6 +3,21 @@ import { Input } from '@/components/ui/input';
 import { searchCards } from '@/routes/repair-bible';
 import type { BibleCard } from '@/pages/repair-bible/index';
 
+export type RepairCardMatch = BibleCard & { imageUrl: string | null };
+export function CardMatchPhoto({ card }: { card: RepairCardMatch }) {
+    if (!card.imageUrl) return null;
+    return (
+        <img
+            src={card.imageUrl}
+            alt=""
+            loading="lazy"
+            width={64}
+            height={90}
+            className="h-24 w-16 shrink-0 rounded object-contain"
+        />
+    );
+}
+
 export function RepairCardSearch({
     query,
     onQuery,
@@ -15,14 +30,14 @@ export function RepairCardSearch({
 }: {
     query: string;
     onQuery: (value: string) => void;
-    onSelect: (card: BibleCard) => void;
+    onSelect: (card: RepairCardMatch) => void;
     label: string;
     name?: string;
     setId?: number | null;
     hasEntries?: boolean;
     placeholder?: string;
 }) {
-    const [results, setResults] = useState<BibleCard[]>([]);
+    const [results, setResults] = useState<RepairCardMatch[]>([]);
     const [message, setMessage] = useState('');
     useEffect(() => {
         setResults([]);
@@ -46,7 +61,8 @@ export function RepairCardSearch({
                     },
                 );
                 if (!response.ok) throw new Error('Search failed');
-                const { cards }: { cards: BibleCard[] } = await response.json();
+                const { cards }: { cards: RepairCardMatch[] } =
+                    await response.json();
                 if (controller.signal.aborted) return;
                 setResults(cards);
                 setMessage(cards.length ? '' : 'No matching cards.');
@@ -86,14 +102,17 @@ export function RepairCardSearch({
                         <li key={card.id}>
                             <button
                                 type="button"
-                                className="hover:bg-muted focus:bg-muted block w-full px-3 py-2 text-left"
+                                className="hover:bg-muted focus:bg-muted flex w-full items-center gap-3 px-3 py-2 text-left"
                                 onClick={() => onSelect(card)}
                             >
-                                <strong>
-                                    {card.name} {card.number}
-                                </strong>
-                                <span className="text-muted-foreground block text-sm">
-                                    {card.set.name} · {card.set.context}
+                                <CardMatchPhoto card={card} />
+                                <span>
+                                    <strong>
+                                        {card.name} {card.number}
+                                    </strong>
+                                    <span className="text-muted-foreground block text-sm">
+                                        {card.set.name} · {card.set.context}
+                                    </span>
                                 </span>
                             </button>
                         </li>
