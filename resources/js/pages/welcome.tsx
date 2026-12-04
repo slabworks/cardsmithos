@@ -309,7 +309,7 @@ export default function Welcome() {
                                 href={repairBible()}
                                 className="hover:underline"
                             >
-                                Repair bible
+                                Repairs
                             </Link>
                             <Link href="/directory" className="hover:underline">
                                 Find a repairer

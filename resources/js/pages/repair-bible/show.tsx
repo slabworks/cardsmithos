@@ -46,7 +46,7 @@ export default function Show({
         <article className="max-w-3xl space-y-6 break-words">
             <Head title={attempt.title} />
             <nav className="flex flex-wrap gap-3 text-sm underline">
-                <Link href={bible.index()}>Repair bible</Link>
+                <Link href={bible.index()}>Repairs</Link>
                 <Link href={bible.set(set.id)}>{set.name}</Link>
                 {card && (
                     <span>

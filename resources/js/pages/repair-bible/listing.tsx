@@ -48,7 +48,7 @@ export default function Listing({
         <div className="space-y-6">
             <Head title={title} />
             <Link className="underline" href={bible.index()}>
-                Repair bible
+                Repairs
             </Link>
             <header>
                 <h1 className="text-3xl font-semibold">{title}</h1>

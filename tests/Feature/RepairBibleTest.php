@@ -179,3 +179,8 @@ test('the set index counts both card and set-wide entries and includes empty set
     RepairAttempt::factory()->create(['catalog_set_id' => $card->catalog_set_id, 'catalog_card_id' => null]);
     $this->get(route('repair-bible.index'))->assertInertia(fn (Assert $page) => $page->where('sets.data.0.entryCount', 2)->where('sets.data.1.entryCount', 0));
 });
+
+test('repairs uses the short public URL', function () {
+    expect(route('repair-bible.index', absolute: false))->toBe('/repairs');
+    $this->get('/repairs')->assertOk();
+});

@@ -48,7 +48,7 @@ export function AppSidebar() {
     const dashboardUrl = slug ? dashboard(slug) : '/';
 
     const footerNavItems: NavItem[] = [
-        { title: 'Repair bible', href: repairBible(), icon: Layers },
+        { title: 'Repairs', href: repairBible(), icon: Layers },
         {
             title: 'Discord',
             href: page.props.discordInviteUrl,

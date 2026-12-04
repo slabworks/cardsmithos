@@ -54,7 +54,7 @@ Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('repair-bible')->name('repair-bible.')->controller(RepairBibleController::class)->group(function () {
+Route::prefix('repairs')->name('repair-bible.')->controller(RepairBibleController::class)->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('cards/search', 'searchCards')->middleware('throttle:120,1')->name('searchCards');
     Route::get('cards/{card}', 'card')->name('card');

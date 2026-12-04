@@ -45,9 +45,9 @@ export default function Index({
     const [setId, setSetId] = useState(selectedSetId);
     return (
         <div className="space-y-8">
-            <Head title="Repair bible" />
+            <Head title="Repairs" />
             <header className="space-y-2">
-                <h1 className="text-3xl font-semibold">Repair bible</h1>
+                <h1 className="text-3xl font-semibold">Repairs</h1>
                 <p className="text-muted-foreground">
                     Browse repair attempts by set. Search for a card or
                     collector number to find its set.
