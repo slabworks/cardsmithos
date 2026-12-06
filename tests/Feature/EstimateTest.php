@@ -247,13 +247,16 @@ test('a draft can add the waiver roster later and save its own cards', function 
                 'tcg' => 'pokemon',
                 'collector_number' => '15',
                 'set_name' => 'Base Set',
+                'repair_notes' => 'Clean the surface residue.',
                 'fee' => '25.50',
             ],
         ],
     ])->assertSessionHasNoErrors();
 
     expect($estimate->items()->orderBy('position')->pluck('name')->all())->toBe(['Blastoise ex', 'Venusaur']);
-    expect($estimate->items()->where('name', 'Venusaur')->sole()->fee_cents)->toBe(2550);
+    $venusaur = $estimate->items()->where('name', 'Venusaur')->sole();
+    expect($venusaur->fee_cents)->toBe(2550)
+        ->and($venusaur->repair_notes)->toBe('Clean the surface residue.');
 });
 
 test('invalid card titles identify the affected row and preserve the draft', function (string $invalidTitle) {

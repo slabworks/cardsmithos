@@ -51,6 +51,7 @@ trait PresentsEstimates
                 'tcgLabel' => $item->tcg->label(),
                 'collectorNumber' => $item->collector_number,
                 'setName' => $item->set_name,
+                'repairNotes' => $item->repair_notes,
                 'feeCents' => $item->fee_cents,
                 'decision' => $item->decision?->value,
                 'inquiryDetails' => $photos === null ? null : $this->estimateInquiryDetails($item, $photos),

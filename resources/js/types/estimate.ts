@@ -17,6 +17,7 @@ export type EstimateItem = {
     tcgLabel: string;
     collectorNumber: string | null;
     setName: string | null;
+    repairNotes: string | null;
     feeCents: number;
     decision: 'approved' | 'declined' | null;
     inquiryDetails: EstimateInquiryDetails | null;

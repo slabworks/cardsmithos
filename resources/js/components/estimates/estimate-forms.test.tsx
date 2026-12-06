@@ -52,6 +52,7 @@ const quote: Estimate = {
             tcgLabel: 'Pokémon',
             collectorNumber: '001/103',
             setName: 'Delta Reign',
+            repairNotes: null,
             feeCents: 15000,
             decision: null,
             inquiryDetails: null,
@@ -147,6 +148,7 @@ test('each estimate card has its own catalog search with native text suggestions
         tcg: 'pokemon',
         collector_number: '',
         set_name: '',
+        repair_notes: '',
         fee: '0.00',
     }));
     const html = renderPage(

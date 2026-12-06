@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 class UpdateEstimateRequest extends FormRequest
 {
     /**
-     * @return list<array{id: int|null, catalog_card_id: int|null, name: string, tcg: string, collector_number: string|null, set_name: string|null, fee: string}>
+     * @return list<array{id: int|null, catalog_card_id: int|null, name: string, tcg: string, collector_number: string|null, set_name: string|null, repair_notes: string|null, fee: string}>
      */
     public function items(): array
     {
@@ -36,6 +36,7 @@ class UpdateEstimateRequest extends FormRequest
                 'tcg' => is_string($item['tcg'] ?? null) ? $item['tcg'] : '',
                 'collector_number' => is_string($item['collector_number'] ?? null) ? $item['collector_number'] : null,
                 'set_name' => is_string($item['set_name'] ?? null) ? $item['set_name'] : null,
+                'repair_notes' => is_string($item['repair_notes'] ?? null) ? $item['repair_notes'] : null,
                 'fee' => is_scalar($item['fee'] ?? null) ? (string) $item['fee'] : '0',
             ];
         }
@@ -55,6 +56,7 @@ class UpdateEstimateRequest extends FormRequest
             'items.*.tcg' => ['required', Rule::enum(Tcg::class)],
             'items.*.collector_number' => ['nullable', 'string', 'max:255'],
             'items.*.set_name' => ['nullable', 'string', 'max:255'],
+            'items.*.repair_notes' => ['nullable', 'string', 'max:5000'],
             'items.*.fee' => ['required', 'regex:/^\d{1,8}(\.\d{1,2})?$/'],
         ];
     }

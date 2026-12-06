@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $collector_number
  * @property string|null $set_name
  * @property array{issues: list<string>, notes: ?string, photos: list<array{id: int, annotations: list<array{x: float, y: float, label: string}>}>}|null $inquiry_details
+ * @property string|null $repair_notes
  * @property int $fee_cents
  * @property EstimateDecision|null $decision
  * @property-read Estimate $estimate
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'tcg',
     'collector_number',
     'set_name',
+    'repair_notes',
     'fee_cents',
     'inquiry_details',
     'decision',

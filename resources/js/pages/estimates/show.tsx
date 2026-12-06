@@ -575,6 +575,7 @@ function DraftEditor({
             tcg: item.tcg,
             collector_number: item.collectorNumber ?? '',
             set_name: item.setName ?? '',
+            repair_notes: item.repairNotes ?? '',
             fee: (item.feeCents / 100).toFixed(2),
         })),
     });
@@ -847,6 +848,12 @@ function SentEstimate({ estimate }: { estimate: Estimate }) {
                             ) : null}
                             <div className="min-w-0 flex-1 space-y-2">
                                 <h2 className="font-semibold">{item.name}</h2>
+                                {item.repairNotes && (
+                                    <div className="text-sm">
+                                        <p className="font-medium">Repair notes</p>
+                                        <p className="whitespace-pre-wrap wrap-anywhere">{item.repairNotes}</p>
+                                    </div>
+                                )}
                                 <InquiryDetails details={item.inquiryDetails} />
                                 <p className="text-muted-foreground text-xs">
                                     {[

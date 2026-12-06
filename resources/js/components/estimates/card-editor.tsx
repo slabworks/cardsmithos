@@ -4,6 +4,7 @@ import FormField from '@/components/form-field';
 import InquiryDetails from '@/components/estimates/inquiry-details';
 import type { EstimateInquiryDetails } from '@/types/estimate';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
@@ -19,6 +20,7 @@ export type DraftCard = {
     tcg: string;
     collector_number: string;
     set_name: string;
+    repair_notes: string;
     fee: string;
 };
 
@@ -82,6 +84,7 @@ function blankCard(key: string): DraftCard {
         tcg: 'pokemon',
         collector_number: '',
         set_name: '',
+        repair_notes: '',
         fee: '0.00',
     };
 }
@@ -395,6 +398,22 @@ function EstimateCardRow({
                             value={card.fee}
                             onChange={(event) =>
                                 onChange({ fee: event.target.value })
+                            }
+                        />
+                    </FormField>
+                    <FormField
+                        id={`${id}-repair-notes`}
+                        label="Repair notes"
+                        hint="Describe the work needed. The client will see this on the estimate."
+                        error={errors[`items.${index}.repair_notes`]}
+                        className="sm:col-span-2"
+                    >
+                        <Textarea
+                            id={`${id}-repair-notes`}
+                            value={card.repair_notes}
+                            maxLength={5000}
+                            onChange={(event) =>
+                                onChange({ repair_notes: event.target.value })
                             }
                         />
                     </FormField>

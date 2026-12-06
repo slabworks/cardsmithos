@@ -226,6 +226,7 @@ class EstimateController extends Controller
                     'tcg' => $row['tcg'],
                     'collector_number' => filled($row['collector_number']) ? $row['collector_number'] : null,
                     'set_name' => filled($row['set_name']) ? $row['set_name'] : null,
+                    'repair_notes' => $row['repair_notes'],
                     'fee_cents' => Estimate::cents($row['fee']),
                 ];
 
