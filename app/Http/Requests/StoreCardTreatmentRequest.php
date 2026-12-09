@@ -12,7 +12,7 @@ class StoreCardTreatmentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'stage' => ['required', Rule::enum(TreatmentStage::class)],
+            'stage' => ['required', Rule::enum(TreatmentStage::class)->except(TreatmentStage::Technique)],
             'notes' => ['nullable', 'string', 'max:10000'],
             'reminder_minutes' => ['nullable', 'integer', 'min:1', 'max:43200'],
         ];

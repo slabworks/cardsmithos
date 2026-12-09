@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/status-badge';
 import CardCustomerFacingFields from '@/components/submissions/card-customer-facing-fields';
 import CardFormFields from '@/components/submissions/card-form-fields';
 import CardPhotoWorkspace from '@/components/submissions/card-photo-workspace';
+import * as repairDatabase from '@/routes/repair-bible';
 import CardTreatments from '@/components/submissions/card-treatments';
 import CardRepairSteps from '@/components/submissions/card-repair-steps';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -218,14 +219,34 @@ export default function CardEdit(props: Props) {
                             Treatments
                         </h2>
                         <p className="text-muted-foreground text-sm">
-                            Track stages and reminders separately from billable
-                            work. Timers never finish a stage automatically.
+                            Record techniques in the order used and set
+                            reminders for follow-up.
                         </p>
                     </div>
+                    {card.sharedAttemptId ? (
+                        <a
+                            className="underline"
+                            href={repairDatabase.show.url(card.sharedAttemptId)}
+                        >
+                            View shared repair
+                        </a>
+                    ) : (
+                        ['complete', 'repaired', 'failed'].includes(
+                            card.status,
+                        ) && (
+                            <a
+                                className="underline"
+                                href={repairDatabase.index.url({
+                                    query: { source_card_id: card.id },
+                                })}
+                            >
+                                Share to repair database
+                            </a>
+                        )
+                    )}
                     <CardTreatments
                         card={card}
                         submission={submission}
-                        stages={props.treatmentStages}
                         now={now}
                     />
                 </section>

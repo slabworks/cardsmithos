@@ -12,6 +12,7 @@ enum TreatmentStage: string
     case HydroPump = 'hydro_pump';
     case ColdPress = 'cold_press';
     case HeatPress = 'heat_press';
+    case Technique = 'technique';
     case Resting = 'resting';
 
     public function label(): string
@@ -21,6 +22,7 @@ enum TreatmentStage: string
             self::HydroPump => 'Hydro Pump',
             self::ColdPress => 'Cold Press',
             self::HeatPress => 'Heat Press',
+            self::Technique => 'Technique',
             self::Resting => 'Resting',
         };
     }

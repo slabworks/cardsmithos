@@ -24,11 +24,25 @@ import {
 } from '@/components/repair-set-picker';
 
 export type DamageOption = { value: string; label: string };
+export type WorksheetDraft = {
+    id: number;
+    version: number;
+    title: string;
+    materials: string;
+    body: string;
+    status: string;
+    outcome: string | null;
+    card: RepairCardMatch | null;
+    readingCount: number;
+    unexpectedCount: number;
+};
 export function PublishAttempt({
-    initialSetId = null,
+    draft,
+    initialSetId = draft?.card?.set.id ?? null,
     setOptions,
     damageOptions,
 }: {
+    draft?: WorksheetDraft | null;
     initialSetId?: number | null;
     setOptions: SetOption[];
     damageOptions: DamageOption[];
@@ -36,7 +50,9 @@ export function PublishAttempt({
     const { auth } = usePage().props;
     const [setId, setSetId] = useState<number | null>(initialSetId);
     const [query, setQuery] = useState('');
-    const [selected, setSelected] = useState<RepairCardMatch | null>(null);
+    const [selected, setSelected] = useState<RepairCardMatch | null>(
+        draft?.card ?? null,
+    );
     if (!auth.user)
         return (
             <Link className="underline" href={login()}>
@@ -45,9 +61,10 @@ export function PublishAttempt({
         );
     return (
         <Dialog
+            defaultOpen={!!draft}
             onOpenChange={() => {
                 setSetId(initialSetId);
-                setSelected(null);
+                setSelected(draft?.card ?? null);
                 setQuery('');
             }}
         >
@@ -62,18 +79,20 @@ export function PublishAttempt({
                         printing.
                     </DialogDescription>
                 </DialogHeader>
-                <RepairSetPicker
-                    inline
-                    setOptions={setOptions}
-                    setId={setId}
-                    onSelect={(id) => {
-                        if (id !== setId) {
-                            setSetId(id);
-                            setSelected(null);
-                            setQuery('');
-                        }
-                    }}
-                />
+                {!draft?.card && (
+                    <RepairSetPicker
+                        inline
+                        setOptions={setOptions}
+                        setId={setId}
+                        onSelect={(id) => {
+                            if (id !== setId) {
+                                setSetId(id);
+                                setSelected(null);
+                                setQuery('');
+                            }
+                        }}
+                    />
+                )}
                 {setId !== null && (
                     <Form
                         {...bible.publish.form(setId)}
@@ -81,6 +100,37 @@ export function PublishAttempt({
                     >
                         {({ errors, processing, progress }) => (
                             <>
+                                {draft && (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="source_card_id"
+                                            value={draft.id}
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name="worksheet_version"
+                                            value={draft.version}
+                                        />
+                                        {(draft.readingCount > 0 ||
+                                            draft.unexpectedCount > 0) && (
+                                            <label className="flex items-start gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    name="share_measurements"
+                                                    value="1"
+                                                />
+                                                Include finish, starting weight,
+                                                products, run settings,{' '}
+                                                {draft.readingCount} weight
+                                                readings and{' '}
+                                                {draft.unexpectedCount}{' '}
+                                                unexpected results in the public
+                                                entry and measurement dataset.
+                                            </label>
+                                        )}
+                                    </>
+                                )}
                                 <input
                                     type="hidden"
                                     name="catalog_card_id"
@@ -98,15 +148,17 @@ export function PublishAttempt({
                                                 {selected.set.name} ·{' '}
                                                 {selected.set.context}
                                             </p>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    setSelected(null)
-                                                }
-                                            >
-                                                Change card
-                                            </Button>
+                                            {!draft?.card && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        setSelected(null)
+                                                    }
+                                                >
+                                                    Change card
+                                                </Button>
+                                            )}
                                         </div>
                                     </div>
                                 ) : (
@@ -126,6 +178,7 @@ export function PublishAttempt({
                                     Title
                                     <Input
                                         name="title"
+                                        defaultValue={draft?.title ?? ''}
                                         required
                                         maxLength={180}
                                     />
@@ -161,6 +214,7 @@ export function PublishAttempt({
                                     Tools, materials, and settings
                                     <Textarea
                                         name="materials"
+                                        defaultValue={draft?.materials ?? ''}
                                         maxLength={3000}
                                     />
                                 </label>
@@ -168,6 +222,7 @@ export function PublishAttempt({
                                     What did you try? (Markdown supported)
                                     <Textarea
                                         name="body"
+                                        defaultValue={draft?.body ?? ''}
                                         rows={7}
                                         required
                                         maxLength={30000}
@@ -177,7 +232,7 @@ export function PublishAttempt({
                                     Result
                                     <select
                                         name="status"
-                                        defaultValue=""
+                                        defaultValue={draft?.status ?? ''}
                                         className="bg-background block w-full rounded-md border p-2"
                                     >
                                         <option value="">Unreported</option>
@@ -187,7 +242,11 @@ export function PublishAttempt({
                                 </label>
                                 <label>
                                     Outcome notes
-                                    <Textarea name="outcome" maxLength={3000} />
+                                    <Textarea
+                                        name="outcome"
+                                        defaultValue={draft?.outcome ?? ''}
+                                        maxLength={3000}
+                                    />
                                 </label>
                                 <label>
                                     Photos and videos

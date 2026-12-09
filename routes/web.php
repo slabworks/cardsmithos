@@ -27,6 +27,8 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PublicInquiryController;
 use App\Http\Controllers\RepairAttemptDiscussionController;
 use App\Http\Controllers\RepairBibleController;
+use App\Http\Controllers\RepairMeasurementExportController;
+use App\Http\Controllers\RepairWeightCalculatorController;
 use App\Http\Controllers\ServiceWaiverController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SitemapController;
@@ -59,6 +61,9 @@ Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 
 Route::prefix('repairs')->name('repair-bible.')->controller(RepairBibleController::class)->group(function () {
     Route::get('/', 'index')->name('index');
+    Route::get('calculator', RepairWeightCalculatorController::class)->name('calculator');
+    Route::get('measurements.csv', RepairMeasurementExportController::class)->name('measurements');
+    Route::get('guides/{slug}', 'guide')->where('slug', '[a-z0-9-]+')->name('guide');
     Route::get('cards/search', 'searchCards')->middleware('throttle:120,1')->name('searchCards');
     Route::get('cards/{card}', 'card')->name('card');
     Route::get('sets/{set}', 'set')->name('set');
@@ -181,6 +186,7 @@ Route::prefix('{current_team}')
 
         Route::resource('submissions.cards', CardController::class)->only(['store', 'edit', 'update', 'destroy']);
         Route::resource('submissions.cards.repair-steps', CardRepairStepController::class)->only(['store', 'update', 'destroy'])->parameters(['repair-steps' => 'repairStep']);
+        Route::put('submissions/{submission}/cards/{card}/treatment-worksheet', [CardTreatmentController::class, 'worksheet'])->name('submissions.cards.treatment-worksheet');
         Route::resource('submissions.cards.treatments', CardTreatmentController::class)->only(['store', 'update']);
         Route::get('submissions/{submission}/cards/{card}/photos', [CardPhotoController::class, 'index'])
             ->name('submissions.cards.photos.index');

@@ -12,7 +12,12 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
+ * @phpstan-import-type TreatmentReading from Card
+ *
+ * @phpstan-type SharedRun array{name:string,variant?:string|null,details?:array<string,string|null>,readings?:list<TreatmentReading>,unexpected?:string|null,finish?:string|null,starting_weight?:numeric-string|int|float|null,products?:list<string>}
+ *
  * @property int $id
+ * @property list<SharedRun>|null $shared_runs
  * @property string $title
  * @property string $body
  * @property string|null $materials
@@ -24,7 +29,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property-read CatalogSet $set
  * @property-read User $author
  */
-#[Fillable(['catalog_set_id', 'catalog_card_id', 'user_id', 'title', 'body', 'materials', 'observed_damage', 'outcome', 'status', 'damage_tags'])]
+#[Fillable(['catalog_set_id', 'catalog_card_id', 'user_id', 'source_card_id', 'shared_runs', 'title', 'body', 'materials', 'observed_damage', 'outcome', 'status', 'damage_tags'])]
 class RepairAttempt extends Model implements HasMedia
 {
     /** @use HasFactory<RepairAttemptFactory> */
@@ -33,7 +38,7 @@ class RepairAttempt extends Model implements HasMedia
     /** @return array<string,string> */
     protected function casts(): array
     {
-        return ['damage_tags' => 'array'];
+        return ['shared_runs' => 'array', 'damage_tags' => 'array'];
     }
 
     /** @return list<string> */

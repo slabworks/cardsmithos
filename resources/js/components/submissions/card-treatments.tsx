@@ -3,17 +3,15 @@ import FormField from '@/components/form-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
-import { Textarea } from '@/components/ui/textarea';
+import TreatmentWorksheet from './treatment-worksheet';
 import { useCurrentTeamSlug } from '@/hooks/use-current-team';
 import { formatDuration } from '@/lib/format';
-import { store, update } from '@/routes/submissions/cards/treatments';
-import type { Card, CardTreatment, Option, SubmissionSummary } from '@/types';
+import { update } from '@/routes/submissions/cards/treatments';
+import type { Card, CardTreatment, SubmissionSummary } from '@/types';
 
 type Props = {
     card: Card;
     submission: SubmissionSummary;
-    stages: Option[];
     now: number | null;
 };
 
@@ -31,32 +29,25 @@ export function reminderLabel(treatment: CardTreatment, now: number | null) {
     return `Reminder ${dateTime(treatment.remindAt)}`;
 }
 
-export default function CardTreatments({
-    card,
-    submission,
-    stages,
-    now,
-}: Props) {
-    const active = card.treatments.find((treatment) => !treatment.endedAt);
+export default function CardTreatments({ card, submission, now }: Props) {
+    const active = card.treatments.find(
+        (treatment) => !treatment.endedAt && treatment.stage !== 'technique',
+    );
     return (
         <TreatmentEditor
             key={active?.id ?? 'none'}
             card={card}
             submission={submission}
-            stages={stages}
             now={now}
         />
     );
 }
 
-function TreatmentEditor({ card, submission, stages, now }: Props) {
+function TreatmentEditor({ card, submission, now }: Props) {
     const slug = useCurrentTeamSlug();
-    const active = card.treatments.find((treatment) => !treatment.endedAt);
-    const startForm = useForm({
-        stage: stages[0]?.value ?? '',
-        notes: '',
-        reminder_minutes: '',
-    });
+    const active = card.treatments.find(
+        (treatment) => !treatment.endedAt && treatment.stage !== 'technique',
+    );
     const reminderForm = useForm({
         action: 'reschedule',
         reminder_minutes: '',
@@ -79,7 +70,14 @@ function TreatmentEditor({ card, submission, stages, now }: Props) {
 
     return (
         <div className="space-y-6">
-            {active ? (
+            <TreatmentWorksheet
+                key={card.id + '-' + (card.treatmentWorksheet?.version ?? 0)}
+                card={card}
+                submission={submission}
+                editable={canStart}
+                now={now}
+            />
+            {active && (
                 <section
                     className="space-y-3 rounded-lg border p-4"
                     aria-label="Active treatment"
@@ -158,91 +156,6 @@ function TreatmentEditor({ card, submission, stages, now }: Props) {
                         </div>
                     </form>
                 </section>
-            ) : (
-                <p className="text-muted-foreground text-sm">
-                    No active treatment.
-                </p>
-            )}
-
-            {canStart ? (
-                <form
-                    className="space-y-4"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        startForm.post(
-                            store.url([slug, submission.id, card.id]),
-                            {
-                                preserveScroll: true,
-                                onSuccess: () => startForm.reset(),
-                            },
-                        );
-                    }}
-                >
-                    <h3 className="font-medium">
-                        {active
-                            ? 'Change or repeat treatment'
-                            : 'Start treatment'}
-                    </h3>
-                    {active && (
-                        <p className="text-muted-foreground text-sm">
-                            Starting a stage ends the current treatment and
-                            cancels its pending reminder.
-                        </p>
-                    )}
-                    <FormField
-                        id={`stage-${card.id}`}
-                        label="Treatment stage"
-                        error={startForm.errors.stage}
-                    >
-                        <NativeSelect
-                            id={`stage-${card.id}`}
-                            value={startForm.data.stage}
-                            onChange={(event) =>
-                                startForm.setData('stage', event.target.value)
-                            }
-                        >
-                            {stages.map((stage) => (
-                                <option key={stage.value} value={stage.value}>
-                                    {stage.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </FormField>
-                    <ReminderDuration
-                        id={`start-${card.id}`}
-                        value={startForm.data.reminder_minutes}
-                        onChange={(value) =>
-                            startForm.setData('reminder_minutes', value)
-                        }
-                        error={startForm.errors.reminder_minutes}
-                    />
-                    <p className="text-muted-foreground text-xs">
-                        Optional. Leave at zero for no reminder. A reminder
-                        email will be sent to you.
-                    </p>
-                    <FormField
-                        id={`notes-${card.id}`}
-                        label="Treatment notes (optional)"
-                        error={startForm.errors.notes}
-                    >
-                        <Textarea
-                            id={`notes-${card.id}`}
-                            value={startForm.data.notes}
-                            maxLength={10000}
-                            onChange={(event) =>
-                                startForm.setData('notes', event.target.value)
-                            }
-                        />
-                    </FormField>
-                    <Button disabled={startForm.processing}>
-                        Start treatment
-                    </Button>
-                </form>
-            ) : (
-                <p className="text-muted-foreground text-sm">
-                    A signed waiver and an open card and submission are required
-                    to start treatment.
-                </p>
             )}
 
             {card.treatments.length > 0 && (

@@ -5,6 +5,7 @@ import {
     type DiscussionProps,
 } from '@/components/repair-attempt-discussion';
 import * as bible from '@/routes/repair-bible';
+import type { TechniqueStep } from '@/types';
 import type { BibleCard, BibleSet } from './index';
 
 type Attempt = {
@@ -17,6 +18,7 @@ type Attempt = {
     damageLabels: string[];
     outcomeHtml: string | null;
     html: string;
+    sharedRuns: TechniqueStep[] | null;
     attachments: { url: string; video: boolean }[];
 };
 
@@ -79,6 +81,60 @@ export default function Show({
                 <h2 className="text-xl font-semibold">Method</h2>
                 <Markdown html={attempt.html} />
             </section>
+            {attempt.sharedRuns && (
+                <section className="space-y-3">
+                    <h2 className="text-xl font-semibold">
+                        Shared run measurements
+                    </h2>
+                    {attempt.sharedRuns.map((run, i) => (
+                        <div key={i} className="space-y-2 border-t pt-3">
+                            <h3 className="font-medium">
+                                {i + 1}. {run.name} {run.variant}
+                            </h3>
+                            {run.unexpected && (
+                                <p>Unexpected result · {run.unexpected}</p>
+                            )}
+                            {!!run.readings?.length && (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-sm">
+                                        <thead>
+                                            <tr>
+                                                {[
+                                                    'Phase',
+                                                    'Time (UTC)',
+                                                    'Weight (g)',
+                                                    'Ambient °C',
+                                                    'Ambient RH %',
+                                                ].map((h) => (
+                                                    <th key={h} className="p-1">
+                                                        {h}
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {run.readings.map((r, j) => (
+                                                <tr key={j}>
+                                                    <td>{r.phase}</td>
+                                                    <td>
+                                                        {r.time.replace(
+                                                            'T',
+                                                            ' ',
+                                                        )}
+                                                    </td>
+                                                    <td>{r.weight}</td>
+                                                    <td>{r.temp ?? '—'}</td>
+                                                    <td>{r.rh ?? '—'}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </section>
+            )}
             {attempt.outcomeHtml && (
                 <section>
                     <h2 className="font-semibold">Outcome</h2>

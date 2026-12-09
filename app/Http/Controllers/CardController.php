@@ -10,6 +10,7 @@ use App\Http\Requests\StoreCardRequest;
 use App\Http\Requests\UpdateCardRequest;
 use App\Models\Card;
 use App\Models\Inquiry;
+use App\Models\RepairAttempt;
 use App\Models\Submission;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
@@ -89,7 +90,7 @@ class CardController extends Controller
 
         return Inertia::render('submissions/cards/edit', [
             'submission' => $this->submissionSummary($submission),
-            'card' => [...$this->cardPayload($card), 'quotedFee' => $card->quotedFee()],
+            'card' => [...$this->cardPayload($card), 'quotedFee' => $card->quotedFee(), 'sharedAttemptId' => RepairAttempt::query()->where('source_card_id', $card->id)->value('id')],
             'inquiryDetails' => fn () => Inquiry::enabled() ? $this->sourceInquiryDetails($current_team, $submission, $card) : null,
             'shop' => $this->submissionCardRates($submission, $settings),
             ...$this->workflowOptions(),

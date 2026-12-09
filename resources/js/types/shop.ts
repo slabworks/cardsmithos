@@ -196,6 +196,7 @@ export type CardCustomerUpdate = {
 };
 
 export type CardTreatment = {
+    runId?: string | null;
     id: number;
     stage: string;
     stageLabel: string;
@@ -207,7 +208,34 @@ export type CardTreatment = {
     startedBy: string | null;
 };
 
+export type RunReading = {
+    phase: string;
+    time: string;
+    weight: string;
+    temp?: string | null;
+    rh?: string | null;
+};
+export type TechniqueStep = {
+    id?: string;
+    unexpected?: string | null;
+    readings?: RunReading[];
+    name: string;
+    variant?: string | null;
+    details?: Record<string, string | null>;
+    note?: string | null;
+    reminder?: string | null;
+};
+export type TreatmentWorksheetData = {
+    version: number;
+    finish: string;
+    weight: string | null;
+    products: string[];
+    steps: TechniqueStep[];
+};
+
 export type Card = {
+    sharedAttemptId?: number | null;
+    treatmentWorksheet?: TreatmentWorksheetData | null;
     quotedFee?: string | null;
     id: number;
     catalog_card_id: number | null;

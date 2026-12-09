@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Catalog\SearchCatalogCards;
 use App\Catalog\SetRepairSummary;
 use App\Enums\CardIssue;
+use App\Enums\CardStatus;
 use App\Http\Requests\StoreRepairAttemptRequest;
+use App\Models\Card;
 use App\Models\CatalogCard;
 use App\Models\CatalogSet;
 use App\Models\Media;
@@ -13,9 +15,12 @@ use App\Models\RepairAttempt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,6 +33,7 @@ class RepairBibleController extends Controller
         $like = '%'.addcslashes($term, '%_\\').'%';
 
         return Inertia::render('repair-bible/index', [
+            'draft' => $request->filled('source_card_id') ? $this->worksheetDraft($request) : null,
             'q' => $term,
             'hasEntries' => $request->boolean('has_entries'),
             'selectedSetId' => $request->integer('set_id') ?: null,
@@ -41,6 +47,57 @@ class RepairBibleController extends Controller
                     ->orWhereIn('id', $search->matching($term)->select('catalog_set_id'))))
                 ->orderBy('name')->orderBy('id')->paginate(24)->withQueryString()->through(fn (CatalogSet $set): array => [...$this->setInfo($set), 'entryCount' => $set->repair_attempts_count, 'logoUrl' => $set->logo_url, 'symbolUrl' => $set->symbol_url]),
         ]);
+    }
+
+    public function guide(string $slug): Response
+    {
+        $files = glob(app_path('Documents/techniques/*/'.$slug.'.md')) ?: [];
+        abort_unless(count($files) === 1, 404);
+        $content = file_get_contents($files[0]);
+        abort_if($content === false, 404);
+
+        $content = preg_replace_callback('~\[([^\]]+)\]\(([^:()]+\.md)\)~', function (array $match) use ($files): string {
+            $target = realpath(dirname($files[0]).'/'.$match[2]);
+            if (! $target || ! str_starts_with($target, app_path('Documents/techniques/'))) {
+                return $match[1];
+            }
+
+            return '['.$match[1].']('.route('repair-bible.guide', pathinfo($target, PATHINFO_FILENAME)).')';
+        }, $content);
+
+        return Inertia::render('repair-bible/guide', ['html' => $this->markdown($content)]);
+    }
+
+    private function checkSource(Card $card): void
+    {
+        Gate::authorize('update', $card);
+        if (! in_array($card->status, [CardStatus::Complete, CardStatus::Repaired, CardStatus::Failed], true)) {
+            throw ValidationException::withMessages(['source_card_id' => 'Finish the card before sharing its repair.']);
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private function worksheetDraft(Request $request): array
+    {
+        $card = Card::query()->findOrFail($request->integer('source_card_id'));
+        $this->checkSource($card);
+        $sheet = $card->treatment_worksheet ?? [];
+        $printing = $card->catalogCard;
+        $steps = $sheet['steps'] ?? [];
+
+        return [
+            'id' => $card->id, 'version' => $sheet['version'] ?? 0,
+            'title' => Str::limit($card->name.' repair', 180, ''),
+            'body' => implode("\n", array_map(fn (array $step, int $i) => ($i + 1).'. '.$step['name'].(empty($step['variant']) ? '' : ' ('.$step['variant'].')'), $steps, array_keys($steps))),
+            'materials' => implode(', ', $sheet['products'] ?? []),
+            'status' => match ($card->status) {
+                CardStatus::Repaired => 'success', CardStatus::Failed => 'failure', default => ''
+            },
+            'outcome' => $card->condition_after?->label(),
+            'card' => $printing ? [...$this->cardInfo($printing), 'imageUrl' => $printing->imageUrl()] : null,
+            'readingCount' => array_sum(array_map(fn (array $run) => count($run['readings'] ?? []), $steps)),
+            'unexpectedCount' => count(array_filter(array_column($steps, 'unexpected'))),
+        ];
     }
 
     /** @return list<array{id:int,name:string,context:string,code:?string}> */
@@ -127,6 +184,7 @@ class RepairBibleController extends Controller
             'set' => $this->setInfo($attempt->set),
             'attempt' => [
                 'id' => $attempt->id, 'title' => $attempt->title, 'author' => $attempt->author->name, 'status' => $attempt->status, 'damageLabels' => $attempt->damageLabels(), 'materialsHtml' => $this->markdown($attempt->materials), 'outcomeHtml' => $this->markdown($attempt->outcome),
+                'sharedRuns' => $attempt->shared_runs,
                 'observedDamageHtml' => $this->markdown($attempt->observed_damage),
                 'html' => $this->markdown($attempt->body),
                 'attachments' => $attempt->getMedia('attachments')->map(fn ($media): array => [
@@ -161,10 +219,28 @@ class RepairBibleController extends Controller
     private function publish(StoreRepairAttemptRequest $request, CatalogSet $set, ?CatalogCard $card): RedirectResponse
     {
         $attempt = DB::transaction(function () use ($request, $set, $card): RepairAttempt {
+            $source = null;
+            $shared = null;
+            if ($request->filled('source_card_id')) {
+                $source = Card::query()->lockForUpdate()->findOrFail($request->integer('source_card_id'));
+                $this->checkSource($source);
+                $existing = RepairAttempt::query()->where('source_card_id', $source->id)->first();
+                if ($existing) {
+                    return $existing;
+                }
+                $sheet = $source->treatment_worksheet ?? [];
+                if (($sheet['version'] ?? 0) !== $request->integer('worksheet_version') || ($source->catalog_card_id && $source->catalog_card_id !== $card?->id)) {
+                    throw ValidationException::withMessages(['source_card_id' => 'Reload the completed card to review its current worksheet and printing.']);
+                }
+                if ($request->boolean('share_measurements')) {
+                    $shared = array_map(fn (array $step) => [...Arr::only($step, ['name', 'variant', 'details', 'readings', 'unexpected']), 'finish' => $sheet['finish'] ?? null, 'starting_weight' => $sheet['weight'] ?? null, 'products' => $sheet['products'] ?? []], $sheet['steps'] ?? []);
+                }
+            }
             $tags = array_filter($request->array('damage_tags'), is_string(...));
             sort($tags, SORT_STRING);
             $attempt = RepairAttempt::create([
                 'damage_tags' => $tags ?: null,
+                'source_card_id' => $source?->id, 'shared_runs' => $shared,
                 'title' => $request->validated('title'),
                 'body' => $request->validated('body'),
                 'observed_damage' => $request->validated('observed_damage'),

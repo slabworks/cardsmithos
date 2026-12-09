@@ -9,6 +9,7 @@ import {
 import {
     PublishAttempt,
     type DamageOption,
+    type WorksheetDraft,
 } from '@/components/publish-repair-attempt';
 import { Button } from '@/components/ui/button';
 import * as bible from '@/routes/repair-bible';
@@ -23,6 +24,7 @@ export type BibleCard = {
 };
 
 export default function Index({
+    draft,
     q,
     sets,
     setOptions,
@@ -30,6 +32,7 @@ export default function Index({
     hasEntries,
     damageOptions,
 }: {
+    draft?: WorksheetDraft | null;
     q: string;
     setOptions: SetOption[];
     damageOptions: DamageOption[];
@@ -54,7 +57,20 @@ export default function Index({
                     Browse repair attempts by set. Search for a card or
                     collector number to find its set.
                 </p>
+                <Link
+                    className="block text-sm underline"
+                    href={bible.calculator()}
+                >
+                    Hydration and drying calculator
+                </Link>
+                <a
+                    className="block text-sm underline"
+                    href={bible.measurements.url()}
+                >
+                    Download shared measurements (CSV)
+                </a>
                 <PublishAttempt
+                    draft={draft}
                     setOptions={setOptions}
                     damageOptions={damageOptions}
                 />

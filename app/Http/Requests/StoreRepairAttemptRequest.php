@@ -11,6 +11,9 @@ class StoreRepairAttemptRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'source_card_id' => 'sometimes|required|integer',
+            'worksheet_version' => 'required_with:source_card_id|integer|min:0',
+            'share_measurements' => 'sometimes|boolean',
             'title' => 'required|string|max:180',
             'body' => 'required|string|max:30000',
             'damage_tags' => 'sometimes|array|list|max:'.count(CardIssue::cases()),

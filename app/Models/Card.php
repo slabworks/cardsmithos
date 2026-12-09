@@ -19,11 +19,15 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
+ * @phpstan-type TreatmentReading array{phase: string, time: string, weight: numeric-string|int|float, temp?: numeric-string|int|float|null, rh?: numeric-string|int|float|null}
+ * @phpstan-type TechniqueRun array{id?: string, name: string, variant?: string|null, readings?: list<TreatmentReading>, unexpected?: string|null, details?: array<string, string|null>}
+ *
  * @property int $id
  * @property int $submission_id
  * @property int|null $estimate_item_id
  * @property int|null $catalog_card_id
  * @property string $name
+ * @property array{version: int, products: list<string>, steps: list<TechniqueRun>, ...}|null $treatment_worksheet
  * @property Tcg $tcg
  * @property string|null $collector_number
  * @property string|null $work_done
@@ -50,6 +54,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
     'tcg',
     'collector_number',
     'work_done',
+    'treatment_worksheet',
     'status',
     'condition_before',
     'condition_after',
@@ -196,6 +201,7 @@ class Card extends Model implements HasMedia
     protected function casts(): array
     {
         return [
+            'treatment_worksheet' => 'array',
             'tcg' => Tcg::class,
             'status' => CardStatus::class,
             'condition_before' => CardCondition::class,

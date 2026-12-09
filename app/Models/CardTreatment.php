@@ -14,6 +14,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $card_id
  * @property int|null $user_id
+ * @property string|null $run_id
+ * @property string|null $technique
  * @property TreatmentStage $stage
  * @property string|null $notes
  * @property Carbon $started_at
@@ -23,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property-read Card $card
  * @property-read User|null $creator
  */
-#[Fillable(['stage', 'notes', 'user_id', 'started_at', 'ended_at', 'remind_at', 'reminder_sent_at'])]
+#[Fillable(['stage', 'technique', 'run_id', 'notes', 'user_id', 'started_at', 'ended_at', 'remind_at', 'reminder_sent_at'])]
 class CardTreatment extends Model
 {
     /** @use HasFactory<CardTreatmentFactory> */

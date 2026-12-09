@@ -214,3 +214,28 @@ test('another shops card cannot be accessed through the users own shop', functio
     $this->patch(route('submissions.cards.treatments.update', [$user->currentTeam, $submission, $card, $treatment]), ['action' => 'finish'])->assertNotFound();
     expect($treatment->fresh()->ended_at)->toBeNull();
 });
+
+test('a worksheet keeps technique order and independent reminders across edits', function () {
+    $this->freezeTime();
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withSignedWaiver()->create();
+    $card = Card::factory()->for($submission)->create();
+    $url = route('submissions.cards.treatment-worksheet', [$user->currentTeam, $submission, $card]);
+    $sheet = ['version' => 0, 'finish' => 'standard', 'weight' => '2.1', 'products' => ['Distilled water'], 'steps' => [
+        ['name' => 'Humidor', 'details' => ['rh' => '55'], 'reminder' => 60],
+        ['name' => 'Custom step', 'note' => 'Inspect edge', 'reminder' => 15],
+    ]];
+    $this->actingAs($user)->put($url, $sheet)->assertSessionHasNoErrors();
+    expect(array_column($card->fresh()->treatment_worksheet['steps'], 'name'))->toBe(['Humidor', 'Custom step'])
+        ->and($card->treatments()->whereNull('ended_at')->count())->toBe(2);
+    $this->put($url, $sheet)->assertSessionHasErrors('version');
+    $sheet['version'] = 1;
+    $sheet['steps'] = [['name' => 'Humidor']];
+    $this->put($url, $sheet)->assertSessionHasNoErrors();
+    $remaining = $card->treatments()->whereNull('ended_at')->sole();
+    expect($remaining->technique)->toBe('Humidor')->and($remaining->remind_at->timestamp)->toBe(now()->addHour()->timestamp);
+    $sheet['version'] = 2;
+    $sheet['steps'][0]['reminder'] = '0';
+    $this->put($url, $sheet)->assertSessionHasNoErrors();
+    expect($remaining->fresh()->ended_at)->not->toBeNull();
+});

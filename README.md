@@ -60,7 +60,7 @@ When upgrading an installation that used public local storage, remove the old `p
 
 Use [GitHub Issues](https://github.com/slabworks/cardsmithos/issues) for bugs and feature proposals. For a bug, include the steps to reproduce it, the expected result, and what happened. Use fictional cards, customers, and submissions when sharing screenshots or logs.
 
-Open a pull request against `main`. Describe the shop workflow affected, include a screenshot for visible changes, and add a regression test for behavior changes. The [project rules](AGENTS.md) describe the code conventions. [CONTEXT.md](CONTEXT.md) explains how estimates, waivers, submissions, and repairs fit together.
+Open a pull request against `main`. Describe the shop workflow affected and include a screenshot for visible changes. **Every feature must have a corresponding automated test that verifies its behavior.** When changing existing behavior, add or update a regression test in the same pull request. The [project rules](AGENTS.md) describe the code conventions. [CONTEXT.md](CONTEXT.md) explains how estimates, waivers, submissions, and repairs fit together.
 
 For a suspected vulnerability, contact a maintainer privately. Keep customer data, portal links, credentials, and vulnerability details out of public issues.
 

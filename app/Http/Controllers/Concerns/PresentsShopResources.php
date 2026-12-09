@@ -146,10 +146,12 @@ trait PresentsShopResources
             'fee_is_manual' => $card->fee_is_manual,
             'imageUrl' => $card->catalogCard?->imageUrl(),
             'repairSteps' => $card->repairSteps->map(fn ($step) => ['id' => $step->id, 'description' => $step->description, 'completedAt' => $step->completed_at?->toISOString()])->values(),
+            'treatmentWorksheet' => $card->treatment_worksheet,
             'treatments' => $card->treatments->map(fn (CardTreatment $treatment) => [
                 'id' => $treatment->id,
                 'stage' => $treatment->stage->value,
-                'stageLabel' => $treatment->stage->label(),
+                'runId' => $treatment->run_id,
+                'stageLabel' => $treatment->technique ?? $treatment->stage->label(),
                 'notes' => $treatment->notes,
                 'startedAt' => $treatment->started_at->toISOString(),
                 'endedAt' => $treatment->ended_at?->toISOString(),
@@ -334,7 +336,7 @@ trait PresentsShopResources
         return [
             'submissionStatuses' => SubmissionStatus::options(),
             'cardStatuses' => CardStatus::options(),
-            'treatmentStages' => TreatmentStage::options(),
+            'treatmentStages' => array_values(array_filter(TreatmentStage::options(), fn (array $stage) => $stage['value'] !== TreatmentStage::Technique->value)),
             'customerCardStatuses' => CustomerCardStatus::options(),
             'customerPhotoKinds' => CustomerPhotoKind::options(),
             'cardConditions' => CardCondition::options(),
