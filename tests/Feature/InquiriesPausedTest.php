@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    config(['cardsmithos.inquiries.enabled' => false]);
+});
+
 test('public shops show direct contact details while inquiry links and submissions are unavailable', function () {
     Notification::fake();
     $shop = BusinessSettings::factory()->listed()->create([

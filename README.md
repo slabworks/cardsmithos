@@ -2,6 +2,8 @@
 
 CardsmithOS is a free trading card repair and restoration management platform for shops. It brings customer records, repair jobs, and billing into one workspace. Each shop has its own team, so staff can work together on the same jobs.
 
+Built with Laravel, Inertia, and React. Each shop manages its own records. Restorers can also browse community repair attempts by card or set.
+
 ## What shops can do
 
 - **Handle intake.** Create customer records and submissions, prepare estimates, and send customers a link to sign a service waiver before work begins.
@@ -22,9 +24,23 @@ composer setup
 
 The default configuration uses SQLite, local media storage, and log-based email. Find email verification and other outgoing messages in `storage/logs/laravel.log`.
 
-With Laravel Herd, open [CardsmithOS locally](https://cardsmithos.test). Run `npm run dev` for live frontend updates. Set `APP_URL` in `.env` to your Herd site’s URL so generated email links point to your local app. To process queued jobs such as photo thumbnail generation, run `php artisan queue:work --no-interaction` in a separate terminal.
+Start the local web server, frontend watcher, queue worker, and log viewer together:
 
-Register to create a shop, or load demo data into a fresh local database with `php artisan db:seed --no-interaction`. The demo account is `test@example.com` with password `password`.
+```sh
+composer dev
+```
+
+Open the address printed by the web server. If you use Laravel Herd, open the site through Herd, set `APP_URL` in `.env` to that address, and run `npm run dev` and `php artisan queue:work` in separate terminals. To try scheduled treatment reminders locally, also run `php artisan schedule:work`.
+
+Register to create an empty shop, or run this after `composer setup` to explore a demo:
+
+```sh
+php artisan app:setup
+```
+
+Sign in as `test@example.com` with password `password`. In **Cards**, open **Moon Atlas practice card** and select **Photos** to compare the bent corner before and after repair. The two bundled images are synthetic examples created for this project. Demo setup works offline and can be rerun to restore a missing example photo.
+
+Add `--shipping-prices` to refresh Canada Post flat-rate box estimates, or `--catalog` to import up to 25 cards using your Scrydex credentials. Catalog image downloads use private S3 storage. Set `SCRYDEX_IMAGES=false` to import metadata without S3. Both flags can be used together.
 
 ### Optional features
 
@@ -39,6 +55,14 @@ Register to create a shop, or load demo data into a fresh local database with `p
 Store card and inquiry photos on the private `local` disk or a private S3 bucket. The application issues expiring links for originals and thumbnails. With S3, block public access to the bucket and its objects, including through any CDN.
 
 When upgrading an installation that used public local storage, remove the old `public/storage` symlink on **every web host** and remove any web-server alias exposing `storage/app/public`. Check the link target before removing the symlink. Preserve the underlying files. Laravel serves existing local photos recorded on the old disk through signed links. New uploads using `MEDIA_DISK=public` use the private local disk. Deploy the updated configuration and route cache on each host.
+
+## Contributing
+
+Use [GitHub Issues](https://github.com/slabworks/cardsmithos/issues) for bugs and feature proposals. For a bug, include the steps to reproduce it, the expected result, and what happened. Use fictional cards, customers, and submissions when sharing screenshots or logs.
+
+Open a pull request against `main`. Describe the shop workflow affected, include a screenshot for visible changes, and add a regression test for behavior changes. The [project rules](AGENTS.md) describe the code conventions. [CONTEXT.md](CONTEXT.md) explains how estimates, waivers, submissions, and repairs fit together.
+
+For a suspected vulnerability, contact a maintainer privately. Keep customer data, portal links, credentials, and vulnerability details out of public issues.
 
 ## Checks
 
@@ -59,4 +83,6 @@ The full feature suite also checks tenant boundaries in each workflow.
 - Inquiry, estimate, waiver, and portal tests check which customer details, signing links, and photos a shared link can reveal. Photo tests exercise signed access to both originals and thumbnails.
 - Communication and reminder tests change membership, contact details, or portal access between queueing an email and delivering it.
 
-See [CONTEXT.md](CONTEXT.md) for the product workflow and domain terminology.
+## License
+
+CardsmithOS application code is distributed under the [MIT License](LICENSE). Dependencies retain their respective licenses. Community-authored technique guides, third-party card artwork, set logos, and trademarks are outside the application code license.

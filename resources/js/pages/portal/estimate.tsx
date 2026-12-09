@@ -238,8 +238,12 @@ function EstimateReview({
                                             </h2>
                                             {item.repairNotes && (
                                                 <div className="text-sm">
-                                                    <p className="font-medium">Repair notes</p>
-                                                    <p className="whitespace-pre-wrap wrap-anywhere">{item.repairNotes}</p>
+                                                    <p className="font-medium">
+                                                        Repair notes
+                                                    </p>
+                                                    <p className="wrap-anywhere whitespace-pre-wrap">
+                                                        {item.repairNotes}
+                                                    </p>
                                                 </div>
                                             )}
                                             <InquiryDetails
