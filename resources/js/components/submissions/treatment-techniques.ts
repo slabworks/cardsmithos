@@ -1,3 +1,5 @@
+import type { TechniqueStep } from '@/types';
+
 export type Technique = {
     name: string;
     category: string;
@@ -206,3 +208,17 @@ export const surfaceProducts = [
     "Kurt's Card Care Recovery",
     'Other',
 ];
+
+export function moveTechnique(
+    steps: TechniqueStep[],
+    index: number,
+    offset: -1 | 1,
+): TechniqueStep[] {
+    const destination = index + offset;
+    if (!steps[index] || !steps[destination]) return steps;
+
+    const reordered = [...steps];
+    reordered[index] = steps[destination];
+    reordered[destination] = steps[index];
+    return reordered;
+}
