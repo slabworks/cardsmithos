@@ -169,7 +169,7 @@ export const fields: Record<string, string[][]> = {
     ],
     humid: [
         ['hours', 'Hours', 'number'],
-        ['rh', 'Target RH %', 'number'],
+        ['rh', 'Humidor RH%', 'number'],
     ],
     hydro: [['hours', 'Hours', 'number']],
     surface: [
