@@ -1,3 +1,4 @@
+import TemperatureInput from './temperature-input';
 import RunMeasurements from './run-measurements';
 import { guide } from '@/routes/repair-bible';
 import { useForm } from '@inertiajs/react';
@@ -324,6 +325,26 @@ export default function TreatmentWorksheet({
                                                         [key]: v,
                                                     },
                                                 });
+                                            if (type === 'temperature') {
+                                                return (
+                                                    <TemperatureInput
+                                                        key={key}
+                                                        label={title}
+                                                        storedUnit="F"
+                                                        unit={step.tempUnit}
+                                                        onUnitChange={(
+                                                            tempUnit,
+                                                        ) =>
+                                                            change(index, {
+                                                                tempUnit,
+                                                            })
+                                                        }
+                                                        value={value}
+                                                        onChange={update}
+                                                        min="0"
+                                                    />
+                                                );
+                                            }
                                             if (type === 'check')
                                                 return (
                                                     <label

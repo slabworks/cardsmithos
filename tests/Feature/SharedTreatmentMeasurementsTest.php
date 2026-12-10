@@ -31,6 +31,28 @@ test('repeat runs retain separate measurements and reminders', function () {
     $this->put($url, $payload)->assertSessionHasErrors('steps.0.readings.0.rh');
 });
 
+test('worksheets reopen with the selected equipment and room temperature units', function () {
+    $user = User::factory()->create();
+    $submission = Submission::factory()->for($user->currentTeam)->withSignedWaiver()->create();
+    $card = Card::factory()->for($submission)->create();
+    $parameters = [$user->currentTeam, $submission, $card];
+    $url = route('submissions.cards.treatment-worksheet', $parameters);
+    $reading = ['phase' => 'start', 'time' => '2026-12-09T12:01', 'weight' => '2', 'temp' => '20', 'tempUnit' => 'F'];
+    $step = ['name' => 'Heat Press', 'details' => ['temp' => '104'], 'tempUnit' => 'C', 'readings' => [$reading]];
+    $payload = ['version' => 0, 'finish' => 'standard', 'products' => [], 'steps' => [$step]];
+    $this->actingAs($user)->put($url, $payload)->assertSessionHasNoErrors();
+    $this->get(route('submissions.cards.edit', $parameters))->assertInertia(fn (Assert $page) => $page
+        ->where('card.treatmentWorksheet.steps.0.tempUnit', 'C')
+        ->where('card.treatmentWorksheet.steps.0.details.temp', '104')
+        ->where('card.treatmentWorksheet.steps.0.readings.0.tempUnit', 'F')
+        ->where('card.treatmentWorksheet.steps.0.readings.0.temp', '20'));
+
+    $payload['version'] = 1;
+    $payload['steps'][0]['tempUnit'] = 'K';
+    $payload['steps'][0]['readings'][0]['tempUnit'] = 'K';
+    $this->put($url, $payload)->assertSessionHasErrors(['steps.0.tempUnit', 'steps.0.readings.0.tempUnit']);
+});
+
 test('completed cards contribute only reviewed opt-in readings once', function (bool $share) {
     $user = User::factory()->create();
     $submission = Submission::factory()->for($user->currentTeam)->create();

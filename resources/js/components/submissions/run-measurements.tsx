@@ -1,3 +1,4 @@
+import TemperatureInput from './temperature-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -65,26 +66,42 @@ export default function RunMeasurements({
                         {(
                             [
                                 ['weight', 'Weight (g)'],
-                                ['temp', 'Room temperature (°C)'],
+                                ['temp', 'Room temperature'],
                                 ['rh', 'Room humidity (% RH)'],
                             ] as const
-                        ).map(([key, title]) => (
-                            <label key={key}>
-                                {title}
-                                <Input
-                                    className="w-28"
-                                    type="number"
-                                    step="any"
-                                    required={key === 'weight'}
-                                    min={key === 'temp' ? undefined : 0}
-                                    max={key === 'rh' ? 100 : undefined}
-                                    value={reading[key] ?? ''}
-                                    onChange={(e) =>
-                                        update(index, { [key]: e.target.value })
+                        ).map(([key, title]) =>
+                            key === 'temp' ? (
+                                <TemperatureInput
+                                    key={key}
+                                    label={title}
+                                    storedUnit="C"
+                                    unit={reading.tempUnit}
+                                    onUnitChange={(tempUnit) =>
+                                        update(index, { tempUnit })
                                     }
+                                    value={reading.temp ?? ''}
+                                    onChange={(temp) => update(index, { temp })}
                                 />
-                            </label>
-                        ))}
+                            ) : (
+                                <label key={key}>
+                                    {title}
+                                    <Input
+                                        className="w-28"
+                                        type="number"
+                                        step="any"
+                                        required={key === 'weight'}
+                                        min={0}
+                                        max={key === 'rh' ? 100 : undefined}
+                                        value={reading[key] ?? ''}
+                                        onChange={(e) =>
+                                            update(index, {
+                                                [key]: e.target.value,
+                                            })
+                                        }
+                                    />
+                                </label>
+                            ),
+                        )}
                         <Button
                             type="button"
                             variant="ghost"
