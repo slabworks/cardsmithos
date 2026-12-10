@@ -2,7 +2,7 @@ import TemperatureInput from './temperature-input';
 import RunMeasurements from './run-measurements';
 import { guide } from '@/routes/repair-bible';
 import { useForm } from '@inertiajs/react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import type {
 import {
     fields,
     finishes,
+    moveTechnique,
     polishingCautions,
     products,
     surfaceProducts,
@@ -248,23 +249,79 @@ export default function TreatmentWorksheet({
                                         <strong className="text-sm">
                                             {step.name}
                                         </strong>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="ml-auto"
-                                            aria-label={'Remove ' + step.name}
-                                            onClick={() =>
-                                                form.setData(
-                                                    'steps',
-                                                    steps.filter(
-                                                        (_, i) => i !== index,
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            <X />
-                                        </Button>
+                                        <div className="ml-auto flex items-center">
+                                            {editable &&
+                                                steps.length > 1 &&
+                                                ([-1, 1] as const).map(
+                                                    (offset) => {
+                                                        const direction =
+                                                            offset === -1
+                                                                ? 'up'
+                                                                : 'down';
+                                                        return (
+                                                            <Button
+                                                                key={direction}
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                title={
+                                                                    'Move ' +
+                                                                    direction
+                                                                }
+                                                                aria-label={`Move technique ${index + 1}, ${step.name}, ${direction}`}
+                                                                disabled={
+                                                                    offset ===
+                                                                    -1
+                                                                        ? index ===
+                                                                          0
+                                                                        : index ===
+                                                                          steps.length -
+                                                                              1
+                                                                }
+                                                                onClick={(
+                                                                    event,
+                                                                ) => {
+                                                                    form.setData(
+                                                                        'steps',
+                                                                        moveTechnique(
+                                                                            steps,
+                                                                            index,
+                                                                            offset,
+                                                                        ),
+                                                                    );
+                                                                    event.currentTarget.form?.requestSubmit();
+                                                                }}
+                                                            >
+                                                                {offset ===
+                                                                -1 ? (
+                                                                    <ArrowUp />
+                                                                ) : (
+                                                                    <ArrowDown />
+                                                                )}
+                                                            </Button>
+                                                        );
+                                                    },
+                                                )}
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                aria-label={
+                                                    'Remove ' + step.name
+                                                }
+                                                onClick={() =>
+                                                    form.setData(
+                                                        'steps',
+                                                        steps.filter(
+                                                            (_, i) =>
+                                                                i !== index,
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                <X />
+                                            </Button>
+                                        </div>
                                     </div>
                                     <p className="text-muted-foreground text-sm">
                                         {technique?.description}{' '}
