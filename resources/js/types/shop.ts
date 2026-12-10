@@ -208,7 +208,10 @@ export type CardTreatment = {
     startedBy: string | null;
 };
 
+export type TemperatureUnit = 'C' | 'F';
+
 export type RunReading = {
+    tempUnit?: TemperatureUnit;
     phase: string;
     time: string;
     weight: string;
@@ -216,6 +219,7 @@ export type RunReading = {
     rh?: string | null;
 };
 export type TechniqueStep = {
+    tempUnit?: TemperatureUnit;
     id?: string;
     unexpected?: string | null;
     readings?: RunReading[];

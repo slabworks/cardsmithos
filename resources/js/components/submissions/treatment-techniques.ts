@@ -158,13 +158,13 @@ export const techniques: Technique[] = [
 ];
 export const fields: Record<string, string[][]> = {
     heat: [
-        ['temp', 'Platen °F', 'number'],
+        ['temp', 'Platen', 'temperature'],
         ['hours', 'Hours', 'number'],
         ['cycles', 'Cycles', 'number'],
         ['ver', 'Verified with thermometer', 'check'],
     ],
     tooltemp: [
-        ['temp', 'Tool °F', 'number'],
+        ['temp', 'Tool', 'temperature'],
         ['ver', 'Checked with thermometer', 'check'],
     ],
     humid: [

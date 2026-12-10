@@ -19,8 +19,8 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
- * @phpstan-type TreatmentReading array{phase: string, time: string, weight: numeric-string|int|float, temp?: numeric-string|int|float|null, rh?: numeric-string|int|float|null}
- * @phpstan-type TechniqueRun array{id?: string, name: string, variant?: string|null, readings?: list<TreatmentReading>, unexpected?: string|null, details?: array<string, string|null>}
+ * @phpstan-type TreatmentReading array{phase: string, time: string, weight: numeric-string|int|float, tempUnit?: 'C'|'F', temp?: numeric-string|int|float|null, rh?: numeric-string|int|float|null}
+ * @phpstan-type TechniqueRun array{id?: string, name: string, tempUnit?: 'C'|'F', variant?: string|null, readings?: list<TreatmentReading>, unexpected?: string|null, details?: array<string, string|null>}
  *
  * @property int $id
  * @property int $submission_id
