@@ -45,7 +45,7 @@ use App\Http\Middleware\EnsureTodosEnabled;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
-Route::name('home')->group(fn () => Route::inertia('/', 'welcome'));
+Route::get('/', fn () => to_route('login'))->name('home');
 
 Route::get('shop-logos/{uuid}', [BusinessSettingsController::class, 'logo'])->whereUuid('uuid')->name('shop-logo');
 

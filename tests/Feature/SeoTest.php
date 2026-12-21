@@ -4,22 +4,11 @@ use App\Models\BusinessSettings;
 use App\Models\RepairAttempt;
 use App\Models\Submission;
 
-test('the home page includes default seo tags and branding assets', function () {
-    $title = e(config('cardsmithos.title').' - '.config('app.name'));
-
-    $this->get(route('home'))
-        ->assertSee('<title>'.$title.'</title>', false)
-        ->assertSee('<meta data-inertia="description" name="description" content="'.e(config('cardsmithos.description')).'"', false)
-        ->assertSee('name="robots" content="index, follow"', false)
-        ->assertSee('<link data-inertia="canonical" rel="canonical" href="'.route('home').'"', false)
-        ->assertSee('property="og:title" content="'.$title.'"', false)
-        ->assertSee('property="og:image" content="'.url('/og.webp').'"', false)
-        ->assertSee('property="og:image:type" content="image/webp"', false)
-        ->assertSee('property="og:image:width" content="1200"', false)
-        ->assertSee('property="og:image:height" content="630"', false)
-        ->assertSee('name="twitter:card" content="summary_large_image"', false)
-        ->assertSee('"@type":"SoftwareApplication"', false)
-        ->assertSee('"price":"0.00"', false)
+test('the login page includes branding assets without marketing schema', function () {
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('<link data-inertia="canonical" rel="canonical" href="'.route('login').'"', false)
+        ->assertDontSee('"@type":"SoftwareApplication"', false)
         ->assertSee('/favicon.ico', false)
         ->assertSee('type="image/png"', false)
         ->assertSee('/apple-touch-icon.png', false);
@@ -129,7 +118,7 @@ test('the sitemap lists public pages and listed shops as xml', function () {
     $this->get(route('sitemap'))
         ->assertHeader('content-type', 'application/xml; charset=UTF-8')
         ->assertSee('<?xml version="1.0" encoding="UTF-8"?>', false)
-        ->assertSee(route('home'), false)
+        ->assertDontSee('<loc>'.route('home').'</loc>', false)
         ->assertSee(route('directory.index'), false)
         ->assertSee(route('directory.show', 'slabworks'), false)
         ->assertSee('<lastmod>'.$listed->updated_at?->toDateString().'</lastmod>', false)

@@ -14,7 +14,7 @@ beforeEach(function () {
     ]);
 });
 
-test('ending the session clears encrypted shop history on the guest landing page', function (string $action) {
+test('ending the session clears encrypted shop history on the login page', function (string $action) {
     $owner = User::factory()->create();
     $this->actingAs($owner)->get(route('customers.index', $owner->currentTeam))->assertOk()
         ->assertJsonPath('encryptHistory', true)->assertJsonMissingPath('clearHistory');
@@ -24,10 +24,10 @@ test('ending the session clears encrypted shop history on the guest landing page
         : $this->delete(route('profile.destroy'), ['password' => 'password']);
     $response->assertRedirect(route('home'));
 
-    $this->get($response->headers->get('Location'))->assertOk()
+    $this->followingRedirects()->get(route('home'))->assertOk()
+        ->assertJsonPath('component', 'auth/login')
         ->assertJsonPath('props.auth.user', null)
         ->assertJsonPath('clearHistory', true)->assertJsonPath('encryptHistory', true);
-    $this->get(route('home'))->assertOk()->assertJsonMissingPath('clearHistory');
 })->with(['logout', 'account deletion']);
 
 test('starting a new authenticated session clears previous history on the shop dashboard', function () {

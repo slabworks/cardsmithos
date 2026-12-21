@@ -8,12 +8,11 @@ use Illuminate\Http\Response;
 class SitemapController extends Controller
 {
     /**
-     * Public URLs Google should crawl: the marketing site, the directory, and listed shops.
+     * Public URLs Google should crawl: the directory and listed shops.
      */
     public function __invoke(): Response
     {
         $urls = [
-            ['loc' => route('home'), 'changefreq' => 'weekly', 'priority' => '1.0'],
             ['loc' => route('directory.index'), 'changefreq' => 'weekly', 'priority' => '0.8'],
         ];
 

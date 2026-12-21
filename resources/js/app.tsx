@@ -24,8 +24,6 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
-                return DocumentMeta;
             case name.startsWith('auth/'):
                 return [DocumentMeta, AuthLayout];
             case name.startsWith('repair-bible/'):

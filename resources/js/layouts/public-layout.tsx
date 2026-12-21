@@ -2,7 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
-import { dashboard, home, login, register } from '@/routes';
+import { dashboard, home, login } from '@/routes';
 import { index as directory } from '@/routes/directory';
 
 export default function PublicLayout({ children }: PropsWithChildren) {
@@ -48,16 +48,9 @@ export default function PublicLayout({ children }: PropsWithChildren) {
                                     </Link>
                                 </Button>
                             ) : (
-                                <>
-                                    <Button variant="ghost" size="sm" asChild>
-                                        <Link href={login()}>Log in</Link>
-                                    </Button>
-                                    <Button size="sm" asChild>
-                                        <Link href={register()}>
-                                            Start free
-                                        </Link>
-                                    </Button>
-                                </>
+                                <Button size="sm" asChild>
+                                    <Link href={login()}>Log in</Link>
+                                </Button>
                             )}
                         </nav>
                     ) : null}
